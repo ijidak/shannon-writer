@@ -34,3 +34,7 @@ To accomplish this, I do the following:
 **The big idea is that readers stop reading when p (or u in the case of Utility) drops below a threshold 'c' that is the cost of reading the current sentence.** There may be some excess utility based on prior sentences that will cause the reader to proceed a bit further, but generally the user stops reading once the incremental pleasantness / utility dips below the incremental cost to keep reading.
 
 **The goal then is to create a harness that controls an LLM at the sentence and paragraph level to produce a work of writing for which the integral of 'p' across all S is monotonically increasing.**
+
+## What Is In This Repo
+
+- [`theory/`](theory/README.md): the paper version of the pleasantness theory, ["An Information-Theoretic Theory of Pleasantness in Art: Predictable Style, Sustained Novelty"](theory/information-theoretic-pleasantness.pdf), with its LaTeX source and a script that recomputes its numbers.
