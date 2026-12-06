@@ -1,7 +1,7 @@
 """Recompute the numbers in "An Information-Theoretic Theory of Pleasantness in Art".
 
 Prints every number in the worked example (Table 3, Figure 2) and the checks in
-Sections 4.3, 7.1 and 7.2 of information-theoretic-pleasantness.pdf, so they can be
+Sections 3, 4.3, 7.1 and 7.2 of information-theoretic-pleasantness.pdf, so they can be
 compared with the paper. It takes no input and writes no files. The random sequences
 are seeded, so the output is the same on every run.
 
@@ -64,8 +64,8 @@ T2=64;w=8
 for nm,r in [('steady',[2.0]*T2),('split',[0.0]*32+[4.0]*32)]:
     win=windows(r,w); pen=[d(v,1,3)**2 for _,v in win]
     print(nm,'mean rate=%.3f windows=%d sum=%.3f mean pen=%.4f'%(sum(r)/T2,len(win),sum(pen),sum(pen)/len(pen)), 'whole-song window pen=%.3f'%(d(sum(r)/T2,1,3)**2))
-# size estimate
-beats=4*120; ev=beats*4; print('beats',beats,'events',ev,'window updates',ev*3,'corpus queries',ev*10**5)
+# walkthrough song (Section 3): four minutes at 120 beats per minute on a sixteenth-note grid
+beats=4*120; ev=beats*4; print('beats',beats,'events',ev,'bits saved at 0.8 bits/event',round(0.8*ev))
 # dev substitutions count
 print('substitutions',sum(1 for a,b in zip(loop,dev) if a!=b))
 print(''.join(dev[:32]))

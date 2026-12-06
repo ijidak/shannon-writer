@@ -47,18 +47,18 @@
 
 \begin{abstract}
 People tend to enjoy music that is neither fully predictable nor chaotic. This paper turns that
-observation into a model that can be computed and tested. It measures two things in bits. The
+observation into a mathematical definition of pleasantness and shows how a scoring system could
+compute it. It measures two things in bits. The
 \emph{style advantage} is how many bits per event a model of the song's genre saves over a model of
 music in general. The \emph{windowed novelty} is how many bits per event the song still delivers to
 a listener who knows the genre and has been learning this particular song as it plays. The model
 predicts that a listener's enjoyment is highest when the style advantage clears a threshold and the
 novelty stays inside a preferred band in every stretch of the song, at several timescales, rather
-than only on average. We define the quantities, give a single-pass algorithm that computes the
-score in time linear in the length of the song, and prove three properties: averages over a whole
+than only on average. We define the quantities, give an algorithm that computes the score, and
+prove three properties: averages over a whole
 song cannot express the claim, exact repetition drives novelty toward zero at a rate of $1/n$, and
-unstructured noise holds novelty at its maximum. We state what would falsify the model and lay out
-the experiments that would test it. No listener data were collected for this paper; the model is a
-hypothesis with a design for testing it.
+unstructured noise holds novelty at its maximum. The definition is a proposal, not an empirical
+finding.
 \end{abstract}
 
 \section{Introduction}
@@ -102,19 +102,17 @@ contributes the following.
 \item Two measurable quantities, the style advantage and the windowed novelty, that separate the
 two kinds of predictability (Section~\ref{sec:model}).
 \item A pleasantness score that penalizes each window of the song separately, at several
-timescales, before averaging (Section~\ref{sec:score}), and an algorithm that computes it in one
-pass (Section~\ref{sec:design}).
-\item An analysis of what the score can and cannot distinguish, its cost, and its sensitivity to
-modeling choices (Section~\ref{sec:eval}).
-\item A sharper test, the \emph{motif gain}, for a case in which the score predicts a tie that
-listeners may not feel, and a validation plan with stated ways to fail (Sections~\ref{sec:motif}
-and~\ref{sec:limits}).
+timescales, before averaging (Section~\ref{sec:score}), and an algorithm that computes it
+(Section~\ref{sec:design}).
+\item An analysis of what the score can and cannot distinguish and of its sensitivity to modeling
+choices (Section~\ref{sec:eval}).
+\item A further measure, the \emph{motif gain}, for a case the score does not distinguish: whether
+a surprise later becomes useful to the listener (Section~\ref{sec:motif}).
 \end{enumerate}
 
-The model is a hypothesis. Earlier experiments support parts of it, as Section~\ref{sec:justify}
-describes, but the threshold, the bands and the motif test proposed here have not been tested.
-Where this paper says the model ``predicts'' something, it means the mathematics implies it, not
-that listeners have confirmed it.
+The model is a proposed definition. Earlier findings on musical expectation support parts of it,
+as Section~\ref{sec:justify} describes. Where this paper says the model ``predicts'' something, it
+means the mathematics implies it.
 
 \section{Requirements and Constraints}\label{sec:req}
 
@@ -136,15 +134,14 @@ song from one that is dull and then chaotic, even when their averages agree.\\
 R4 & \textbf{Two-sided.} Too little new information and too much are both penalized.\\
 R5 & \textbf{Perceptual.} Information is measured over the events a listener perceives, not over
 the raw signal.\\
-R6 & \textbf{Computable.} The score is computed in time linear in the length of the song.\\
-R7 & \textbf{Falsifiable.} The free parameters can be fitted from listener ratings, and the model
-makes predictions that ratings could contradict.\\
+R6 & \textbf{Computable.} A definite procedure computes the score for any work, given the
+predictors.\\
+R7 & \textbf{Fittable.} A listener's parameters can be estimated from that listener's ratings.\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\paragraph{Assumptions.} The analysis depends on the following. Each is revisited in
-Section~\ref{sec:threats}.
+\paragraph{Assumptions.} The analysis depends on the following.
 
 \begin{assumption}[Finite event alphabet]\label{as:alphabet}
 A work is represented as a sequence of events drawn from a finite set of $K$ possible events.
@@ -159,16 +156,14 @@ comparable amounts of material, and have not seen the song being scored.
 \end{assumption}
 \begin{assumption}[The predictor stands in for the listener]\label{as:listener}
 The listener predictor's probabilities approximate what the listener expects. This is the
-strongest assumption in the paper and it is not tested here.
+strongest assumption in the paper.
 \end{assumption}
 
 \paragraph{Non-goals.} The model does not explain everything that makes art good. It leaves out
 lyrics and their meaning, timbre, memory and association, performance, and social context. It makes
 no claim about the brain. It does not choose a model family, a training method or any software;
 those are implementation decisions, and Section~\ref{sec:design} states only the contracts an
-implementation must satisfy. The measure of success is predictive: on ratings held out from
-fitting, the model should predict better than the simpler models it contains as special cases
-(Section~\ref{sec:limits}).
+implementation must satisfy.
 
 \section{System Overview}\label{sec:overview}
 
@@ -220,9 +215,9 @@ compute the average surprisal $N_{t,w}$ over the last $w$ events at every positi
 threshold, and a penalty for each window whose novelty lies outside the listener's preferred band.
 \end{enumerate}
 
-\paragraph{Walkthrough.} Take a four-minute reggae song and a listener who chose to listen to
-reggae. Step~1 encodes the song on a sixteenth-note grid, giving 1{,}920 events
-(Section~\ref{sec:cost}). In Step~2 the reggae encoder needs, say, 0.8 fewer bits per event than
+\paragraph{Walkthrough.} Take a four-minute reggae song at 120 beats per minute and a listener who
+chose to listen to reggae. Step~1 encodes the song on a sixteenth-note grid: 480 beats at four
+events per beat give 1{,}920 events. In Step~2 the reggae encoder needs, say, 0.8 fewer bits per event than
 the reference encoder, so $A_g(x) = 0.8$; the listener's threshold is 0.5, so there is no style
 penalty. In Step~3 the predictor finds the offbeat guitar cheap from the first bar, because it is
 typical of the style, and finds the bass line expensive at first and cheaper as it repeats. In
@@ -380,11 +375,12 @@ first half with a chaotic second half (Proposition~\ref{prop:split}).
 
 \section{Detailed Design}\label{sec:design}
 
-\subsection{Computing the score}
+\subsection{Computing the score}\label{sec:compute}
 
-Algorithm~\ref{alg:score} computes~\eqref{eq:score} in one pass over the song plus one pass per
-window length. It keeps a running total $S_t = s_1 + \dots + s_t$, so that any window average is a
-single subtraction, $N_{t,w} = (S_t - S_{t-w})/w$.
+Algorithm~\ref{alg:score} computes~\eqref{eq:score}. It reads the song once, recording the
+surprisal of each event, and then evaluates the windows for each window length. It keeps a running
+total $S_t = s_1 + \dots + s_t$, from which any window average follows as
+$N_{t,w} = (S_t - S_{t-w})/w$.
 
 \begin{algorithm}[ht]
 \caption{Pleasantness score for one work and one listener}\label{alg:score}
@@ -527,9 +523,8 @@ nonnegativity constraints, which has a single global optimum. The thresholds are
 search that tries a grid of values for one threshold at a time.
 
 With three timescales there are 12 parameters per listener. A listener who has rated only a few
-dozen songs cannot support that many, so a practical study would share the thresholds across
-listeners, or across groups of listeners, and fit only the weights individually. Whether a fitted
-model has learned anything is judged on ratings that were held out of the fit.
+dozen songs cannot support that many, so a practical system would share the thresholds across
+listeners, or across groups of listeners, and fit only the weights individually.
 
 \subsection{Motif gain: does a surprise teach the listener something?}\label{sec:motif}
 
@@ -537,10 +532,10 @@ One case exposes a gap in the score. Imagine two reggae arrangements with the sa
 and the same windowed novelty. In the first, the bassist occasionally plays a stylistically
 plausible fill that is never heard again. In the second, the bassist introduces a fill that the
 singer later answers and the chorus eventually transforms. Equation~\eqref{eq:score} gives the two
-the same score. If listeners reliably prefer the second, then an intermediate rate of information
-is only part of the story, and it also matters whether a surprise becomes useful later.
+the same score. Yet they differ in a way a listener may care about: in the second, the surprise
+becomes useful later. An intermediate rate of information may be only part of the story.
 
-That possibility has its own measurement. Let $M$ be the passage where the motif first appears and
+That difference has its own measurement. Let $M$ be the passage where the motif first appears and
 $B$ a later passage. Write $L(B \mid \text{context})$ for the listener predictor's code length for
 $B$ given what preceded it. The \emph{motif gain} is
 \begin{equation}\label{eq:gain}
@@ -561,14 +556,14 @@ the gain can be negative, which would mean the motif misled the listener about $
 
 The motif gain separates two pleasures that can coexist in one phrase: meeting something
 unexpected, and recognizing what it has become. It is not part of the
-score~\eqref{eq:score}. Section~\ref{sec:limits} describes the experiment that would decide
-whether it should be.
+score~\eqref{eq:score}. Whether the score should gain a term that rewards it is an open question
+(Section~\ref{sec:limits}).
 
 \section{Design Justification}\label{sec:justify}
 
 Table~\ref{tab:alts} compares the chosen model with three simpler alternatives against the
-requirements of Table~\ref{tab:req}. All four can be computed in linear time (R6), so that column
-is omitted, and R7 is taken up in the discussion of each.
+requirements of Table~\ref{tab:req}. R6 and R7 do not separate the alternatives, so those columns
+are omitted.
 
 \begin{table}[ht]
 \centering
@@ -593,10 +588,8 @@ noise counts as content.
 intermediate level of complexity, as Berlyne proposed~\cite{berlyne}. Gold and colleagues found
 this pattern for melodies, with liking highest at intermediate predictability~\cite{gold}. Model~B
 is the special case of the chosen model with one window as long as the song, $W = \{T\}$, and no
-style term. It is simpler and it has evidence behind it. What it cannot do is meet R3:
+style term. It is simpler, and published findings support it. What it cannot do is meet R3:
 Proposition~\ref{prop:split} shows that it gives two obviously different songs the same score.
-Because B is contained in D, the two can be compared directly on held-out ratings, and if D does
-not predict better then the extra windows are not earning their parameters.
 
 \paragraph{C. Bands on entropy.} Entropy measures how uncertain the listener is, not what the song
 delivered, so a band on entropy does not penalize too little or too much \emph{new information}
@@ -614,7 +607,7 @@ for simplicity.
 \item \emph{The penalties add.} There is no interaction between entropy and surprisal, even though
 \cite{cheung} reports one. An additive model is linear in its weights, which is what makes the
 fitting procedure of Section~\ref{sec:fit} tractable. The interaction can be added as one more
-term if model D fits poorly.
+term.
 \item \emph{The penalties are squared distances to a band.} A small excursion costs little and a
 large one costs a lot, and the penalty is smooth at the band edges. Setting $\ell = u$ recovers
 the ordinary quadratic inverted-U, so the band is a generalization: it allows a range of rates to
@@ -627,9 +620,8 @@ would charge twice for the same fault.
 
 \section{Analytical Evaluation}\label{sec:eval}
 
-No listener ratings were collected, so this section evaluates the model the only way available
-without them: by proving what the score does in cases where the right answer is not in doubt, and
-by calculating its cost and sensitivity.
+This section evaluates the model analytically. It proves what the score does in cases where the
+right answer is not in doubt, and it examines how the score depends on modeling choices.
 
 \subsection{Averages cannot express the claim}
 
@@ -744,26 +736,6 @@ Propositions~\ref{prop:loop} and~\ref{prop:noise} place the two failures named i
 trivial repetition and ``garbled garbage,'' at opposite ends of the novelty scale, with any band
 that excludes both ends penalizing both (R4).
 
-\subsection{Cost}\label{sec:cost}
-
-Let $c_P$ be the cost of one probability query and one update of a predictor. Algorithm~\ref{alg:score}
-makes $3T$ queries and then $T - w + 1$ constant-time window evaluations for each $w$, so it runs
-in $O(T\,c_P + T\,|W|)$ time. It stores the $T + 1$ running totals, so it uses $O(T)$ space beyond
-the predictors' own. The cost is linear in the length of the song (R6).
-
-To put numbers on this, consider a four-minute song at 120 beats per minute in 4/4 time,
-represented on a sixteenth-note grid. That is 480 beats, 120 bars and $T = 1{,}920$ events. Natural
-timescales are a bar ($w = 16$), a four-bar phrase ($w = 64$) and a sixteen-bar section
-($w = 256$). Scoring the song takes $3 \times 1{,}920 = 5{,}760$ predictor queries and
-$1{,}905 + 1{,}857 + 1{,}665 = 5{,}427$ window evaluations. The window arithmetic is negligible;
-the cost is the predictors. Scoring a catalogue of $10^5$ songs takes about $5.8 \times 10^8$
-predictor queries, which is a batch job, and a listener's parameters can be refitted without
-repeating it, because fitting uses only the stored $A_g$ and the running totals $S_t$.
-
-The motif gain is more expensive. Each pair $(M, B)$ needs the predictor to be re-run from $M$ to
-the end of $B$ once per replacement passage, so averaging over $m$ replacements costs up to
-$m\,T\,c_P$. It is a tool for targeted experiments, not for scoring catalogues.
-
 \subsection{Sensitivity}
 
 \paragraph{Representation.} Bits per event depend on what an event is. If one representation is a
@@ -772,7 +744,8 @@ sequence has no more entropy than the fine one. A listener's band of ``1 to 2 bi
 therefore means nothing until the representation is fixed, and bands fitted under one
 representation do not transfer to another.
 
-\paragraph{Window length.} Short windows are noisy. If the surprisals in a window were independent
+\paragraph{Window length.} Short windows are noisy. On a sixteenth-note grid in 4/4 time, a bar is
+16 events and a sixteen-bar section is 256. If the surprisals in a window were independent
 with variance $\sigma^2$, the window average would have variance $\sigma^2/w$, so a one-bar window
 ($w = 16$) would fluctuate four times as much, in standard deviation, as a sixteen-bar window
 ($w = 256$). Surprisals are not independent, so this is a guide, not a result. It suggests that
@@ -786,101 +759,41 @@ gets less than probability $\varepsilon$, then $s_t \le \log_2(1/\varepsilon)$, 
 move a window average by at most $\log_2(1/\varepsilon)/w$. With $\varepsilon = 10^{-4}$ that is
 13.3 bits, or 0.83 bits per event in a one-bar window and 0.05 in a sixteen-bar window. The floor
 $\varepsilon$ is therefore a modeling choice with visible effects at short timescales, and it must
-be reported with any result.
+be stated alongside any score.
 
 \subsection{Requirements trace}\label{sec:trace}
 
-Table~\ref{tab:trace} traces each requirement to its mechanism and to the evidence for it.
+Table~\ref{tab:trace} traces each requirement to its mechanism and to where this paper supports
+it.
 
-\begin{table}[ht]
+\begin{table}[H]
 \centering
-\caption{Requirements, mechanisms and evidence.}\label{tab:trace}
+\caption{Requirements, mechanisms and support.}\label{tab:trace}
 \begin{tabular}{@{}lp{0.38\linewidth}p{0.44\linewidth}@{}}
 \toprule
-ID & Mechanism & Evidence in this paper\\
+ID & Mechanism & Support in this paper\\
 \midrule
-R1 & Listener predictor $P_{i,g}$ and parameters $\theta_i$ & By construction; adequacy rests on Assumption~\ref{as:listener}, untested\\
+R1 & Listener predictor $P_{i,g}$ and parameters $\theta_i$ & By construction; adequacy rests on Assumption~\ref{as:listener}\\
 R2 & Style advantage $A_g$, Eq.~\eqref{eq:adv} & Lemma~\ref{lem:adv}\\
 R3 & Window-then-average, Eq.~\eqref{eq:score} & Proposition~\ref{prop:split}\\
 R4 & Two-sided band distance $d$ & Propositions~\ref{prop:loop} and~\ref{prop:noise}; worked example\\
 R5 & Event representation (Step~1) & Not established here; depends on the representation chosen\\
-R6 & Algorithm~\ref{alg:score} & $O(T\,c_P + T\,|W|)$ time, Section~\ref{sec:cost}\\
-R7 & Fitting procedure; nested models; motif gain & Section~\ref{sec:fit}; plan in Section~\ref{sec:limits}; no data yet\\
+R6 & Algorithm~\ref{alg:score} & Section~\ref{sec:compute}; works with any predictor that meets Assumption~\ref{as:pred}\\
+R7 & Fitting procedure & Section~\ref{sec:fit}\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\section{Failure Modes and Threats to Validity}\label{sec:threats}
+\section{Limitations and Open Questions}\label{sec:limits}
 
-\paragraph{The predictor is not the listener.} Everything rests on Assumption~\ref{as:listener}.
-If the predictor's surprisal does not track what a person finds surprising, the score measures a
-property of the predictor. Before the score is tested, the predictor should be checked on its own
-against direct measures of expectation, such as listeners' ratings of how expected a continuation
-was.
-
-\paragraph{Unfair encoder comparisons.} The style advantage is meaningful only under
-Assumption~\ref{as:fair}. If the reggae encoder was built from ten times as much music as the rock
-encoder, or has seen the song being scored, the advantage will be inflated for reasons unrelated
-to style. A sanity check is to confirm that held-out songs of each style are cheapest under their
-own style's encoder.
-
-\paragraph{The representation leaks signal detail.} If the event representation carries
-performance noise or recording artifacts, novelty is overstated and no band will fit (R5). The
-symptom is high novelty on passages listeners describe as repetitive.
-
-\paragraph{Repeated listening.} The model describes hearing a song with knowledge of its style but
-not of the song itself. A listener who knows the song by heart can predict it almost perfectly, and
-the model then predicts no pleasure, yet people replay their favourite songs. The model as stated
-does not explain this. It may be that the expectations which matter are the style-level ones, which
-do not vanish when a song is memorized, but that is a different model from the one defined here.
-
-\paragraph{Ill-defined style.} A song that blends styles, or a listener with no fixed expectation,
-has no single $g$. The style encoder can be a mixture, but then the threshold $\tau_i$ is harder to
-interpret.
-
-\paragraph{Overfitting.} With $3 + 3|W|$ parameters per listener and few ratings, a good fit means
-little. Only performance on held-out ratings counts, and the comparison that matters is against
-Model~B.
-
-\paragraph{Correlation.} A model that predicts ratings does not show that information rate causes
-pleasure. Songs with moderate novelty may share other properties. The constructed-stimulus
-experiments in Section~\ref{sec:limits} address this by varying the information profile while
-holding other things fixed.
-
-\paragraph{Privacy.} A listener's fitted parameters are a compact description of that person's
-taste. A system that stores them is storing personal data and should treat it as such.
-
-\section{Limitations, Open Questions and Validation Plan}\label{sec:limits}
-
-\paragraph{What this paper does not establish.} It does not show that people have preferred
-novelty bands, that the bands differ by timescale, or that a style threshold exists. It shows that
-these ideas can be stated exactly, computed cheaply, and distinguished from simpler ideas by
-experiment.
-
-\paragraph{Validation plan.} Four experiments would test the model. Each is stated with the result
-that would count against it.
-
-\begin{enumerate}
-\item[E1.] \emph{Style advantage.} Build encoders for several styles under
-Assumption~\ref{as:fair} and code held-out songs of every style with every encoder. The model
-requires each song to be cheapest under its own style. If it is not, the encoders or the
-representation are inadequate and nothing downstream can be trusted.
-\item[E2.] \emph{Nested comparison.} Fit Model~B (one whole-song band) and Model~D (the full score)
-to the same ratings and compare their errors on held-out songs. If D does not beat B, the claim
-that every stretch matters, as opposed to the average, is not supported.
-\item[E3.] \emph{Constructed pairs.} Compose pairs of pieces in the manner of
-Proposition~\ref{prop:split}: equal style advantage and equal mean novelty, one steady and one
-uneven. The model predicts a preference for the steady piece when the mean is in the listener's
-band. No preference, or the opposite one, counts against it.
-\item[E4.] \emph{The fill test.} Compose pairs of arrangements with equal scores
-under~\eqref{eq:score}, one with an isolated fill and one with a fill that is later answered and
-developed, so that its motif gain~\eqref{eq:gain} is larger. The score predicts a tie. A reliable
-preference for the developed version means the score is incomplete and should gain a term that
-rewards motif gain.
-\end{enumerate}
+\paragraph{What this paper is and is not.} The paper is a definition and a method for computing
+it. It does not show that people have preferred novelty bands, that the bands differ by timescale,
+or that a style threshold exists. It shows that these ideas can be stated exactly and computed, and
+how they differ from simpler ones.
 
 \paragraph{Open questions.} Should the score include the interaction between uncertainty and
-surprise reported in~\cite{cheung}? Are the bands stable for a listener across styles, or does each
+surprise reported in~\cite{cheung}? Should it gain a term that rewards motif gain
+(Section~\ref{sec:motif})? Are the bands stable for a listener across styles, or does each
 style have its own? How does the score change on a second hearing? What is the right event
 representation for music with little rhythmic regularity?
 
@@ -899,19 +812,17 @@ The idea that pleasant music is predictable in style and unpredictable in detail
 The style advantage $A_g$ measures how many bits knowing the style saves. The windowed novelty
 $N_{t,w}$ measures how many bits each stretch of the song still delivers to a listener who is
 learning it. The score~\eqref{eq:score} asks for enough of the first and a bounded amount of the
-second in every window, and it can be computed in one pass.
+second in every window, and Algorithm~\ref{alg:score} computes it.
 
 Three properties were proved. Whole-song averages cannot distinguish a steady song from one that is
 dull and then chaotic, and the windowed score can. An exactly repeating passage loses its novelty
 at a rate of $1/n$ under a learning predictor. Unstructured noise stays at the maximum. These hold
 under the stated assumptions about predictors; none of them is a claim about human listeners.
 
-Whether listeners behave as the model says is open. Before the model is relied on, three things
-must be resolved: the listener predictor must be validated against direct measures of expectation,
-the event representation must be fixed and shown to track what listeners hear as repetition, and
-experiments E2 through E4 must be run. The fill test matters most, because it can show that
-information rate alone is insufficient and that what a surprise teaches the listener has to be
-counted as well.
+Two things the score depends on are left open: a listener predictor whose probabilities stand in
+for a person's expectations, and an event representation that captures what a listener hears. The
+motif gain points to one extension. It would count what a surprise later teaches the listener, as
+well as how much information the surprise carries.
 
 \begin{thebibliography}{9}
 \bibitem{shannon} C.~E. Shannon. A mathematical theory of communication. \emph{Bell System
