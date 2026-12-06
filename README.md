@@ -1,0 +1,36 @@
+# Shannon-Writer
+
+## Background
+
+This is another attempt at creating a better AI ghostwriter. It builds on ideas from my earlier attempt found at [ijidak/ghostwriter](https://github.com/ijidak/ghostwriter).
+
+This particular incarnation attempts to improve AI writing quality by approaching AI writing quality using ideas from information theory. Thus the name, "Shannon Writer".
+
+## The Theory Regarding Why LLM Writing Is Bad
+
+Reader perception of quality in writing occurs because writing induces an 'ideal' sequence of state transitions in the reader's mind as they process a sequence of text from a start to a finish.
+
+However, AI is trained on all human content. And, for various reasons, the majority of human content is not "good" -- it does not induce this ideal sequence of state transitions for the reader.
+
+The reason is that, most humans themselves do not understand how to produce this ideal sequence of state transitions in the reader's mind. And, also that most human writing is paid and low-budget -- e.g. "human slop."
+
+In addition, the goal of LLM training to date has focused broadly on measurable/verifiable intelligence -- math, code, translation, etc. But, **writing quality is hard to measure (that's why I define a quality measure as a part of this project).**
+
+Thus, while LLMs excel at some of the hardest mental activities. They have not learned how to consistently induce the ideal sequence of state transitions in the mind of the reader to maximize what I for now call, "pleasantness" -- the quality measure.
+
+Until labs train models specifically to optimize "pleasantness" in writing, LLMs will require guidance.
+
+(Note: I feel there is likely a better name than pleasantness. In certain contexts I instead target Utility maximization. It may be that each piece of content maximizes different context-appropriate metrics.)
+
+## The Proposed Design
+
+In this iteration of my AI ghostwriter, **I theorize that the best way to help an LLM induce the ideal sequence of state transitions in the reader's mind is to control the LLM's output itself via state machine** -- more specifically: **a writing harness that implements a collection of state machines designed to control and shape an LLM's output at the sentence and paragraph level.**
+
+To accomplish this, I do the following:
+
+1. **I borrow ideas from Information Theory to define a "pleasantness metric."** For now the metric is conceptual. But, my belief is that it may be possible with sufficient research and rigor to define a mathematical definition of pleasantness tied to Entropy's role in information theory. (See my article: ["An Information-Theoretic Theory of Pleasantness in Art"](https://docs.google.com/document/d/1ITVN0sno3rQ6EcY6PhhzjUf-G__znLoq0dQXFGXdxqs/edit?usp=sharing))
+2. I design a harness that views all writing as a sequence of sentences and across each sentence 's' we attempt to force the LLM to maintain a pleasantness measure 'p' that is always positive. But, the value of p for sentence s is conditioned on all sentences that came prior and especially on the contents of the prior sentence.
+
+**The big idea is that readers stop reading when p (or u in the case of Utility) drops below a threshold 'c' that is the cost of reading the current sentence.** There may be some excess utility based on prior sentences that will cause the reader to proceed a bit further, but generally the user stops reading once the incremental pleasantness / utility dips below the incremental cost to keep reading.
+
+**The goal then is to create a harness that controls an LLM at the sentence and paragraph level to produce a work of writing for which the integral of 'p' across all S is monotonically increasing.**
