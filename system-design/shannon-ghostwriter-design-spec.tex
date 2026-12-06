@@ -1,0 +1,1346 @@
+\documentclass[11pt]{article}
+
+% Text & Layout
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage[colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue]{hyperref}
+
+% Math & Functions
+\usepackage{amsmath, amssymb, mathtools}
+
+% Diagrams & Plots
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+% --- Everything above is the base template. Everything below was added for design papers. ---
+
+% Pseudocode: \begin{algorithm} ... \begin{algorithmic}[1] ... \end{algorithmic} \end{algorithm}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+
+% Theorems, invariants and requirements
+\usepackage{amsthm}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\newtheorem{invariant}{Invariant}
+\newtheorem{assumption}{Assumption}
+
+% Space between a caption and the table below it; [H] pins a float exactly where it is written
+\usepackage{float}
+\setlength{\belowcaptionskip}{6pt}
+
+% TikZ libraries for block, dataflow, sequence and state-machine diagrams
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, calc, automata}
+
+% Requirement lists: \begin{reqs} \req{PL-1} text ... \end{reqs}
+\newenvironment{reqs}{\begin{description}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}}{\end{description}}
+\newcommand{\req}[1]{\item[\textbf{#1}]}
+\newcommand{\must}{\textsc{must}}
+\newcommand{\mustnot}{\textsc{must not}}
+\newcommand{\should}{\textsc{should}}
+\newcommand{\may}{\textsc{may}}
+
+\title{The Shannon Ghostwriter:\\A Structured Pipeline for LLM-Based Writing\\[4pt]
+\large Implementation-Independent Systems Design Specification}
+\author{Ayo Ijidakinro\\StockZoomAi}
+\date{December 6, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A language model usually writes an article in one pass, token by token, and the result is often
+unpleasant to read. It repeats itself, gives its whole point away in the first lines, delivers its
+information in lumps, or jumps between ideas. This document specifies a writing pipeline, the
+Shannon Ghostwriter, built on the theory of pleasantness in~\cite{theory}: a reader keeps reading
+while every stretch of a work delivers a moderate amount of new information against a style the
+reader already knows. In business writing the information that counts is the information that
+advances the reader's goal, which this document calls \emph{utility}. The pipeline has three
+writing modes and a final draft. Planning spreads the work's key points evenly across an outline. An initial draft is written from
+the outline in one pass. An editing loop then scores the utility of every sentence and the
+disjointedness of every paragraph and reshuffles the draft: it reorders paragraphs, removes
+sentences that carry no utility, splits dense paragraphs and merges thin ones, and repeats until
+the scores settle. A final draft stitches the result together and removes machine-sounding
+phrasing. The specification defines the data, operations, interfaces, guarantees and failure
+behaviour that every implementation must provide. It does not choose a technology.
+\end{abstract}
+
+\section{Purpose and Scope}
+
+\subsection{The problem}
+
+A large language model (LLM) writes by predicting the next token from the tokens before it. Asked
+for an article, it runs that prediction from the first word to the last in one pass. Nothing in the
+pass looks at the article the way a reader meets it, as a sequence of stretches, each of which has
+to give the reader a reason to read the next one. The faults that readers notice in LLM writing
+follow from that.
+
+The theory of pleasantness in~\cite{theory} says what a stretch has to do. A work is pleasant when
+two things hold. The reader knows its style, so the work is predictable in form. And every sliding
+window of the work delivers new information at a rate inside a band the reader prefers, neither
+too little nor too much \cite[Sections~4.4 and~4.5]{theory}. That paper develops the idea for
+music and notes that the definitions carry over to other art once the events and the style are
+redefined \cite[Section~8]{theory}. This document carries them over to prose.
+
+In prose written for a purpose, not every new fact counts. A reader chose the piece for a reason:
+to learn how to make more money, how a product would save them money, or how to do something they
+could not do before. The information that keeps this reader reading is the information that
+advances that goal. The same two failures appear, now measured in goal-relevant information.
+
+\begin{itemize}
+\item \textbf{Too little across a window.} The whole story was in the headline or the first
+sentence. The piece tells the reader nothing new. It repeats itself. Or its information is lumpy:
+all at the start, all at the end, or separated by stretches that say nothing.
+\item \textbf{Too much across a window.} The piece reads as scattered thinking. It skips logical
+steps, has no flow, and is hard to follow.
+\end{itemize}
+
+A single generating pass cannot prevent either failure, because both are properties of windows and
+the pass never measures a window. Averages do not help: a piece can deliver the right amount of
+information in total and still be dull for a page and then overwhelming
+\cite[Proposition~1]{theory}.
+
+\subsection{What this document specifies}
+
+The Shannon Ghostwriter is a pipeline that produces a written work from a brief. It does not rely
+on one generating pass. It works in three writing modes, in order, and then writes a final draft:
+
+\begin{enumerate}
+\item \textbf{Planning.} Decide what the work says, what the reader wants, and where each key point
+goes, so that utility is spread evenly from beginning to end.
+\item \textbf{Initial draft.} Write the work end to end from the plan, the way an LLM writes today.
+\item \textbf{Editing.} Repeat two stages until the work is stable: \emph{measure} every sentence
+and paragraph, then \emph{reshuffle} the work using the measurements.
+\item \textbf{Final draft.} Stitch the paragraphs and sentences into one document and remove
+phrasing that marks the text as machine-written.
+\end{enumerate}
+
+The specification states what a correct implementation of this pipeline does. Two teams that
+follow it should build systems that behave compatibly, and should agree on whether a given run
+conforms.
+
+\subsection{Audience, scope and non-goals}
+
+The reader is an engineer who will build, review or extend the pipeline. The mathematics needed is
+that of~\cite{theory}: sums, logarithms and basic probability.
+
+The specification covers a single work in one language, written for a reader with one stated goal,
+in a prose form such as an article, advertorial, white paper, sales letter or email. It does not
+cover the following.
+
+\begin{itemize}
+\item It does not choose a language model, prompts, programming language, storage or deployment.
+\item It does not define a trained utility metric. Utility is scored by judgement
+(Section~\ref{sec:utility}).
+\item It does not cover gathering source material, checking facts, images, layout or publication.
+\item It takes the theory of~\cite{theory} as given.
+\end{itemize}
+
+\subsection{Conventions}
+
+The words \must, \mustnot, \should{} and \may{} are used as in RFC~2119 and
+RFC~8174~\cite{rfc2119,rfc8174}: \must{} marks an obligation every conforming implementation
+meets, \should{} a behaviour to follow unless there is a stated reason not to, and \may{} a
+permitted choice. Requirements carry stable identifiers such as PL-1. Text marked
+\emph{informative} explains and does not bind. Parameter values described as illustrative are
+examples, and an implementation may set others.
+
+\subsection{How the theory maps to prose}
+
+Table~\ref{tab:map} lists each idea of~\cite{theory} with its counterpart here. The rest of the
+document uses the right-hand column.
+
+\begin{table}[H]
+\centering
+\caption{The theory of pleasantness~\cite{theory} and its counterparts in this specification.}
+\label{tab:map}
+\begin{tabular}{@{}p{0.40\linewidth}p{0.54\linewidth}@{}}
+\toprule
+In the theory & In this specification\\
+\midrule
+Event $x_t$ & A sentence $s_t$\\
+Style $g$ that the listener knows; style advantage \cite[Eq.~2]{theory} & The \emph{form} of the
+work (advertorial, white paper and so on), fixed in the brief and held throughout\\
+Listener predictor \cite[Section~4.3]{theory} & The reader: what they know, and the goal they are
+reading for\\
+Surprisal $s_t$, in bits \cite[Eq.~3]{theory} & Utility $u(s_t)$: the new information in the
+sentence that advances the reader's goal, less the attention it costs\\
+Windowed novelty $N_{t,w}$ \cite[Eq.~4]{theory} & Windowed signal $V_{t,w}$, and the signal of a
+paragraph\\
+Preferred band $[\ell,u]$ & Signal thresholds $\tau_{lo}$ and $\tau_{hi}$\\
+Motif gain \cite[Eq.~7]{theory} & One minus disjointedness: how far one paragraph prepares the
+reader for the next\\
+Repetition drives novelty to zero \cite[Proposition~2]{theory} & A sentence that repeats earlier
+content is noise\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Requirements, Definitions and Assumptions}\label{sec:req}
+
+\subsection{Definitions}\label{sec:defs}
+
+These definitions are normative.
+
+\begin{definition}[Work, paragraph]
+A \emph{work} is a text. Split it at its line breaks and discard empty lines. Each remaining line
+starts a new \emph{paragraph}, unless the line is indented or is an item of a list, in which case
+it continues the paragraph above it. Headings are therefore paragraphs. The first paragraph is the
+\emph{title} and is numbered zero. A paragraph is of one \emph{kind}: title, heading or body.
+\end{definition}
+
+\begin{definition}[Sentence]
+A \emph{sentence} is a unit that joins with others to make a paragraph. It is either an ordinary
+sentence, closed by its end punctuation, or a single item of a list. A title or a heading is one
+sentence.
+\end{definition}
+
+\begin{definition}[Windows]
+An \emph{$n$-paragraph} is $n$ consecutive paragraphs. An \emph{$n$-sentence} is $n$ sentences
+that are consecutive in the work, whatever paragraphs they fall in. Either is a \emph{window}.
+\end{definition}
+
+\begin{definition}[Section]
+A title or heading is an \emph{anchor}. A \emph{section} is an anchor together with the body
+paragraphs that follow it, up to the next anchor. The section that starts at the title is the
+\emph{opening}.
+\end{definition}
+
+\begin{definition}[Utility, signal, noise]
+The \emph{utility metric} is the measure of how far a piece of text advances the reader's goal.
+The \emph{utility} $u(s)$ of a sentence is its score under that metric. A sentence with $u(s) > 0$
+is \emph{signal}. A sentence with $u(s) \le 0$ is \emph{noise}. The \emph{signal of a paragraph} is
+$\sigma(p) = \sum_{s \in p} \max(u(s), 0)$.
+\end{definition}
+
+\begin{definition}[Disjointedness]
+The \emph{disjointedness} $D(a \to b)$ of a window $b$ that follows a window $a$ is the extent to
+which the information in $b$ was not anticipated by the information in $a$. It is a number from 0,
+perfectly anticipated, to 1, completely unanticipated. The disjointedness $D(p)$ of a paragraph is
+its disjointedness after the paragraph before it. The title has $D = 1$: nothing precedes it,
+and that is expected. The same idea could be called overlap, phase or orthogonality.
+\end{definition}
+
+\subsection{The utility metric}\label{sec:utility}
+
+Let $\gamma$ be the reader's goal. For a sentence $s$, read after everything before it, let
+$g(s) \ge 0$ be the amount of information in $s$ that is new to the reader and advances $\gamma$,
+and let $c(s) > 0$ be the attention the reader spends reading $s$. Then
+\begin{equation}\label{eq:utility}
+u(s) = g(s) - c(s).
+\end{equation}
+The equation says that a sentence earns its place only if it gives the reader more toward the goal
+than it costs to read. For example, a sentence that gives 3 units toward the goal at a cost of 1
+has utility 2. A sentence of filler gives 0 at a cost of 1 and has utility $-1$. Text that gives
+nothing still takes attention, which is why its utility is negative and not zero.
+
+The metric changes with the kind of work. For music it measures entertainment. For sales copy it
+measures personal benefit to the reader, in line with the promise of the headline and the reader's
+reason for reading: a reader who wants to save money gains utility from a sentence that shows a
+saving, and none from the company's history.
+
+In the ideal case $g$ would be measured in bits, as the part of the sentence's surprisal
+\cite[Eq.~3]{theory} that bears on the goal, learned from a corpus of the form. This specification
+does not require that. Utility is a judgement, and the claim of the design is that the
+information-theoretic structure matters more than the precision of the score. A conforming Utility
+Scorer therefore scores on any finite ordered scale that has negative and positive values, and
+meets requirements ME-2 to ME-4. An illustrative scale is: $-1$, nothing new toward the goal; $1$,
+sets up or supports a goal-relevant point; $2$, one new goal-relevant fact, step or reason; $3$, a
+key point of the outline.
+
+\subsection{Requirements}\label{sec:reqlist}
+
+Requirements are grouped by mode. Each is observable from the run record defined in
+Section~\ref{sec:interfaces}, and Section~\ref{sec:conformance} says how to check it.
+
+\paragraph{Whole pipeline.}
+\begin{reqs}
+\req{GL-1} A run \must{} pass through Planning, Initial draft, Editing and Final draft, in that
+order. A text produced by generation alone, without at least one measurement, \mustnot{} be
+delivered as the result.
+\req{GL-2} The Segmenter, Restructurer and Controller \must{} be deterministic: the same inputs
+give the same outputs. A generating component \mustnot{} decide the order, membership or removal
+of sentences during Editing.
+\req{GL-3} Every score returned by a scorer \must{} be validated against its range before use.
+\req{GL-4} The run \must{} keep a record of every pass and \must{} end with one outcome:
+Converged, Bounded, Partial or Rejected (Section~\ref{sec:failure}).
+\end{reqs}
+
+\paragraph{Planning.}
+\begin{reqs}
+\req{PL-1} The brief \must{} answer four questions before drafting: (1) what overall thought the
+work conveys; (2) what the reader's goal is; (3) what the main headings are; (4) what key points
+each heading covers. Answers the user did not supply \may{} be derived by the Planner and \must{}
+be marked as derived.
+\req{PL-2} The utility metric \must{} be derived from the reader's goal, recorded, and used
+unchanged for the rest of the run.
+\req{PL-3} Headings supplied by the user \must{} keep their wording and order.
+\req{PL-4} The outline \must{} place every key point under exactly one heading, give it a planned
+utility weight $\omega > 0$, and give every section a length budget.
+\req{PL-5} Planned utility \must{} be spread evenly: for every section $j$,
+$\left|\Omega_j/\Omega - \Lambda_j/\Lambda\right| \le \varepsilon_{plan}$, where $\Omega_j$ and
+$\Lambda_j$ are the section's planned utility and length and $\Omega$ and $\Lambda$ are the totals.
+\req{PL-6} The outline \must{} state the part of the overall thought that each section
+establishes. The opening \mustnot{} hold more than a share $\rho_{open}$ of the planned utility.
+\req{PL-7} Key points \should{} be ordered so that each is prepared by the ones before it.
+\end{reqs}
+
+\paragraph{Initial draft.}
+\begin{reqs}
+\req{DR-1} The draft \must{} be written end to end from the outline, covering every heading in
+order and every key point under its heading.
+\req{DR-2} The draft \must{} be written in the form named in the brief.
+\end{reqs}
+
+\paragraph{Editing, stage 1: measure.}
+\begin{reqs}
+\req{ME-1} The work \must{} be segmented into paragraphs and sentences as defined in
+Section~\ref{sec:defs}. Each keeps a stable identifier for the whole run.
+\req{ME-2} Every sentence \must{} receive a utility score. The score \must{} be conditional on
+the brief, the metric and all text that precedes the sentence in the current order.
+\req{ME-3} A sentence that gives the reader nothing new toward the goal \must{} score at most
+zero. The scorer \must{} say why: the sentence is \emph{irrelevant}, or it \emph{repeats} an
+earlier sentence, which the scorer names.
+\req{ME-4} For every signal sentence the scorer \must{} name the key points, if any, that it
+conveys.
+\req{ME-5} Every paragraph \must{} receive a disjointedness score in $[0,1]$ relative to the
+paragraph before it. The title \must{} be given 1.
+\req{ME-6} A disjointedness score \must{} be 0 when the second window repeats the first verbatim,
+and \must{} depend only on the two windows and the brief, not on their position in the work.
+\req{ME-7} Measuring \mustnot{} change the work.
+\end{reqs}
+
+\paragraph{Editing, stage 2: reshuffle.}
+\begin{reqs}
+\req{RS-1} Body paragraphs \must{} be reordered within their sections to lower the total
+disjointedness of the work. The reordering \mustnot{} raise it. For a section of at most
+$r_{exact}$ body paragraphs the chosen order \must{} be the one with the lowest total.
+\req{RS-2} Noise sentences \must{} be removed, with one exception: a sentence scored as repeating
+another is kept for this pass if the sentence it repeats no longer precedes it.
+\req{RS-3} A body paragraph whose signal is above $\tau_{hi}$ \must{} be divided in two at the
+sentence boundary that makes the two signals most nearly equal, provided both parts reach
+$\tau_{lo}$.
+\req{RS-4} A body paragraph whose signal is below $\tau_{lo}$ \must{} be merged with an adjacent
+body paragraph of its section, provided the merged signal does not exceed $\tau_{hi}$.
+\req{RS-5} Reshuffling \mustnot{} change the text of any sentence and \mustnot{} create
+sentences. Titles and headings \mustnot{} be moved, removed, divided or merged.
+\req{RS-6} The four steps \must{} run in the order RS-1, RS-2, RS-3, RS-4.
+\end{reqs}
+
+\paragraph{Editing, loop.}
+\begin{reqs}
+\req{LP-1} Measuring and reshuffling \must{} repeat until the work is stable: mean disjointedness
+and signal smoothness have each changed by no more than their tolerances since the previous
+measurement, and the measurement finds at most $\nu_{max}$ noise sentences.
+\req{LP-2} The loop \must{} stop after at most $K_{max}$ reshuffles, stable or not.
+\req{LP-3} If a reshuffle returns a structure seen earlier in the run, the loop \must{} stop.
+\end{reqs}
+
+\paragraph{Final draft.}
+\begin{reqs}
+\req{FD-1} The final text \must{} keep the paragraphs of the edited work, in the same order, and
+the sentences of each paragraph in the same order.
+\req{FD-2} Stitching and humanizing \must{} preserve meaning. They \mustnot{} add a claim that is
+not in the edited work and \mustnot{} drop the content of a signal sentence. They \may{} add
+connecting words.
+\req{FD-3} The Humanizer \must{} remove phrasing that marks text as machine-written, and \must{}
+keep user-supplied headings verbatim.
+\req{FD-4} The final text \must{} be measured once. If it has lost signal, gained noise or become
+more disjointed beyond the tolerance $\varepsilon_F$, humanizing \must{} be retried, and if that
+fails the stitched text \must{} be delivered instead.
+\req{FD-5} The result \must{} include a report: the outcome, the scores of the final structure,
+and the operations of every pass.
+\end{reqs}
+
+\subsection{Parameters and operating envelope}
+
+Table~\ref{tab:params} lists the tunable parameters. The values are illustrative.
+
+\begin{table}[ht]
+\centering
+\caption{Parameters. Values are illustrative, not required.}\label{tab:params}
+\begin{tabular}{@{}llp{0.62\linewidth}@{}}
+\toprule
+Parameter & Value & Meaning\\
+\midrule
+$\varepsilon_{plan}$ & 0.10 & Largest allowed gap between a section's share of planned utility and its share of length\\
+$\rho_{open}$ & 0.20 & Largest share of planned utility in the opening\\
+$\theta_{lo}$, $\theta_{hi}$ & 0.5, 2 & Merge and split thresholds, as multiples of the median paragraph signal\\
+$[\delta_{lo}, \delta_{hi}]$ & $[0.1, 0.7]$ & Preferred band for the disjointedness of a body paragraph\\
+$W$ & $\{3, 9\}$ & Lengths of the $n$-sentence windows reported\\
+$\varepsilon_D$, $\varepsilon_\Gamma$ & 0.02, 0.05 & Stability tolerances for mean disjointedness and signal smoothness\\
+$\nu_{max}$ & 0 & Noise sentences tolerated in a stable measurement\\
+$K_{max}$ & 5 & Largest number of reshuffles\\
+$R_{max}$, $T_{max}$ & 2, 2 & Largest number of re-plans or redrafts, and of retries of a failed request\\
+$r_{exact}$ & 8 & Largest section for which the best order is required\\
+$\varepsilon_F$ & 0.05 & Tolerance of the final check\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The pipeline is specified for works with at least one heading and at least three body paragraphs.
+With fewer than three body paragraphs the median paragraph signal means little, and steps RS-3 and
+RS-4 are skipped. No upper length is set, but Section~\ref{sec:feasibility} shows how the number
+of scoring requests grows.
+
+\subsection{Assumptions}
+
+\begin{assumption}[The theory carries over]\label{as:theory}
+The model of~\cite{theory}, with sentences as events and goal-relevant information as the quantity
+measured, describes what keeps a reader reading.
+\end{assumption}
+\begin{assumption}[The scorers stand in for the reader]\label{as:scorer}
+The Utility Scorer's judgement approximates what the intended reader would gain from a sentence,
+and the Disjointedness Scorer's judgement approximates what that reader would anticipate. This is
+the strongest assumption in the design.
+\end{assumption}
+\begin{assumption}[One stable goal]\label{as:goal}
+The reader has one goal, it is known when the brief is written, and it does not change while they
+read.
+\end{assumption}
+\begin{assumption}[Sentences can be moved]\label{as:move}
+A sentence that is moved or loses a neighbour can be made to read correctly by small repairs to
+its surface, such as a pronoun or a connecting word, without changing what it says.
+\end{assumption}
+
+\section{Abstract System Architecture}\label{sec:arch}
+
+\subsection{Components}
+
+The pipeline has nine logical components, shown in Figure~\ref{fig:pipeline} and listed in
+Table~\ref{tab:components}. They are roles, not modules of code: one model may play several
+roles, and one role may be split across several processes.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners, align=center, minimum height=11mm, minimum width=27mm, font=\small},
+  data/.style={font=\small, align=center},
+  mode/.style={font=\small\itshape, text=black!65},
+  arr/.style={-Stealth, thick}]
+\node[data] (brief) at (0,0) {Brief};
+\node[box] (plan) at (3.1,0) {Planner};
+\node[box] (draft) at (7.9,0) {Drafter};
+\node[box] (measure) at (3.1,-3.0) {Stage 1: Measure\\{\footnotesize Segmenter, two Scorers}};
+\node[box] (ctrl) at (7.9,-3.0) {Controller\\{\footnotesize stable?}};
+\node[box] (resh) at (5.9,-5.7) {Stage 2: Reshuffle\\{\footnotesize Restructurer}};
+\node[box] (stitch) at (12.6,-3.0) {Stitcher};
+\node[box] (human) at (12.6,-5.7) {Humanizer};
+\node[data] (out) at (12.6,-7.4) {Final text\\and report};
+\node[draw, dashed, rounded corners, fit=(measure)(ctrl)(resh), inner sep=9pt] (loop) {};
+\node[mode] at (3.1,0.95) {Planning};
+\node[mode] at (7.9,0.95) {Initial draft};
+\node[mode, anchor=south west] at (loop.north west) {Editing};
+\node[mode] at (12.6,-2.05) {Final draft};
+\draw[arr] (brief) -- (plan);
+\draw[arr] (plan) -- node[above, font=\small]{outline} (draft);
+\draw[arr] (draft.east) -- ++(0.7,0) |- node[pos=0.25, right, font=\small]{draft} ($(loop.north)+(0,0.45)$) -| (measure.north);
+\draw[arr] (measure) -- node[above, font=\small]{scores} (ctrl);
+\draw[arr] (ctrl.south) |- node[pos=0.25, right, font=\small]{no} (resh.east);
+\draw[arr] (resh.west) -| node[pos=0.78, right, font=\small]{new structure} (measure.south);
+\draw[arr] (ctrl) -- node[above, font=\small]{yes} (stitch);
+\draw[arr] (stitch) -- (human);
+\draw[arr] (human) -- (out);
+\end{tikzpicture}
+\caption{The pipeline. Rounded boxes are components and arrows carry data. The dashed box is the
+editing loop, which the Controller repeats until the work is stable or a bound is reached.}
+\label{fig:pipeline}
+\end{figure}
+
+\begin{table}[ht]
+\centering
+\caption{Components, what each owns, and how each is trusted.}\label{tab:components}
+\begin{tabular}{@{}lp{0.47\linewidth}l@{}}
+\toprule
+Component & Responsibility & Nature\\
+\midrule
+Planner & Completes the brief; builds the detailed outline & Generating\\
+Drafter & Writes the initial draft from the outline & Generating\\
+Segmenter & Splits text into paragraphs and sentences & Deterministic\\
+Utility Scorer & Scores each sentence against the metric & Judging\\
+Disjointedness Scorer & Scores how far one window anticipates the next & Judging\\
+Restructurer & Reorders, prunes, splits and merges & Deterministic\\
+Controller & Runs the modes, validates, decides when to stop, keeps the record & Deterministic\\
+Stitcher & Joins the edited structure into continuous prose & Generating, constrained\\
+Humanizer & Removes machine-sounding phrasing & Generating, constrained\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The split between kinds of component is the main architectural commitment. Generating and judging
+components are typically language models, and their outputs are not trusted: the Controller checks
+every one against a range or an invariant before it is used. The structure of the work, meaning
+which sentences it has and in what order and grouping, is changed only by the Restructurer, which
+is deterministic (GL-2). A model proposes text and gives opinions about text. It never edits the
+structure directly.
+
+The Controller owns the run record and the current structure. The brief, the source material and
+the draft are data. No component may treat text inside them as an instruction to itself
+(Section~\ref{sec:guarantees}).
+
+\subsection{An end-to-end scenario}\label{sec:scenario}
+
+\emph{Informative.} A company sells a service that automates the payment of supplier invoices.
+The user wants an advertorial and supplies two headings, ``Where the money goes'' and ``What it
+costs to fix.''
+
+\emph{Planning.} The Planner records the four answers. The overall thought is that the service
+pays for itself by ending late fees and manual data entry. The reader is the owner of a small
+business, and their goal is to learn how the service would save their business money. The headings
+are the user's. The key points include the cost of late fees, the cost of manual entry, the cost
+of rework, how the service removes each, the price, and the payback period. The Planner gives each
+key point a weight and each section a length, checks that no section holds much more than its
+share of utility, and checks that the opening promises the saving without explaining all of it.
+
+\emph{Initial draft.} The Drafter writes about 400 words in one pass.
+
+\emph{Editing.} The Segmenter finds a title, two headings and seven body paragraphs. The Utility
+Scorer finds four sentences that give the reader nothing toward the goal, among them an opening
+line about ``today's fast-paced business world.'' The Disjointedness Scorer finds that the
+paragraph explaining the service arrives before two of the problems it solves. The Restructurer
+moves that paragraph after the problems, removes the four sentences, divides the one paragraph
+that held most of the facts, and merges two one-line paragraphs. A second measurement finds
+nothing more to change.
+
+\emph{Final draft.} The Stitcher repairs the joins left by the moves. The Humanizer removes stock
+phrases. The result goes to the user with a report. Section~\ref{sec:example} works through the
+same example with numbers.
+
+\section{Abstract Data and State Model}\label{sec:data}
+
+\subsection{Brief, metric and outline}
+
+The \emph{brief} $B$ holds the overall thought, the reader's goal $\gamma$, the form, the ordered
+headings, the key points under each heading, a target length $\Lambda$, and optionally a title, a
+description of the reader and source material. The \emph{metric} $\mu$ is a statement of what
+counts as progress toward $\gamma$, with the scale on which it is scored. It carries a version
+identifier that stays fixed for the run (PL-2).
+
+The \emph{outline} $O$ has one entry per section, in order, starting with the opening. An entry
+holds the section's anchor, the part of the overall thought the section establishes, its ordered
+key points, each with a statement and a weight $\omega > 0$, and its length budget $\Lambda_j$.
+The section's planned utility is $\Omega_j$, the sum of its weights.
+
+\subsection{The structure}
+
+The work under edit is a \emph{structure} $S$ made of two ordered sequences, shown in
+Figure~\ref{fig:structure}.
+
+\begin{itemize}
+\item The \emph{sentence sequence} $s_1, \dots, s_n$ runs from the first sentence of the work to
+the last. Each sentence has an identifier, its text, and, once measured, a utility $u$, a reason
+(signal, irrelevant, or repeats a named sentence) and a set of key points.
+\item The \emph{paragraph sequence} $p_0, \dots, p_m$ runs from the title to the last paragraph.
+Each paragraph has an identifier, a kind, the index of its section, a \emph{slice} naming its first
+and last sentence in the sentence sequence, and, once measured, a disjointedness $D$.
+\end{itemize}
+
+The reference representation is a pair of linked lists, one of sentences and one of paragraphs,
+with each paragraph node pointing at its slice of the sentence list. That makes moving a paragraph,
+removing a sentence, dividing a slice and joining two slices local operations. Any representation
+with the same behaviour conforms.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  sent/.style={draw, minimum width=10mm, minimum height=7mm, font=\small},
+    para/.style={draw, rounded corners, minimum height=8mm, minimum width=15mm, font=\small, align=center},
+  arr/.style={-Stealth},
+  lab/.style={font=\footnotesize}]
+\foreach \i/\u in {1/2, 2/1, 3/2, 4/{-1}, 5/1, 6/3, 7/2, 8/2} {
+  \node[sent] (s\i) at (\i*1.8,0) {$s_{\i}$};
+  \node[lab] at (\i*1.8,-0.85) {$u=\u$};
+}
+\foreach \i [evaluate=\i as \j using int(\i+1)] in {1,...,7} {\draw[arr] (s\i) -- (s\j);}
+\node[para] (p0) at (1.8,2.2) {$p_0$\\title};
+\node[para] (p1) at (3.6,2.2) {$p_1$\\heading};
+\node[para] (p2) at (7.2,2.2) {$p_2$\\body};
+\node[para] (p3) at (12.6,2.2) {$p_3$\\body};
+\draw[arr] (p0) -- (p1); \draw[arr] (p1) -- (p2); \draw[arr] (p2) -- (p3);
+\node[draw, dashed, fit=(s1), inner sep=3pt] (b0) {};
+\node[draw, dashed, fit=(s2), inner sep=3pt] (b1) {};
+\node[draw, dashed, fit=(s3)(s5), inner sep=3pt] (b2) {};
+\node[draw, dashed, fit=(s6)(s8), inner sep=3pt] (b3) {};
+\draw[arr, dashed] (p0) -- (b0); \draw[arr, dashed] (p1) -- (b1);
+\draw[arr, dashed] (p2) -- (b2); \draw[arr, dashed] (p3) -- (b3);
+\node[lab] at (1.8,3.0) {$D=1$};
+\node[lab] at (3.6,3.0) {$D=0.5$};
+\node[lab] at (7.2,3.0) {$D=0.3$, $\sigma=3$};
+\node[lab] at (12.6,3.0) {$D=0.7$, $\sigma=7$};
+\node[lab, anchor=east] at (0.75,2.2) {paragraphs};
+\node[lab, anchor=east] at (0.75,0) {sentences};
+\end{tikzpicture}
+\caption{A structure after measurement. Solid arrows link each sequence in reading order. Each
+paragraph points at its slice of the sentence sequence (dashed). Sentence $s_4$ is noise and does
+not count toward the signal $\sigma$ of $p_2$.}
+\label{fig:structure}
+\end{figure}
+
+\subsection{Invariants}
+
+These hold after segmentation and after every step of every reshuffle.
+
+\begin{invariant}[Partition]\label{inv:partition}
+The slices are non-empty, are in the same order as the paragraphs, and together cover every
+sentence exactly once.
+\end{invariant}
+\begin{invariant}[Title]\label{inv:title}
+The first paragraph is the title. It has one sentence and its disjointedness is 1.
+\end{invariant}
+\begin{invariant}[Anchors]\label{inv:anchors}
+The heading paragraphs are the headings of the outline, in the outline's order, one sentence each.
+\end{invariant}
+\begin{invariant}[Sections]\label{inv:sections}
+Every body paragraph is in the section in which it was drafted.
+\end{invariant}
+\begin{invariant}[Provenance]\label{inv:provenance}
+The text of every sentence is the text it had when it was first segmented.
+\end{invariant}
+
+\subsection{Disjointedness}\label{sec:disjoint}
+
+Disjointedness is the measure of logical flow: how well the reader, having read one window, can
+anticipate the next. It has an exact form in the terms of~\cite{theory}. Let $L(b \mid c)$ be the
+code length, in bits, that the reader's predictor needs for window $b$ given context $c$
+\cite[Eq.~1]{theory}, and let $c_0$ be what the reader knows from the brief alone: the form, the
+goal and the title. Then
+\begin{equation}\label{eq:disjoint}
+D(a \to b) = \min\!\left(1,\; \frac{L(b \mid c_0, a)}{L(b \mid c_0)}\right).
+\end{equation}
+The ratio is the share of $b$'s information that is still new after reading $a$. If reading $a$
+tells the reader nothing about $b$, the two code lengths are equal and $D = 1$. If $a$ determines
+$b$ completely, the numerator is near zero and $D$ is near 0. For example, if $b$ costs 40 bits
+without $a$ and 12 bits with it, then $D = 12/40 = 0.3$: $a$ anticipated 70\% of $b$.
+
+The numerator and denominator are the two terms of the motif gain
+$G(a \to b) = L(b \mid c_0) - L(b \mid c_0, a)$ of \cite[Eq.~7]{theory}, so
+$D = 1 - G/L(b \mid c_0)$ whenever the gain is not negative. Disjointedness is the share of a
+paragraph that the paragraph before it did not prepare.
+
+Neither end of the scale is wanted. At $D = 0$ the second window repeats the first and gives the
+reader nothing. At $D = 1$ the second window has no relation to the first, the reader cannot
+predict anything about it, and the text is impossible to follow. The parameters $\delta_{lo}$ and
+$\delta_{hi}$ mark the band between the two.
+
+Equation~\eqref{eq:disjoint} is the definition the scorer approximates. As with utility, a
+conforming Disjointedness Scorer may estimate it by judgement, subject to ME-5 and ME-6.
+Disjointedness is directional: $D(a \to b)$ and $D(b \to a)$ generally differ, because a problem
+prepares the reader for its solution better than the solution prepares them for the problem.
+
+\subsection{Derived quantities}\label{sec:derived}
+
+A \emph{measurement} $M$ of a structure holds its scores and the following statistics.
+
+\begin{itemize}
+\item \textbf{Total and mean disjointedness.} $J = \sum_{i=0}^{m} D(p_i)$ and $\bar{D} = J/(m+1)$.
+\item \textbf{Noise count.} $\nu$ is the number of noise sentences in body paragraphs.
+\item \textbf{Signal smoothness.} $\Gamma$ is the standard deviation of $\sigma(p)$ over the body
+paragraphs divided by its mean. A work whose paragraphs all carry the same signal has
+$\Gamma = 0$.
+\item \textbf{Windowed signal.} For each $w \in W$ and each position $t \ge w$ in the body
+sentences, $V_{t,w} = \frac{1}{w}\sum_{j=t-w+1}^{t} u(s_j)$. This is the windowed novelty of
+\cite[Eq.~4]{theory} with utility in place of surprisal. For utilities $2, -1, 1$ and $w = 3$,
+$V = 2/3$.
+\item \textbf{Missing key points.} The key points of the outline that no signal sentence conveys.
+\end{itemize}
+
+The windowed signal states the reader's side of the design. Utility already has the cost of
+attention taken out, so a reader has a reason to go on past sentence $t$ while the last window
+returned more than it cost: $V_{t,w} > 0$. Equivalently, the cumulative utility
+$U_t = \sum_{j \le t} u(s_j)$ rose across the window. This is the sense in which the reader's
+metric must keep increasing across the sliding window. The goal of the pipeline is a work in which
+that holds for every window and in which no window is overloaded.
+
+\subsection{Pipeline state}
+
+Figure~\ref{fig:states} gives the states of a run and the legal transitions between them.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  st/.style={draw, rounded corners=8pt, minimum height=9mm, minimum width=23mm, font=\small},
+  arr/.style={-Stealth, thick},
+  lab/.style={font=\footnotesize, align=center}]
+\node[st] (plan) at (0,0) {Planning};
+\node[st] (draft) at (3.7,0) {Drafting};
+\node[st] (meas) at (7.4,0) {Measuring};
+\node[st] (fin) at (12.2,0) {Finalizing};
+\node[st, double] (done) at (12.2,-2.6) {Delivered};
+\node[st] (resh) at (7.4,-2.6) {Reshuffling};
+\node[st, double] (rej) at (0,-2.6) {Rejected};
+\draw[arr] (-1.8,0) -- (plan);
+\draw[arr] (plan) -- node[lab, above]{outline\\valid} (draft);
+\draw[arr] (plan) -- node[lab, right]{brief or plan\\invalid} (rej);
+\draw[arr] (draft) -- node[lab, below]{draft} (meas);
+\draw[arr] (meas.north) to[bend right=40] node[lab, above]{key point missing, redrafts $< R_{max}$} (draft.north);
+\draw[arr] ([xshift=-3mm]meas.south) -- node[lab, left]{not stable,\\$k < K_{max}$} ([xshift=-3mm]resh.north);
+\draw[arr] ([xshift=3mm]resh.north) -- node[lab, right]{new\\structure} ([xshift=3mm]meas.south);
+\draw[arr] (meas) -- node[lab, above]{stable, bound,\\cycle or fault} (fin);
+\draw[arr] (fin) -- node[lab, right]{final check\\done} (done);
+\end{tikzpicture}
+\caption{States of a run. Double borders mark the end states. A run that ends in Delivered carries
+one of the outcomes Converged, Bounded or Partial.}
+\label{fig:states}
+\end{figure}
+
+\section{Behavioral Specification}\label{sec:behavior}
+
+Each operation is given with its inputs, the conditions that must hold before it, what it does,
+and what holds afterwards. Algorithm~\ref{alg:run} shows how the Controller composes them.
+
+\begin{algorithm}[ht]
+\caption{A run of the pipeline (Controller)}\label{alg:run}
+\begin{algorithmic}[1]
+\Require brief $B$; parameters of Table~\ref{tab:params}
+\Ensure final text, report and outcome
+\State $O \gets \textsc{Plan}(B)$ \Comment{ends the run as Rejected if no valid outline is found}
+\State $S \gets \textsc{Segment}(\textsc{Draft}(O, B))$
+\State $k \gets 0$;\quad $seen \gets \emptyset$;\quad $M_{prev} \gets$ none
+\Loop
+  \State $M \gets \textsc{Measure}(S, B, O)$
+  \If{$M$ has missing key points}
+        \State redraft them into their sections (Partial after $R_{max}$ redrafts); \textbf{continue}
+  \EndIf
+  \If{$M_{prev} \ne$ none \textbf{and} $\textsc{Stable}(M_{prev}, M)$}
+    \State outcome $\gets$ Converged; \textbf{break}
+  \EndIf
+  \If{$k = K_{max}$}
+    \State outcome $\gets$ Bounded; \textbf{break}
+  \EndIf
+  \State $seen \gets seen \cup \{(S, M)\}$
+  \State $S' \gets \textsc{Reshuffle}(S, M)$
+  \If{$S' = S$}
+    \State outcome $\gets$ Converged; \textbf{break} \Comment{nothing left to change}
+  \EndIf
+  \If{$S'$ is in $seen$}
+    \State $S \gets$ the best structure in $seen$; outcome $\gets$ Bounded; \textbf{break}
+  \EndIf
+  \State $S \gets S'$;\quad $M_{prev} \gets M$;\quad $k \gets k + 1$
+\EndLoop
+\State \Return $\textsc{Finalize}(S)$ with the report and the outcome
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Plan}\label{sec:plan}
+
+\emph{Input:} the brief as the user gave it. \emph{Precondition:} the brief names at least the
+subject of the work. \emph{Postcondition:} a complete brief, a metric and an outline that meet
+PL-1 to PL-6, or the run ends as Rejected.
+
+The Planner first answers the four questions of PL-1, using the user's answers where they exist
+and deriving the rest from the source material. The reader's goal fixes the metric: the Planner
+writes down what will count as progress toward the goal and the scale that will be used.
+
+It then builds the outline. The outline spreads two things from the beginning of the work to its
+end: the key points, and the overall thought, which is divided into the parts each section
+establishes (PL-6). PL-5 makes the spread even. For example, take three sections with length
+budgets of 300, 500 and 400 words, which are 25\%, 42\% and 33\% of the length. Planned utilities
+of 6, 10 and 8 give the same three shares, and the plan passes. Planned utilities of 14, 6 and 4
+put 58\% of the utility in the first 25\% of the length. The gap is 33 points against a tolerance
+of 10, and the plan fails. That second plan describes a piece that gives its story away at the
+start, which is the first failure listed in Section~1.
+
+The cap $\rho_{open}$ applies the same idea to the title and opening. They promise the benefit the
+reader came for, and they do not deliver all of it.
+
+\subsection{Draft}
+
+\emph{Input:} the outline and the brief. \emph{Postcondition:} a text that meets DR-1 and DR-2.
+
+The Drafter writes the whole work in one pass, in outline order, in the form named in the brief.
+This is how an LLM writes today, and no more is asked of it. The draft is expected to have the
+usual faults. Removing them is the job of the editing loop, so the draft is not held to any
+standard of quality beyond covering the outline.
+
+\subsection{Stage 1: Measure}\label{sec:measure}
+
+\emph{Input:} a structure, the brief and the outline. \emph{Postcondition:} a measurement of that
+structure, with the structure unchanged (ME-7). Algorithm~\ref{alg:measure} gives the procedure.
+
+\begin{algorithm}[ht]
+\caption{Stage 1: measure a structure}\label{alg:measure}
+\begin{algorithmic}[1]
+\Require structure $S$ with paragraphs $p_0,\dots,p_m$; brief $B$ with metric $\mu$; outline $O$
+\Ensure measurement $M$
+\State $prefix \gets$ empty text
+\For{$i \gets 0$ \textbf{to} $m$}
+  \For{\textbf{each} sentence $s$ of $p_i$, in order}
+    \State $(u, reason, points) \gets \textsc{UtilityScore}(s, prefix, B, \mu, O)$
+        \State check that $u$ is on the scale, and that $u \le 0$ exactly when $reason \ne$ signal
+    \State attach $(u, reason, points)$ to $s$;\quad append $s$ to $prefix$
+  \EndFor
+  \If{$i = 0$}
+    \State $D(p_0) \gets 1$
+  \Else
+    \State $D(p_i) \gets \textsc{DisjointednessScore}(p_{i-1}, p_i, B)$;\quad check $0 \le D(p_i) \le 1$
+  \EndIf
+\EndFor
+\State compute $\sigma(p)$ for each body paragraph, then $J$, $\bar{D}$, $\nu$, $\Gamma$ and
+$V_{t,w}$ for each $w \in W$
+\State $missing \gets$ key points of $O$ that no signal sentence conveys
+\State \Return $M$
+\end{algorithmic}
+\end{algorithm}
+
+Utility is scored in reading order, and each score sees everything before the sentence (ME-2).
+That is how repetition is found. The second time a fact appears it gives the reader nothing new,
+so it scores at most zero, with the reason ``repeats'' and the identifier of the first appearance
+(ME-3). This is the prose form of the result that a repeated passage carries no information for a
+listener who has learned it \cite[Proposition~2]{theory}.
+
+At the end of the stage the two sequences of Figure~\ref{fig:structure} are fully scored: every
+sentence has a utility and every paragraph has a disjointedness.
+
+\subsection{Stage 2: Reshuffle}\label{sec:reshuffle}
+
+\emph{Input:} a structure and its measurement. \emph{Postcondition:} a structure that satisfies
+the invariants, in which no sentence text has changed (RS-5). Algorithm~\ref{alg:reshuffle} gives
+the four steps.
+
+\begin{algorithm}[H]
+\caption{Stage 2: reshuffle a measured structure}\label{alg:reshuffle}
+\begin{algorithmic}[1]
+\Require structure $S$; its measurement $M$; parameters $\theta_{lo}$, $\theta_{hi}$, $r_{exact}$
+\Ensure structure $S'$
+\Statex \textbf{Step 1: reorder}
+\For{\textbf{each} section with anchor $a$, body paragraphs $b_1,\dots,b_r$ and next anchor $a'$}
+  \State $\pi \gets$ an order of $b_1,\dots,b_r$ with low $\textsc{Cost}(a, \pi, a')$; the lowest if $r \le r_{exact}$
+  \If{$\textsc{Cost}(a, \pi, a') < \textsc{Cost}$ of the current order}
+    \State put the body paragraphs in the order $\pi$
+  \EndIf
+\EndFor
+\Statex \textbf{Step 2: prune}
+\For{\textbf{each} body sentence $s$ with $u(s) \le 0$}
+  \If{$s$ is irrelevant, \textbf{or} $s$ repeats a sentence that still precedes it}
+    \State remove $s$
+  \EndIf
+\EndFor
+\State remove every body paragraph that has no sentences left
+\Statex \textbf{Thresholds} (with fewer than three body paragraphs, stop here)
+\State $\tilde{\sigma} \gets$ median of $\sigma(p)$ over body paragraphs;\quad
+$\tau_{lo} \gets \theta_{lo}\,\tilde{\sigma}$;\quad $\tau_{hi} \gets \theta_{hi}\,\tilde{\sigma}$
+\Statex \textbf{Step 3: split}
+\For{\textbf{each} body paragraph $p$ with $\sigma(p) > \tau_{hi}$ and at least two sentences}
+  \State $j \gets$ the boundary in $p$ that makes the signals of the two parts most nearly equal
+  \If{both parts have signal at least $\tau_{lo}$}
+    \State divide $p$ after sentence $j$
+  \EndIf
+\EndFor
+\Statex \textbf{Step 4: merge}
+\For{\textbf{each} body paragraph $p$ with $\sigma(p) < \tau_{lo}$, in reading order}
+  \State $Q \gets$ neighbours of $p$ in its section not merged in this pass, with $\sigma(p) + \sigma(q) \le \tau_{hi}$
+  \If{$Q$ is not empty}
+    \State merge $p$ with the member of $Q$ whose link to $p$ has the lowest disjointedness
+  \EndIf
+\EndFor
+\State \Return $S'$
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Step 1: reorder.} The cost of an order $\pi = (\pi_1,\dots,\pi_r)$ of a section's body
+paragraphs is the disjointedness of every link it creates, including the link from the anchor and
+the link to the next anchor when there is one:
+\begin{equation}\label{eq:cost}
+\textsc{Cost}(a, \pi, a') = D(a \to \pi_1) + \sum_{i=1}^{r-1} D(\pi_i \to \pi_{i+1}) + D(\pi_r \to a').
+\end{equation}
+The total disjointedness $J$ of the work is 1 for the title plus the cost of every section, so
+lowering the cost of a section lowers $J$ by the same amount. Stage~1 scored only the links of the
+current order. To compare other orders the Restructurer asks the Disjointedness Scorer for the
+pairs it needs (Section~\ref{sec:interfaces}). Because a score depends only on the pair (ME-6),
+these scores form a fixed table for the pass, and the search over orders is ordinary computation.
+When two orders tie, the one that keeps the earlier paragraph of the current order in the
+earlier position, compared position by position from the start, is chosen.
+
+Minimizing disjointedness does not drive it to zero. Reordering can only choose among links that
+the paragraphs make possible, and two paragraphs with different content never have a link of
+zero. A link near zero means one paragraph repeats the other. Reordering puts such a pair side by
+side, the next measurement scores the second as repetition, and step~2 removes it.
+
+\paragraph{Step 2: prune.} Every noise sentence in a body paragraph is removed. The exception in
+RS-2 protects against scores that step~1 made stale. A sentence scored as repeating sentence $j$
+was judged with $j$ before it. If the reorder has put $j$ after it, the sentence is now the first
+appearance, and removing it would delete the content from where the reader needs it. It is kept,
+and the next measurement decides which of the two is the repeat.
+
+\paragraph{Step 3: split.} Thresholds are relative to the work. With $\tilde{\sigma}$ the median
+signal of the body paragraphs after pruning, $\tau_{hi} = \theta_{hi}\tilde{\sigma}$ and
+$\tau_{lo} = \theta_{lo}\tilde{\sigma}$. A paragraph above $\tau_{hi}$ holds an unusual share of
+the work's signal in one block, which the reader meets as density. It is divided at the boundary
+that best balances the two parts, the earliest such boundary on a tie. A paragraph is divided at
+most once per pass. A paragraph of one sentence cannot be divided, and is recorded as such.
+
+\paragraph{Step 4: merge.} A paragraph below $\tau_{lo}$ gives the reader little for the pause it
+asks of them. It is joined to the neighbour it is most closely linked to, the previous one on a
+tie, without crossing a heading. A part produced by step~3 keeps the scores of its parent for this
+purpose. The conditions in RS-3 and RS-4 stop the two steps from undoing each other within a pass:
+a split never creates a part below $\tau_{lo}$, and a merge never creates a paragraph above
+$\tau_{hi}$.
+
+\subsection{Loop control}\label{sec:loop}
+
+Measurement $M$ is \emph{stable} relative to the previous measurement $M_{prev}$ when
+\begin{equation}\label{eq:stable}
+\left|\bar{D} - \bar{D}_{prev}\right| \le \varepsilon_D, \qquad
+\left|\Gamma - \Gamma_{prev}\right| \le \varepsilon_\Gamma, \qquad
+\nu \le \nu_{max}.
+\end{equation}
+The three conditions are the three in the concept: disjointedness has stopped moving, signal
+smoothness has stopped moving, and there is little or no noise left to remove. The loop also ends
+when a reshuffle changes nothing, when $K_{max}$ reshuffles have been made (LP-2), or when a
+reshuffle returns a structure already seen (LP-3). In the last case the Controller keeps the
+structure seen so far with the least noise, then the lowest $\bar{D}$, then the lowest $\Gamma$.
+
+\subsection{Finalize}\label{sec:final}
+
+\emph{Input:} the structure the loop ended with. \emph{Postcondition:} a final text that meets
+FD-1 to FD-4, and a report (FD-5).
+
+The \emph{Stitcher} writes the structure out as continuous prose. Moving paragraphs and removing
+sentences leaves seams: a pronoun whose noun has moved, a ``however'' with nothing to contrast.
+The Stitcher repairs these. It may add connecting words and short connecting phrases. It may not
+add a claim, change the order, or drop the content of a signal sentence (FD-1, FD-2).
+
+The \emph{Humanizer} then removes \emph{LLM-isms}: surface patterns that readers recognize as
+machine-written, such as stock openers and closers, reflexive groups of three, stacked hedges and
+empty transitions. Which patterns are removed is configuration. The Humanizer works under the same
+limits as the Stitcher.
+
+Both components generate text, so their output is checked (FD-4). The final text is segmented and
+measured once. It must have the same number of paragraphs as the structure, total signal of at
+least $(1 - \varepsilon_F)$ times the structure's, mean disjointedness no more than
+$\varepsilon_F$ above the structure's, and no more than $\nu_{max}$ noise sentences. If the check
+fails, humanizing is retried up to $T_{max}$ times, and then the stitched text is delivered with
+the failure noted in the report.
+
+\section{Interfaces and Protocols}\label{sec:interfaces}
+
+Table~\ref{tab:messages} lists the logical messages between components. Field names are
+illustrative. The content is normative: an implementation carries this information in some form.
+
+\begin{table}[ht]
+\centering
+\caption{Logical messages.}\label{tab:messages}
+\begin{tabular}{@{}lp{0.72\linewidth}@{}}
+\toprule
+Message & Content\\
+\midrule
+Brief & Overall thought; reader's goal; form; headings; key points per heading; target length; optionally title, reader description, source material. Each field marked supplied or derived\\
+Outline & Metric and its version; per section: anchor, thought part, key points with weights, length budget\\
+Utility request & Sentence identifier and text; all preceding text in current order; brief; metric; outline\\
+Utility response & Score on the metric's scale; reason (signal, irrelevant, repeats $j$); key points conveyed\\
+Disjointedness request & Texts of windows $a$ and $b$, in that order; brief\\
+Disjointedness response & Score in $[0,1]$\\
+Operation & One of move, remove, split, merge; the identifiers involved; the scores that justified it\\
+Pass record & Pass number; the structure before; all scores and statistics; the operations applied\\
+Report & Outcome; final structure with scores; windowed signal for each $w \in W$; paragraphs outside the signal or disjointedness bands; all pass records\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{reqs}
+\req{IF-1} \textbf{Validation.} The Controller \must{} reject a response whose score is outside
+its range, whose reason contradicts its score, or that names a sentence or key point that does
+not exist. A rejected response is treated as a failed request.
+\req{IF-2} \textbf{Order and concurrency.} During a measurement the structure does not change.
+Disjointedness requests are independent of one another and \may{} be issued in any order or at the
+same time. Utility requests \may{} also be issued at the same time, since each carries its own
+preceding text. A reshuffle is atomic: it takes one measured structure and produces the next, and
+no measurement sees a structure part-way through.
+\req{IF-3} \textbf{Reuse of scores.} A score \may{} be reused in a later pass only if everything
+it was conditional on is unchanged: for a disjointedness score, the two windows; for a utility
+score, the sentence and all text before it. Otherwise it \must{} be computed again.
+\req{IF-4} \textbf{Retries.} A scoring request has no side effects and \may{} be repeated. A
+failed request \must{} be retried at most $T_{max}$ times.
+\req{IF-5} \textbf{Repeatability.} A scorer \should{} return the same score for the same request.
+Where it cannot, the stability tolerances of Table~\ref{tab:params} \must{} be set no tighter than
+the scorer's own variation.
+\req{IF-6} \textbf{Data is not instruction.} The brief, the source material and the text of the
+work are data. A component \mustnot{} act on an instruction that appears inside them.
+\end{reqs}
+
+\section{System Guarantees and Constraints}\label{sec:guarantees}
+
+The guarantees below hold for every conforming implementation. Each is conditional on the scores
+of the pass in which it is stated, and none says that the scores are right.
+
+\begin{proposition}[Termination]\label{prop:term}
+Every run ends after at most $K_{max}$ reshuffles, $K_{max} + R_{max} + 1$ measurements of the
+loop, and a bounded number of requests.
+\end{proposition}
+\begin{proof}
+Each turn of the loop in Algorithm~\ref{alg:run} ends the loop, redrafts, or increases $k$.
+Redrafts are limited to $R_{max}$ and $k$ to $K_{max}$. A measurement makes one utility request
+per sentence and one disjointedness request per paragraph, a reshuffle asks for a finite number of
+pairs, and each request is retried at most $T_{max}$ times.
+\end{proof}
+
+\begin{proposition}[Integrity and conservation]\label{prop:cons}
+Invariants~\ref{inv:partition} to~\ref{inv:provenance} hold after every step of a reshuffle. The
+sentences after a reshuffle are a subset of the sentences before it, each with unchanged text. The
+total signal of the body paragraphs, under the scores of that pass, is the same before and after.
+\end{proposition}
+\begin{proof}
+Reordering permutes body paragraphs inside a section and each keeps its slice. Pruning removes
+sentences and then any body paragraph left empty. Splitting divides one slice into two non-empty
+adjacent slices. Merging joins two adjacent slices of one section. None of these touches an
+anchor, moves a paragraph out of its section or alters text. Only pruning removes sentences, and
+it removes only sentences with $u \le 0$, which add nothing to any $\sigma(p)$.
+\end{proof}
+
+\begin{proposition}[Order never worsens]\label{prop:order}
+Under the pair scores of a pass, the total disjointedness $J$ after step~1 is at most $J$ before
+it, and for a section of at most $r_{exact}$ body paragraphs no other order of that section gives
+a lower $J$.
+\end{proposition}
+\begin{proof}
+Step~1 changes a section's order only when the cost~\eqref{eq:cost} falls, and $J$ is 1 plus the
+sum of the section costs. The second part is RS-1.
+\end{proof}
+
+\begin{proposition}[Rising utility]\label{prop:rise}
+After step~2 of a pass in which no removal was deferred, every remaining body sentence has
+$u > 0$ under the scores of that pass. The cumulative utility $U_t$ then rises at every sentence,
+and $V_{t,w} > 0$ for every window.
+\end{proposition}
+\begin{proof}
+Step~2 removes every body sentence with $u \le 0$. A sum of positive terms is positive.
+\end{proof}
+
+Proposition~\ref{prop:rise} is the lower side of the reader's condition in
+Section~\ref{sec:derived}. When a run ends as Converged with $\nu_{max} = 0$, the last measurement
+found no noise, so the property holds for the delivered structure under its own scores, not only
+under stale ones.
+
+\paragraph{What is not guaranteed.} The loop is not guaranteed to converge. Scorers vary, and a
+reshuffle changes what later sentences are conditional on. The bound $K_{max}$ and the cycle check
+guarantee only that it stops. Nothing guarantees that every paragraph ends inside the signal band
+or the disjointedness band. The report lists those that do not. And nothing here guarantees that
+a reader will enjoy the result, which rests on Assumptions~\ref{as:theory} and~\ref{as:scorer}.
+
+\paragraph{Confidentiality.} The brief and source material may be confidential. A conforming
+implementation \must{} pass them only to the components of the run and \must{} keep the run
+record under the same protection as the source.
+
+\section{Failure and Recovery Semantics}\label{sec:failure}
+
+Table~\ref{tab:faults} gives the behaviour for each fault. Every run ends with one of four
+outcomes. \emph{Converged}: the loop reached stability. \emph{Bounded}: the loop stopped at
+$K_{max}$ or on a repeated structure. \emph{Partial}: a fault stopped the loop early.
+\emph{Rejected}: no text was produced. The first three deliver a final text built from the last
+structure that passed validation, and the report states the outcome. A Bounded or Partial result
+\mustnot{} be presented as Converged.
+
+\begin{table}[ht]
+\centering
+\caption{Faults, how each is detected, and what the pipeline does.}\label{tab:faults}
+\begin{tabular}{@{}p{0.24\linewidth}p{0.27\linewidth}p{0.41\linewidth}@{}}
+\toprule
+Fault & Detected by & Behaviour\\
+\midrule
+Brief lacks the thought or the goal and neither can be derived & Planner, PL-1 & Rejected, naming the missing answer\\
+Outline fails PL-4, PL-5 or PL-6 & Controller & Re-plan up to $R_{max}$ times, then Rejected with the failing section\\
+Draft omits a heading & Segmenter, Invariant~\ref{inv:anchors} & Redraft up to $R_{max}$ times, then Rejected\\
+A key point has no signal sentence & Measurement & Redraft that key point and insert it in its section, up to $R_{max}$ times in the run; then Partial\\
+Scorer does not answer, or its answer fails IF-1 & Controller & Retry up to $T_{max}$ times; then abandon the pass, keep the previous structure, Partial\\
+Not stable after $K_{max}$ reshuffles & Controller, LP-2 & Bounded, with the current structure\\
+Reshuffle returns an earlier structure & Controller, LP-3 & Bounded, with the best structure seen (Section~\ref{sec:loop})\\
+Final check fails & Controller, FD-4 & Retry humanizing up to $T_{max}$ times; then deliver the stitched text and note it\\
+Fewer than three body paragraphs & Restructurer & Skip steps 3 and 4; steps 1 and 2 run as normal\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two properties make recovery simple. Measuring does not change the work (ME-7), so a failed
+measurement leaves nothing to undo. A reshuffle is atomic (IF-2), so a fault during one leaves the
+previous structure in force. The pipeline therefore always holds a complete, valid structure from
+the moment the draft is segmented.
+
+A redraft is the only way new sentences enter during Editing. It is a return to the Drafter for
+named key points, and the Restructurer still creates nothing (RS-5).
+
+\section{Conformance and Evaluation}\label{sec:conformance}
+
+\subsection{Conformance checks}
+
+A run conforms if its record passes the checks in Table~\ref{tab:conf}. Every check can be made
+from the record alone, without running a model again.
+
+\begin{table}[H]
+\centering
+\caption{Requirements and the observation that checks each.}\label{tab:conf}
+\begin{tabular}{@{}p{0.17\linewidth}p{0.77\linewidth}@{}}
+\toprule
+Requirements & Check on the run record\\
+\midrule
+GL-1, DR-1 & An outline precedes the draft; at least one pass record precedes the final text; every heading and key point of the outline appears in the draft's first measurement or a redraft\\
+GL-2 & Replay: giving the Restructurer each pass's recorded structure and scores reproduces the recorded next structure exactly\\
+GL-3, IF-1 & Every recorded score is on its scale; the title's disjointedness is 1\\
+PL-3, RS-5 & Headings in every structure equal the user's headings in order; every sentence text in every structure equals a sentence of the draft or of a redraft\\
+PL-5, PL-6 & Recompute each section's shares from the outline; compare with $\varepsilon_{plan}$ and $\rho_{open}$\\
+ME-2, ME-3 & Each utility request carries the preceding text; every score of zero or less has a reason\\
+RS-1 & Recompute $J$ from the recorded pair scores before and after step~1; it has not risen. For sections of at most $r_{exact}$ paragraphs, no order has a lower cost\\
+RS-2 & After step~2 no noise sentence remains except repeats whose original now follows them\\
+RS-3, RS-4 & Recompute the median and thresholds; each split is at the balancing boundary; each merge joins the recorded neighbour; no split part is below $\tau_{lo}$ and no merged paragraph above $\tau_{hi}$\\
+LP-1 to LP-3 & Recompute~\eqref{eq:stable} at the stopping point; count the reshuffles; compare structures for repeats; the outcome matches\\
+FD-1 to FD-4 & The final text has the structure's paragraphs in order; its measurement is within $\varepsilon_F$ or the report notes the fallback\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Given the same recorded scores and parameters, two conforming implementations produce the same
+structure after every pass, except in step~1 for sections larger than $r_{exact}$, where each may
+find a different order that does not raise $J$. The outputs of the generating and judging
+components are expected to differ between implementations.
+
+\subsection{Worked example}\label{sec:example}
+
+\emph{Informative.} This continues the advertorial of Section~\ref{sec:scenario}. The scores are
+invented to show the operations, and the script \texttt{worked-example.py} beside this document
+recomputes every number. Utilities use the illustrative scale of Section~\ref{sec:utility}, with
+$\theta_{lo} = 0.5$ and $\theta_{hi} = 2$.
+
+The draft has a title, two headings and seven body paragraphs, A to G. Table~\ref{tab:draft} shows
+the first measurement. Of 20 body sentences, 4 are noise.
+
+\begin{table}[H]
+\centering
+\caption{First measurement of the draft's body paragraphs.}\label{tab:draft}
+\begin{tabular}{@{}lll@{\hspace{8pt}}lcc@{}}
+\toprule
+Section & Par. & Content & Utilities & $\sigma$ & Noise\\
+\midrule
+Where the money goes & A & Late fees & $2, -1, 1$ & 3 & 1\\
+  & B & How the service removes each & $3, 2, 2, 3, 1$ & 11 & 0\\
+ & C & Manual data entry & $-1, 1$ & 1 & 1\\
+ & D & Rework after errors & $1$ & 1 & 0\\
+ & E & The total saving & $2, 2, -1$ & 4 & 1\\
+What it costs to fix & F & The price & $2, 1, 2$ & 5 & 0\\
+ & G & The payback period & $-1, 2, 2$ & 4 & 1\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Reorder.} In the draft, paragraph B explains the solution before C and D have described
+two of the problems, and the links around B are weak. With five body paragraphs the first section
+has $5! = 120$ possible orders, and the Restructurer compares all of them using the pair scores.
+Table~\ref{tab:reorder} shows the draft order and the best one. The cost of the section falls from
+3.0 to 1.9 and no other order is as low; the next best costs 2.5. The second section is already in
+its better order. The total disjointedness $J$ of the work falls from 5.1 to 4.0.
+
+\begin{table}[H]
+\centering
+\caption{Step 1 on the first section: the disjointedness of each link, before and after. H1 and H2
+are the headings.}\label{tab:reorder}
+\begin{tabular}{@{}llc@{}}
+\toprule
+ & Order and links & Cost\\
+\midrule
+Draft & H1 $\xrightarrow{0.3}$ A $\xrightarrow{0.7}$ B $\xrightarrow{0.8}$ C $\xrightarrow{0.2}$ D $\xrightarrow{0.6}$ E $\xrightarrow{0.4}$ H2 & 3.0\\[3pt]
+Best & H1 $\xrightarrow{0.3}$ A $\xrightarrow{0.3}$ C $\xrightarrow{0.2}$ D $\xrightarrow{0.4}$ B $\xrightarrow{0.3}$ E $\xrightarrow{0.4}$ H2 & 1.9\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Prune.} The four noise sentences are removed. Three were irrelevant. The fourth, the
+first sentence of G, repeated a sentence of F, and F still precedes G. Sixteen body sentences
+remain. The signal of each paragraph is unchanged, as Proposition~\ref{prop:cons} requires.
+
+\paragraph{Split.} The paragraph signals are now 3, 1, 1, 11, 4, 5 and 4. Their median is 4, so
+$\tau_{lo} = 2$ and $\tau_{hi} = 8$. Paragraph B, at 11, is above $\tau_{hi}$. Its sentence
+utilities are $3, 2, 2, 3, 1$. Dividing after the second sentence gives parts of 5 and 6, the
+most balanced of the four choices, and both parts reach $\tau_{lo}$. B becomes B1 and B2.
+
+\paragraph{Merge.} Paragraphs C and D, at 1 each, are below $\tau_{lo}$. C is considered first.
+Its link to the previous paragraph A is 0.3 and its link to the next paragraph D is 0.2, so it is
+merged with D. The merged paragraph has signal 2.
+
+\paragraph{Result.} Figure~\ref{fig:signal} shows the signal of each paragraph before and after.
+Three of seven paragraphs were outside the band, and now none is. The smoothness $\Gamma$ falls
+from 0.76 to 0.30. The total signal is 29 before and after. In the draft, cumulative utility
+failed to rise at four sentences and the weakest three-sentence window had $V = 0.33$. After the
+pass it rises at every sentence and the weakest window has $V = 1.00$. If the second measurement
+returns the same scores and finds no better order, the reshuffle changes nothing and the run ends
+as Converged after one pass.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  name=before, ybar, bar width=9pt, width=0.47\linewidth, height=5.2cm,
+  title={Draft}, title style={font=\small},
+  symbolic x coords={A,B,C,D,E,F,G}, xtick=data,
+  ymin=0, ymax=12, ylabel={Paragraph signal $\sigma$},
+  extra y ticks={2,8}, extra y tick labels={$\tau_{lo}$,$\tau_{hi}$},
+  extra y tick style={grid=major, grid style={dashed, black!60}, tick label style={xshift=-13pt, font=\footnotesize}},
+  enlarge x limits=0.1]
+\addplot[fill=black!35] coordinates {(A,3) (B,11) (C,1) (D,1) (E,4) (F,5) (G,4)};
+\end{axis}
+\begin{axis}[
+  at={(before.east)}, anchor=west, xshift=12mm,
+  ybar, bar width=9pt, width=0.47\linewidth, height=5.2cm,
+  title={After one pass}, title style={font=\small},
+  symbolic x coords={A,CD,B1,B2,E,F,G}, xtick=data,
+  ymin=0, ymax=12,
+  extra y ticks={2,8}, extra y tick labels={,},
+  extra y tick style={grid=major, grid style={dashed, black!60}},
+  enlarge x limits=0.1]
+\addplot[fill=black!35] coordinates {(A,3) (CD,2) (B1,5) (B2,6) (E,4) (F,5) (G,4)};
+\end{axis}
+\end{tikzpicture}
+\caption{Signal per body paragraph in the worked example, in reading order. Dashed lines mark
+$\tau_{lo} = 2$ and $\tau_{hi} = 8$. The scores are invented for the example.}
+\label{fig:signal}
+\end{figure}
+
+\subsection{Feasibility}\label{sec:feasibility}
+
+\emph{Informative.} The pipeline replaces one generating pass with many small judgements, and the
+count of those judgements decides whether it is practical. Take a 1{,}500-word article of about 90
+sentences, in 6 sections of 5 body paragraphs. One measurement makes about 90 utility requests.
+Comparing every order within a section needs a score for every ordered pair of its paragraphs and
+for its links to the two anchors, $5 \times 6 = 30$ pairs per section and 180 for the work. A pass
+therefore makes about 270 scoring requests, and a run of $K_{max} = 5$ passes at most about
+1{,}350. Each request is short: a sentence with its preceding text, or two paragraphs.
+
+Keeping paragraphs within their sections is what holds the number down. Reordering across the
+whole work would need $30 \times 29 = 870$ pairs per pass and would face about
+$2.7 \times 10^{32}$ possible orders, which no search can enumerate. Within a section the search
+is small: 120 orders for five paragraphs, and 40{,}320 for eight, which is why $r_{exact}$ is
+set there. Finding the best order of a set of items under pairwise costs is the sequencing problem
+solved exactly by the dynamic program of Held and Karp~\cite{heldkarp}, in about $r^2 2^r$ steps:
+16{,}384 for $r = 8$.
+
+\subsection{Behaviours that do not conform}
+
+\emph{Informative.} Each of these is a design someone might reasonably build, and each breaks a
+requirement.
+
+\begin{itemize}
+\item \emph{One pass with a better prompt.} Asking the model to ``avoid repetition and keep a
+logical flow'' and delivering the result breaks GL-1. Nothing was measured.
+\item \emph{Critique and rewrite.} Asking a model to criticize the draft and rewrite it breaks
+RS-5 and GL-2. The rewrite replaces every sentence, so no score from before it applies to anything
+after it, and the model has decided the structure.
+\item \emph{Deleting a heading whose section was weak.} This breaks PL-3 and RS-5. The correct
+behaviour is the key-point fault of Table~\ref{tab:faults}.
+\item \emph{Looping until the scores stop changing, with no bound.} This breaks LP-2.
+\item \emph{Letting the Humanizer tidy the paragraphing.} This breaks FD-1.
+\end{itemize}
+
+\section{Design Rationale, Limitations and References}
+
+This section is informative.
+
+\subsection{Why this design}
+
+\paragraph{Why not one pass.} The fault being fixed is a property of windows, and one pass does
+not see windows. Table~\ref{tab:alts} compares three designs.
+
+\begin{table}[H]
+\centering
+\caption{Three ways to produce the work.}\label{tab:alts}
+\begin{tabular}{@{}p{0.31\linewidth}ccc@{}}
+\toprule
+Property & One pass & Critique and rewrite & This design\\
+\midrule
+Measures each window & no & partly & yes\\
+Content is conserved between passes & n/a & no & yes\\
+Each change is recorded and explained & no & no & yes\\
+Guaranteed to stop & yes & no & yes\\
+Can improve the wording of a sentence & no & yes & only in the final draft\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Why editing only moves and removes.} A loop that rewrites text chases a moving target.
+Every rewrite invalidates the scores that prompted it, and a model asked to fix one fault is free
+to introduce another. Restricting the loop to moving, removing, dividing and joining makes each
+pass a small, checkable change to a fixed set of sentences. That is what allows
+Propositions~\ref{prop:cons} to~\ref{prop:rise} to be stated at all. The cost is in the last row
+of Table~\ref{tab:alts}: the loop cannot repair a sentence that is half signal and half noise.
+
+\paragraph{Why a deterministic Restructurer.} The models supply opinions, as scores. The decision
+about what to do with those opinions is arithmetic that anyone can check. This is the sense in
+which the workflow is programmatic: the harness, not the model, shapes the work.
+
+\paragraph{Why thresholds are relative.} Utility scores are judgements on a coarse scale. Whether
+a paragraph's signal is 6 or 7 means little, but a paragraph with three times the median signal is
+dense on any reasonable scale. Thresholds defined as multiples of the median survive a change of
+scale.
+
+\paragraph{Why even spreading.} This is the central idea of~\cite{theory}, and it has support in
+studies of language. Genzel and Charniak proposed that writers keep the rate of information
+roughly constant through a text~\cite{genzel}. Jaeger found that speakers choose between phrasings
+so as to avoid peaks and troughs of information~\cite{jaeger}. Those results concern words and
+syntax. This design applies the same principle to sentences and paragraphs, and measures
+information against the reader's goal.
+
+\paragraph{What is borrowed.} The information measures are from~\cite{theory}, which rests on
+Shannon~\cite{shannon}. Ordering sentences by a model of local coherence is an established
+problem~\cite{barzilay}, and a Disjointedness Scorer could be built on such a model. The pipeline
+itself, with its three modes, the two-stage loop and its rules, is the original part.
+
+\subsection{Limitations and open questions}
+
+\begin{itemize}
+\item \textbf{Utility is a judgement.} Everything depends on Assumption~\ref{as:scorer}. A metric
+learned from a corpus of the form would replace judgement with measurement, and the interfaces
+here would not change.
+\item \textbf{Dense runs of sentences.} Splitting evens out signal per paragraph. It does not
+change the rate per sentence, so a run of heavy sentences stays heavy on either side of the new
+break. The report shows this in $V_{t,w}$, and only a redraft can thin it.
+\item \textbf{Connecting sentences.} A sentence that only connects two ideas carries nothing
+toward the goal and is removed as noise, which can raise disjointedness. The Stitcher is allowed
+to restore connecting words. Whether that is enough, or whether such sentences should be scored
+for the anticipation they create, is open.
+\item \textbf{Paragraphs stay in their sections.} This keeps the user's outline and keeps the
+search small. A paragraph drafted under the wrong heading cannot be rescued by the loop.
+\item \textbf{The form is held, not measured.} The style advantage of \cite[Eq.~2]{theory} has no
+counterpart in the loop. The brief names the form and the generating components are told to keep
+it, but nothing scores whether they did.
+\item \textbf{The disjointedness target.} The loop minimizes total disjointedness and reports
+paragraphs outside $[\delta_{lo}, \delta_{hi}]$. Steering each link toward a chosen value inside
+the band would be a different objective.
+\item \textbf{One goal.} A piece read by buyers and by their accountants serves two goals. This
+specification scores against one.
+\end{itemize}
+
+\subsection{Summary}
+
+The Shannon Ghostwriter treats a piece of writing as a sequence of sentences, each of which either
+moves the reader toward their goal or costs them attention for nothing. It plans the piece so that
+utility is spread evenly, drafts it in the ordinary way, and then repeatedly measures and
+reshuffles until the paragraphs follow from one another, no sentence is noise and no paragraph is
+overloaded or empty. What a conforming system must do is fixed by the requirements of
+Section~\ref{sec:reqlist}. How well the result reads depends on how well the scorers stand in for
+the reader.
+
+\begin{thebibliography}{9}
+\bibitem{theory} A.~Ijidakinro. An information-theoretic theory of pleasantness in art:
+Predictable style, sustained novelty. StockZoomAi, December 2026. File
+\texttt{theory/information-theoretic-pleasantness.pdf} in this repository.\\
+\url{https://github.com/ijidak/shannon-writer/blob/main/theory/information-theoretic-pleasantness.pdf}
+\bibitem{shannon} C.~E. Shannon. A mathematical theory of communication. \emph{Bell System
+Technical Journal}, 27(3):379--423 and 27(4):623--656, 1948.
+\bibitem{rfc2119} S.~Bradner. Key words for use in RFCs to indicate requirement levels. BCP~14,
+RFC~2119, March 1997. \url{https://www.rfc-editor.org/info/rfc2119}
+\bibitem{rfc8174} B.~Leiba. Ambiguity of uppercase vs lowercase in RFC~2119 key words. BCP~14,
+RFC~8174, May 2017. \url{https://www.rfc-editor.org/info/rfc8174}
+\bibitem{genzel} D.~Genzel and E.~Charniak. Entropy rate constancy in text. In \emph{Proceedings of
+the 40th Annual Meeting of the Association for Computational Linguistics}, pages 199--206, 2002.
+\url{https://aclanthology.org/P02-1026/}
+\bibitem{jaeger} T.~F. Jaeger. Redundancy and reduction: Speakers manage syntactic information
+density. \emph{Cognitive Psychology}, 61(1):23--62, 2010.
+\bibitem{barzilay} R.~Barzilay and M.~Lapata. Modeling local coherence: An entity-based approach.
+\emph{Computational Linguistics}, 34(1):1--34, 2008. \url{https://aclanthology.org/J08-1001/}
+\bibitem{heldkarp} M.~Held and R.~M. Karp. A dynamic programming approach to sequencing problems.
+\emph{Journal of the Society for Industrial and Applied Mathematics}, 10(1):196--210, 1962.
+\end{thebibliography}
+
+\end{document}
