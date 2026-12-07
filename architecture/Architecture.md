@@ -41,11 +41,31 @@ Outside the specification's components:
 - `core` does not import from `modes`, `models` or `tui`. `modes` use `core` and `models`.
   `tui` and `cli` sit on top.
 
+## The interactive harness (`shannon_writer.tui`)
+
+Typing `shannon` with no command opens the harness in the current folder (see ADR 0002).
+
+| Module | Holds |
+|---|---|
+| `tui.session` | `Session`: the project, the model names for the status line, the run state, the command registry and the handler for plain text. `Session.handle(line)` is the only entry point. Also `RunState` (Ready plus the states of the specification's Figure 3) and `ModelNames` |
+| `tui.commands` | `CommandRegistry` and the built-in slash commands with their one-line descriptions. A command with no handler answers "Not built yet."; later work calls `registry.attach(name, handler)` |
+| `tui.builtins` | Handlers that exist so far: `/help`, `/status`, `/clear`, `/quit` |
+| `tui.output` | The `Output` protocol the Session writes to (text, streamed text, tables, an in-place progress line, clear), `RichOutput` for the terminal and `RecordingOutput` for tests and non-interactive runs |
+| `tui.project` | `Project`: `brief.toml`, `final.md`, `report.md` in the folder; everything else under `.shannon/`, each run in `.shannon/runs/<date>_<time>/` |
+| `tui.app` | `Harness`: the prompt_toolkit loop (history, paste, slash completion, status line, Ctrl-C) around a Session; `start()` is what `cli` calls |
+
+The screen never decides anything: it reads a line, calls `Session.handle`, and the Session
+writes to its `Output`. Tests drive a `Session` directly, and drive `Harness` with keystrokes
+through a prompt_toolkit pipe input.
+
 ## Status
 
-Only the skeleton exists: the package layout, the `shannon` command surface (every command
-prints "Not built yet." and exits with code 2), tests and CI.
+Built: the package layout, the `shannon` command surface, the interactive harness screen with
+its command registry (`/help`, `/status`, `/clear`, `/quit` work; the other commands and the
+plain-text handler are stubs), tests and CI. The subcommands still print "Not built yet." and
+exit with code 2.
 
 ## Decisions
 
-See `architecture/adrs/`. 0001 records the Python stack.
+See `architecture/adrs/`. 0001 records the Python stack. 0002 records how the harness screen is
+split from the Session and where a project keeps its files.
