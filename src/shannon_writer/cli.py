@@ -20,7 +20,7 @@ COMMANDS: tuple[tuple[str, str], ...] = (
     ("doctor", "check the installation, the settings and the model connections"),
     ("config", "show or change settings"),
     ("run", "write a piece from a brief without the interactive screen"),
-    ("check", "score an existing text without changing it"),
+    ("check", "verify a finished run against the specification"),
 )
 
 
