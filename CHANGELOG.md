@@ -6,6 +6,12 @@ All notable changes to Shannon Writer are listed here, newest first. The format 
 
 ## Unreleased
 
+### Added
+
+- Licenses. The program is under the MIT License (`LICENSE`). The two papers in `theory/` and
+  `system-design/` are under Creative Commons Attribution 4.0 (CC BY 4.0), with the full text in
+  each folder. `CITATION.cff` says how to cite the work.
+
 ### Changed
 
 - Bold, italic and code text is no longer cut in the middle of a sentence. A step that opens

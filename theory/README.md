@@ -45,3 +45,18 @@ the `.tex`, rebuild with that skill's build script:
 `--clean` deletes the build leftovers (`.aux`, `.log` and so on) and keeps the PDF. The build needs
 BasicTeX (`brew install --cask basictex`); `build-paper --check` lists anything missing. Plain
 `latexmk -pdf information-theoretic-pleasantness.tex` also works.
+
+## License
+
+The paper in this folder, "An Information-Theoretic Theory of Pleasantness in Art" (the `.tex`
+source and the `.pdf`), is © 2026 Ayo Ijidakinro and is licensed under the
+[Creative Commons Attribution 4.0 International License](https://creativecommons.org/licenses/by/4.0/)
+(CC BY 4.0). The full text is in [`LICENSE`](LICENSE). You may share and adapt it, for any
+purpose, as long as you give credit, link to the license and say whether you changed anything.
+A suitable credit:
+
+> Ayo Ijidakinro (StockZoomAi), "An Information-Theoretic Theory of Pleasantness in Art", 2026.
+> https://github.com/ijidak/shannon-writer. Licensed under CC BY 4.0.
+
+`worked-example.py` is code and is under the MIT License in the repo's root
+[`LICENSE`](../LICENSE).

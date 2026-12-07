@@ -56,7 +56,7 @@ Shannon Writer is a command-line program that writes a piece of prose, such as a
 
 You need Python 3.11 or newer (the installer below can fetch it), a terminal, an internet connection and an API key of your own for a model provider. The program is developed on macOS and its automated tests run on Linux. It has not been tried on Windows.
 
-**Contents:** [Install](#install) · [First run](#first-run) · [Quick start](#quick-start) · [Using the harness](#using-the-harness) · [Writing without the screen](#writing-without-the-screen-shannon-run) · [Settings](#settings) · [Providers](#providers) · [The scoring model](#the-scoring-model) · [Review by a second writer](#review-by-a-second-writer) · [What to expect](#what-to-expect) · [What leaves your machine](#what-leaves-your-machine) · [Troubleshooting](#troubleshooting) · [Upgrade and uninstall](#upgrade-and-uninstall) · [More documentation](#more-documentation)
+**Contents:** [Install](#install) · [First run](#first-run) · [Quick start](#quick-start) · [Using the harness](#using-the-harness) · [Writing without the screen](#writing-without-the-screen-shannon-run) · [Settings](#settings) · [Providers](#providers) · [The scoring model](#the-scoring-model) · [Review by a second writer](#review-by-a-second-writer) · [What to expect](#what-to-expect) · [What leaves your machine](#what-leaves-your-machine) · [Troubleshooting](#troubleshooting) · [Upgrade and uninstall](#upgrade-and-uninstall) · [More documentation](#more-documentation) · [License](#license)
 
 ## Install
 
@@ -419,3 +419,10 @@ The settings folder is `~/.config/shannon/` on macOS and Linux (or `$XDG_CONFIG_
 - [`system-design/`](system-design/README.md) and [`theory/`](theory/README.md): the two papers.
 - [`CHANGELOG.md`](CHANGELOG.md): what changed in each version.
 - [`AGENTS.md`](AGENTS.md): the rules for coding agents working in this repo.
+
+## License
+
+- **The program** (everything outside the two paper folders, plus the `worked-example.py` scripts inside them) is under the [MIT License](LICENSE), © 2026 Ayo Ijidakinro. You may use, change and redistribute it, as long as the copyright notice and the license text stay with every copy or substantial part of it.
+- **The two papers** (the `.tex` and `.pdf` files in [`theory/`](theory/README.md) and [`system-design/`](system-design/README.md)) are under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/) (CC BY 4.0). You may share and adapt them as long as you credit the author, link to the license and say whether you changed anything. Each folder's README gives a suitable credit line.
+
+If you build on this work, please cite it: [`CITATION.cff`](CITATION.cff) has the details, and GitHub shows them under "Cite this repository".

@@ -1,0 +1,41 @@
+cff-version: 1.2.0
+message: "If you use this software or build on the papers in this repository, please cite them as below."
+type: software
+title: "Shannon Writer: a harness for LLM-based writing"
+abstract: "A command-line program that implements the Shannon Ghostwriter design: it plans, drafts and then edits a piece of prose by scoring every sentence and paragraph and pruning and reordering the text."
+authors:
+  - family-names: Ijidakinro
+    given-names: Ayo
+    affiliation: StockZoomAi
+version: 0.1.0
+date-released: "2026-12-07"
+license: MIT
+repository-code: "https://github.com/ijidak/shannon-writer"
+url: "https://github.com/ijidak/shannon-writer"
+keywords:
+  - writing
+  - large language models
+  - information theory
+references:
+  - type: report
+    title: "An Information-Theoretic Theory of Pleasantness in Art"
+    authors:
+      - family-names: Ijidakinro
+        given-names: Ayo
+        affiliation: StockZoomAi
+    year: 2026
+    institution:
+      name: StockZoomAi
+    url: "https://github.com/ijidak/shannon-writer/blob/main/theory/information-theoretic-pleasantness.pdf"
+    license: CC-BY-4.0
+  - type: report
+    title: "The Shannon Ghostwriter: A Harness for LLM-Based Writing"
+    authors:
+      - family-names: Ijidakinro
+        given-names: Ayo
+        affiliation: StockZoomAi
+    year: 2026
+    institution:
+      name: StockZoomAi
+    url: "https://github.com/ijidak/shannon-writer/blob/main/system-design/shannon-ghostwriter-design-spec.pdf"
+    license: CC-BY-4.0
