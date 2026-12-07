@@ -26,9 +26,12 @@ For each entry give:
 - "key_points": the section's key points, in the order they should be made, each prepared by the
   ones before it. Every key point of a heading must appear under that heading exactly once, and
   no other key point may appear there. Name each with its "ref" exactly as the brief lists it
-  (such as "k2.1") and copy its statement. The opening has no key points in the brief: you may
-  give it at most one or two key points of its own, such as the promise the piece makes, each
-  with "ref" set to an empty string.
+  (such as "k2.1") and copy its statement word for word, whatever its shape. The opening has no
+  key points in the brief: you may give it at most one or two key points of its own, such as
+  the promise the piece makes, each with "ref" set to an empty string. Write each key point of
+  your own as a single claim that one sentence can state: one fact, one promise or one reason.
+  Do not join two claims with "and", a comma or a semicolon; if the opening has two things to
+  say, give it two key points.
 - "weight": for each key point, a number above zero: its planned utility, how far it moves the
   reader toward the goal. A central point weighs more than a supporting one.
 - "length_budget": about how many words the section should take, as a whole number above zero.

@@ -161,7 +161,7 @@ Converged: the edit loop reached stability, so another pass would not have chang
 |---|---|
 | Converged | The edit loop reached stability, so another pass would not have changed the work. |
 | Bounded | The edit loop stopped at its limit before the work was stable, and the best version it had was delivered. |
-| Partial | A fault stopped the run early, and the text delivered is built from the last version that was measured. |
+| Partial | A fault got in the way: the run stopped early or left a key point out, and the text delivered is built from the last version that was measured. |
 | Rejected | No text was produced. |
 
 `report.md` is written for a person: the outcome, the final scores, the paragraphs outside the
@@ -393,8 +393,10 @@ What the four outcomes mean:
 |---|---|
 | Converged | The measurements stopped moving and no noise was left, or a reshuffle found nothing to change |
 | Bounded | The loop stopped at `k_max` reshuffles, or a reshuffle went back to an earlier structure (the best one seen is delivered) |
-| Partial | A fault stopped the loop early (a key point that could not be redrafted, a scorer that kept failing, a reshuffle that failed), the final draft could not be written, or the run was cancelled. A text is still delivered, built from the last structure that was measured |
+| Partial | A fault stopped the loop early (a scorer that kept failing, a reshuffle that failed), a key point was still missing when no redraft was left, the final draft could not be written, or the run was cancelled. A text is still delivered, built from the last structure that was measured |
 | Rejected | No text: the brief lacks the overall thought or the reader's goal, the outline or the draft kept failing its checks, or nothing could be measured |
+
+A key point that is still missing after `r_max` redrafts (or whose redraft gave no text) does not stop the editing. The run is marked to end as Partial, and the loop carries on to the stability test and the reshuffle as if nothing were missing, so the text delivered is still pruned and put in order. The loop then stops for any of its usual reasons (`RunResult.stop` is `stable`, `k_max` and so on), the outcome stays Partial, and the report gives both notes: the key points left out, then why the loop stopped. `run.json` lists each such pass under `carried_on`. ADR [0016](architecture/adrs/0016-key-point-coverage.md) records why: the first real run spent both redrafts on one key point and then stopped with eight noise sentences still in the text.
 
 The record folder holds only JSON: `run.json` (the journal of the run), `brief.json`, `parameters.json`, `outline.json`, `passes/pass-001.json` and so on (one per measurement: the structure before, every score and statistic, the pair table, the operations applied), `final.json` (the final text and its measurement) and `report.json`. The same components giving the same answers write the same bytes. A cancelled run leaves a complete record and, if anything was measured, the edited text as it stood.
 
@@ -435,7 +437,7 @@ The exit code is 0 when no check failed, 1 when one did, and 2 when there was no
 | RS-1 | Recomputed from the pair table, reordering never raised a section's cost, and a section of at most `r_exact` paragraphs got its cheapest order |
 | RS-2 | After pruning no noise sentence is left, except a repeat whose original now comes after it |
 | RS-3, RS-4 | The median and thresholds recomputed; each split at the balancing boundary, each merge with the neighbour of the lower link, and no others |
-| LP-1 to LP-3 | Algorithm 1 walked again over the recorded scores: where it should stop, after how many reshuffles, and with which outcome; all match the record |
+| LP-1 to LP-3 | Algorithm 1 walked again over the recorded scores: where it should stop, after how many reshuffles, and with which outcome; all match the record. A pass with a key point still missing and no redraft left must be listed in `run.json` under `carried_on`, must go on to the stability test and the reshuffle, and makes the outcome Partial (ADR 0016) |
 | FD-1 to FD-4 | The final text has the edited structure's paragraphs in order, with its title and headings, and its measurement is within `eps_F` or the report notes the fallback |
 | GL-4, FD-5 | The run ended with one of the four outcomes, and the report holds every pass and the final structure |
 
@@ -965,7 +967,10 @@ plan = planner.plan(completed)                      # Plan(brief, outline); rais
   the user's heading wording and order untouched. Each entry has the part of the overall thought
   it establishes, its key points in order (each prepared by the ones before), each with a weight
   above zero, and a length budget in words. Key points are named `k<heading>.<point>`, such as
-  `k2.1`; the opening's own are `k0.1`, `k0.2`.
+  `k2.1`; the opening's own are `k0.1`, `k0.2`. The user's key points keep their wording,
+  whatever their shape. A key point the Planner writes itself (the opening's) must be a single
+  claim that one sentence can state, because the Measurer credits a key point to one sentence
+  (ADR 0016).
 - **Two arithmetic checks.** Even spread (`spread_faults`, PL-5): each section's share of the
   total weight must be within `eps_plan` (default 0.10) of its share of the total length.
   Budgets of 300, 500 and 400 words with weights 6, 10 and 8 pass; weights 14, 6 and 4 fail,
@@ -1028,6 +1033,19 @@ knows and wants to know, the section's key points, all the text before the sente
 sentences numbered) and the sentence. Titles and headings are not sent: they are fixed by the
 outline, never edited, and left out of every statistic, so each gets utility 1 without a request.
 
+The second look at a key point. A sentence is judged on its own, so a key point that the draft
+spreads over two or three sentences is credited to none of them. Before such a key point is
+called missing, one more request shows the scoring model the whole section, its sentences
+numbered, and the key point, and asks two things: do these sentences, taken together, convey the
+key point (yes or no), and which one sentence carries most of it (the number of one of the
+section's signal sentences, or `none`). If the answer is yes and a sentence is named, that
+sentence is credited with the key point, so a key point is still conveyed by one named signal
+sentence (ME-4) and the record keeps its shape. An answer that names any other sentence is a
+`ScoringFault`. No request is made when nothing is missing, or when the section has no signal
+sentence. A user's key point with two halves ("180 pounds a year, whereas replacing it costs
+9,000") is handled this way. ADR [0016](architecture/adrs/0016-key-point-coverage.md) records
+it.
+
 How a paragraph is scored. One request per pair of paragraphs, with the form, the goal, the title
 and the two paragraphs; a rating from 0 (fully expected) through 5 (related, but neither clearly
 following nor clearly needing something missing) to 10 (nothing prepared the reader), divided by
@@ -1048,7 +1066,16 @@ right reason (run with `-s` to see every score):
 SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_measure_live.py -v -rs -s
 ```
 
-A second live test checks that the disjointedness scores can put paragraphs in order. It
+Another live test asks for the second look alone: a made-up section that gives the two halves
+of a key point in two sentences, and a key point the section does not hold. It passes if the
+first is credited to one of the two sentences and the second is left missing (two requests per
+provider):
+
+```bash
+SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_second_look_live.py -v -rs -s
+```
+
+A further live test checks that the disjointedness scores can put paragraphs in order. It
 shuffles five paragraphs that each build on the one before (the steps of making pasta), gets the
 pair table, and passes if the natural order costs less than the shuffled one. It also prints the
 pair table and whether the Restructurer's best order is the natural one:
@@ -1087,9 +1114,12 @@ new_paragraphs = drafter.redraft(key_points, section, section_text, plan.brief)
   brief names (DR-1, DR-2). The text streams to `on_text` as it arrives.
 - **Heading faults are fed back.** The Drafter does not check its own headings; the Segmenter
   does. Pass the `HeadingFault`'s lines as `feedback` and the model is told what was wrong.
-- **`redraft`** writes one or more new paragraphs that convey the named key points, for insertion
-  into that section. It is the only way new sentences enter during editing. Heading lines in the
-  reply are dropped.
+- **`redraft`** writes the fewest sentences that state the named key points plainly: one short
+  paragraph, normally one to three sentences, added to the end of that section. The prompt
+  (`drafter-redraft.md`) tells the model not to announce what the piece will cover, not to
+  address the reader about reading on, and not to restate what the section already says
+  (ADR 0016). It is the only way new sentences enter during editing. Heading lines in the reply
+  are dropped.
 
 ### The Stitcher and the Humanizer
 

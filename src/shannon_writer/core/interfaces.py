@@ -67,11 +67,12 @@ class Drafter(Protocol):
         surrounding_text: str,
         brief: Brief,
     ) -> str:
-        """Write one or more new body paragraphs that convey ``key_points``.
+        """Write new body text that states ``key_points``: as few sentences as do it plainly.
 
-        The paragraphs are for insertion into ``section``. ``surrounding_text`` is that
-        section as it stands now. Returns the new paragraphs only, as Markdown, with no
-        heading. This is the only way new sentences enter the work during editing.
+        The text is for insertion into ``section``. ``surrounding_text`` is that section as
+        it stands now. Returns the new paragraphs only (normally one short paragraph, ADR
+        0016), as Markdown, with no heading. This is the only way new sentences enter the
+        work during editing.
         """
         ...
 

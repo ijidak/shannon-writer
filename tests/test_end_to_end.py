@@ -16,6 +16,7 @@ import pytest
 import e2e_fakes as fakes
 from shannon_writer.cli import main
 from shannon_writer.core import Brief
+from shannon_writer.core.conformance import check_record
 from shannon_writer.core.controller import RunRecord
 from shannon_writer.core.record import Outcome
 from shannon_writer.models import AuthenticationError, FakeWriter, InvalidAnswerError
@@ -414,8 +415,10 @@ def test_a_draft_that_never_matches_the_outline_is_rejected(tmp_path):
 
 
 def test_a_key_point_that_is_never_conveyed_ends_the_run_as_partial(tmp_path):
-    """The scoring model never credits one key point: it is redrafted r_max times, then the
-    run ends as Partial and the report names the key point."""
+    """The scoring model never credits one key point, sentence by sentence or at the second
+    look: it is redrafted r_max times, then the run is marked Partial and the editing carries
+    on, so the filler line is still pruned (ADR 0016). The report names the key point, the
+    fault and why the loop stopped, and the record passes `shannon check`."""
 
     def never_the_saucer(request):
         answers = fakes.score(request)
@@ -424,9 +427,8 @@ def test_a_key_point_that_is_never_conveyed_ends_the_run_as_partial(tmp_path):
         return answers
 
     writer = fakes.piece_writer()
-    session = make_session(
-        with_brief(tmp_path), writer, fakes.scoring_model(default=never_the_saucer), assume_yes=True
-    )
+    scoring = fakes.scoring_model(default=never_the_saucer)
+    session = make_session(with_brief(tmp_path), writer, scoring, assume_yes=True)
     session.handle("/run")
     assert streams(session) == [fakes.DRAFT, fakes.REDRAFT, fakes.REDRAFT]
     labels = [event[1] for event in session.output.events if event[0] == "progress"]
@@ -437,7 +439,51 @@ def test_a_key_point_that_is_never_conveyed_ends_the_run_as_partial(tmp_path):
     report = (tmp_path / "report.md").read_text(encoding="utf-8")
     assert "Key points that no signal sentence conveys:" in report
     assert "- `k2.2`, under 'Water': Empty the saucer" in report
-    assert (tmp_path / "final.md").exists()
+    assert "key point(s) k2.2 have no signal sentence and no redraft is left" in report
+    assert "The edit loop carried on without them" in report
+    assert "was stable relative to pass" in report  # and why the loop stopped
+    final = (tmp_path / "final.md").read_text(encoding="utf-8")
+    assert fakes.FILLER not in final and "Turn the pot every week" in final
+
+    # The second look was asked each time the key point was missing, and never credited it.
+    looks = [call for call in scoring.calls if {q.id for q in call.questions} >= {"conveyed"}]
+    assert looks and all("Empty the saucer" in call.context for call in looks)
+    record = RunRecord.load(run_dirs(tmp_path)[-1])
+    assert record.report.outcome is Outcome.PARTIAL
+    assert record.journal["stop"]["reason"] == "stable"
+    assert [entry["key_points"] for entry in record.journal["carried_on"]] == [["k2.2"]] * 2
+    assert check_record(run_dirs(tmp_path)[-1]).conforms
+
+
+def test_a_key_point_spread_over_two_sentences_is_credited_by_the_second_look(tmp_path):
+    """No single sentence is credited with "Empty the saucer", but the section conveys it and
+    the scoring model names the sentence that carries most of it: nothing is redrafted and the
+    run converges."""
+
+    def spread(request):
+        answers = fakes.score(request)
+        if "key_point_2" in answers and "Empty the saucer" in request.context:
+            answers["key_point_2"] = False
+        if "conveyed" in answers:
+            carrier = next(q for q in request.questions if q.id == "carrier")
+            answers.update(conveyed=True, carrier=carrier.options[-2])  # the last signal sentence
+        return answers
+
+    writer = fakes.piece_writer()
+    session = make_session(
+        with_brief(tmp_path), writer, fakes.scoring_model(default=spread), assume_yes=True
+    )
+    session.handle("/run")
+    assert streams(session) == [fakes.DRAFT]  # no redraft
+    assert session.writing.exit_code == 0
+    record = RunRecord.load(run_dirs(tmp_path)[-1])
+    assert record.report.outcome is Outcome.CONVERGED
+    assert record.journal["carried_on"] == [] and record.journal["redrafts"] == []
+    first = record.passes[0].measurement
+    assert first.missing_key_points == ()
+    saucer = next(s for s in first.structure.sentences if s.text.startswith("Empty the saucer"))
+    assert saucer.key_points == ("k2.1", "k2.2")  # the second by the second look
+    assert check_record(run_dirs(tmp_path)[-1]).conforms
 
 
 def test_cancelling_stops_between_steps_and_keeps_the_record(tmp_path):

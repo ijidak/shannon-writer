@@ -105,6 +105,10 @@ interface (the Segmenter and the Restructurer default to the real ones) and
 3. **The edit loop** of Algorithm 1: measure; redraft missing key points into their sections
    (up to `r_max` rounds); stop when stable (Equation 4), at `k_max` reshuffles, when a reshuffle
    changes nothing, or when it returns a structure seen before (the best one seen is kept).
+   A key point still missing when no redraft is left (or whose redraft gave no text) marks the
+   run Partial but does not stop the loop: the pass goes on to the stability test and the
+   reshuffle as if nothing were missing, so the text delivered is still pruned and ordered. The
+   report then holds two notes, the fault and why the loop stopped (ADR 0016).
 4. **Finalize** through the injected `Finalizer`, which owns stitching, humanizing and FD-4.
 
 It checks every score before use, recomputes the statistics itself, treats a reshuffle as
@@ -117,7 +121,7 @@ components write the same bytes:
 
 | File | Holds |
 |---|---|
-| `run.json` | The journal: status (`running`, `finished`, `cancelled`, `failed`), the states entered, why the loop stopped and which pass it compared with, every planning and drafting attempt with its feedback, every redraft with its text and new identifiers, every abandoned step, the hash of each structure the loop had seen |
+| `run.json` | The journal: status (`running`, `finished`, `cancelled`, `failed`), the states entered, why the loop stopped and which pass it compared with, every planning and drafting attempt with its feedback, every redraft with its text and new identifiers, every abandoned step, every pass the loop carried on from with key points still missing (`carried_on`, ADR 0016), the hash of each structure the loop had seen |
 | `brief.json`, `parameters.json`, `outline.json` | The brief the run used, Table 2, and the accepted outline with its metric |
 | `passes/pass-001.json`, ... | One `PassRecord` per measurement of the loop: the structure before, every score and statistic, the pair table, the operations applied, notes |
 | `final.json` | The final text, its own measurement (FD-4), the finalizer's notes, and the pass whose structure it was built from |
@@ -136,7 +140,8 @@ fail (with findings: where, what was expected, what was found) or not applicable
 reason, for a run that never reached that part). The checks do not overlap: replay compares
 structures; the RS checks re-derive each step and its recorded scores from the operations before
 it; the scores check covers ranges and the scores' statistics; the stopping check walks
-Algorithm 1 again. They follow the program as built where its ADRs depart from the letter of the
+Algorithm 1 again, including the passes that carried on with a key point missing (ADR 0016).
+They follow the program as built where its ADRs depart from the letter of the
 specification. `shannon_writer.check.commands` is the command line: it finds the newest run under
 `.shannon/runs/` when no folder is given, prints one line per check or JSON, and exits 0, 1 or 2.
 ADR 0015 records how each row is read.
@@ -274,10 +279,10 @@ Stage 1 of the edit loop (specification Section 5.3, Algorithm 2).
 
 | Name | Holds |
 |---|---|
-| `ModelUtilityScorer` | The `UtilityScorer`: one request per body sentence, sent as one `ask_many` batch, asking the gain (0 to 4), the noise reason, the repeated sentence and one yes/no per key point of the section. Utility is gain - 1. Titles and headings get `ANCHOR_SCORE` without a request |
+| `ModelUtilityScorer` | The `UtilityScorer`: one request per body sentence, sent as one `ask_many` batch, asking the gain (0 to 4), the noise reason, the repeated sentence and one yes/no per key point of the section. Utility is gain - 1. Titles and headings get `ANCHOR_SCORE` without a request. Then the second look (ADR 0016): for each key point no signal sentence was credited with, one request with the whole section numbered asks whether its sentences together convey the key point and which signal sentence carries most of it; a yes with a named sentence credits that sentence. No request when nothing is missing |
 | `ModelDisjointednessScorer` | The `DisjointednessScorer`: one request per distinct pair (form, goal, title and the two texts), a rating on the prompt file's scale (0 to 10 as shipped) divided by its top step. A word-for-word repeat is 0 without a request |
 | `ModelMeasurer` | The `Measurer`: `measure` scores every sentence and every paragraph link, checks each score (GL-3, IF-1), attaches them to a copy of the structure and returns `Measurement.of(...)`; `pair_table` scores `PairTable.required_pairs` as one batch |
-| `MeasurePrompts`, `prompts/measure.toml` | Every word the two scorers send: instructions, context templates, questions and scale steps |
+| `MeasurePrompts`, `prompts/measure.toml` | Every word the two scorers and the second look send: instructions, context templates, questions and scale steps |
 | `UTILITY_VALUES` | The utilities the scorer gives, -1 to 3, from `core.outline.UTILITY_SCALE`, which the Planner records as the metric's scale |
 
 The brief and the text go only in the request's context, never in the instructions (IF-6). The
@@ -288,7 +293,7 @@ cache answers the second. ADR 0010 records the scale, the anchors and the other 
 
 | Module | Holds |
 |---|---|
-| `modes.drafter` | `ModelDrafter` (the `Drafter` interface): `draft(outline, brief, feedback=())` streams the whole piece as Markdown to an `on_text` callback (DR-1, DR-2); the feedback is a `HeadingFault`'s lines. `redraft(key_points, section, surrounding_text, brief)` writes new body paragraphs, heading lines removed |
+| `modes.drafter` | `ModelDrafter` (the `Drafter` interface): `draft(outline, brief, feedback=())` streams the whole piece as Markdown to an `on_text` callback (DR-1, DR-2); the feedback is a `HeadingFault`'s lines. `redraft(key_points, section, surrounding_text, brief)` writes the fewest sentences that state the key points (one short paragraph, ADR 0016), heading lines removed |
 | `modes.finalize` | `ModelStitcher` and `ModelHumanizer` (the `Stitcher` and `Humanizer` interfaces), which get one text per body paragraph from the model as JSON and put the Markdown together in code. `structural_faults`, `measured_faults` and `final_check` (FD-4). `Finalizer`, the one callable the Controller is given: stitch, humanize, check, retry up to `t_max`, fall back to the stitched text; returns `FinalDraft(text, measurement, notes)` |
 | `modes._prompting` | Shared by every generating mode: `load_prompt`, `material` (marked blocks, IF-6), `json_object`, `ask_json` (checked JSON replies, asked again with the reason) |
 | `modes.review` | Review by a second writer (ADR 0017). `ModelReviewer` asks the reviewer's writing model for a `Critique` (summary and points, JSON) of an outline, a first draft or the final text. `ReviewingPlanner`, `ReviewingDrafter` and `ReviewingFinalizer` wrap the components the Controller is handed: the first two revise once per round through `ModelPlanner.revise` and `ModelDrafter.revise` and keep the original when the revision fails its checks or changes a heading; the third adds a note and changes no text. `redraft` and the Measurer are never wrapped, so no review happens inside the edit loop. `ReviewLog` keeps every round and writes `review/` |
@@ -327,5 +332,8 @@ the layout of the run record. 0013 records the Drafter, the Stitcher, the Humani
 finalization. 0014 records the end-to-end run: how the Session asks questions and runs work off
 the input thread, how `/edit` and `/final` split one Controller run, where the run's files go,
 and what `shannon run` does. 0015 records how the conformance checks read Table 6 and what they
-report for runs that end early. 0017 records review by a second writer: where it is allowed, where
-it is not (the edit loop), and why.
+report for runs that end early. 0016 records the changes made after the first real run: the
+second look before a key point is called missing, single-claim key points from the Planner, the
+shorter redraft, and missing key points no longer stopping the edit loop, which departs from
+the letter of the specification. 0017 records review by a second writer: where it is allowed,
+where it is not (the edit loop), and why.

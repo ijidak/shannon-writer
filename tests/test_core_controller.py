@@ -26,6 +26,7 @@ from shannon_writer.core import (
     WritingFault,
 )
 from shannon_writer.core import controller as controller_module
+from shannon_writer.core.conformance import check_record
 from shannon_writer.core.controller import (
     OUTCOME_OF,
     Controller,
@@ -384,17 +385,90 @@ def reshuffle_of(record) -> Structure:
 
 
 def test_partial_when_a_key_point_is_still_missing_after_r_max_redrafts(tmp_path):
+    """The first live run in miniature (ADR 0016): a key point stays missing through both
+    redrafts, and the draft has a noise sentence. The run is Partial, but the loop carries on,
+    so the noise is pruned from what is delivered, and the record passes every check."""
     without_k2 = fakes.DRAFT.replace("Gamma makes the second point (k2).\n\n", "")
+    assert "Beta filler line here." in without_k2
     drafter = fakes.ScriptedDrafter([without_k2], ["Epsilon says something else."])
-    result, controller = go(tmp_path, drafter=drafter)
-    assert (result.outcome, result.stop) == (Outcome.PARTIAL, StopReason.KEY_POINTS_MISSING)
+    events = []
+    result, controller = go(tmp_path, drafter=drafter, progress=events.append)
+
+    # Partial, though the loop itself ended as it does in a clean run: stable.
+    assert (result.outcome, result.stop) == (Outcome.PARTIAL, StopReason.STABLE)
     assert len(drafter.redraft_calls) == 2 == Parameters().r_max
-    assert controller.measurer.measure_calls == 3
-    assert [p.measurement.missing_key_points for p in result.report.passes] == [("k2",)] * 3
-    assert "no redraft is left" in result.report.passes[-1].notes[0]
-    assert result.report.counts["reshuffles"] == 0
-    assert result.text is not None and result.report.final is not None
+    assert controller.measurer.measure_calls == 4
+    passes = result.report.passes
+    assert [p.measurement.missing_key_points for p in passes] == [("k2",)] * 4
+    assert [p.pair_table is not None for p in passes] == [False, False, True, False]
+    assert result.report.counts["reshuffles"] == 1 and result.report.counts["redrafts"] == 2
+
+    # Pass 3 has no redraft left: it says so, and goes on to reshuffle all the same.
+    assert "no redraft is left" in passes[2].notes[0] and "ADR 0016" in passes[2].notes[1]
+    assert [operation.kind.value for operation in passes[2].operations] == ["remove"]
+    assert passes[0].measurement.noise_count == passes[2].measurement.noise_count == 1
+
+    # The noise sentence is gone from the final structure and the final text.
+    final = result.report.final
+    assert final == passes[3].measurement and final.noise_count == 0
+    assert all("filler" not in sentence.text for sentence in final.structure.sentences)
+    assert result.text is not None and "filler" not in result.text
     assert result.text.count("Epsilon says something else.") == 2
+
+    # The report gives the fault first, then the reason the loop stopped.
+    fault, stop = result.report.notes
+    assert fault.startswith(
+        "In pass 3, key point(s) k2 have no signal sentence and no redraft is left"
+    )
+    assert "carried on" in fault and "Partial" in fault
+    assert stop == "Pass 4 was stable relative to pass 3."
+    assert events[-1].outcome is Outcome.PARTIAL and events[-1].message.startswith("Partial. ")
+    assert any(e.kind is ProgressKind.NOTE and "carrying on" in e.message for e in events)
+
+    # The record: the journal lists each pass the loop carried on from, and it conforms.
+    record = RunRecord.load(tmp_path / "run")
+    assert record.journal["stop"] == {"reason": "stable", "pass": 4, "compared_with": 3}
+    assert record.journal["carried_on"] == [
+        {"pass": 3, "key_points": ["k2"], "why": "none_left"},
+        {"pass": 4, "key_points": ["k2"], "why": "none_left"},
+    ]
+    assert record.journal["outcome"] == "partial" and record.report.outcome is Outcome.PARTIAL
+    conformance = check_record(tmp_path / "run")
+    assert conformance.conforms, [c.findings for c in conformance.checks if c.findings]
+    assert_replays(tmp_path / "run")
+
+
+def test_a_run_that_carries_on_with_a_key_point_missing_can_still_end_bounded_as_partial(
+    tmp_path,
+):
+    """Whatever stops the loop afterwards, the outcome stays Partial: here it is ``k_max``."""
+    without_k2 = fakes.DRAFT.replace("Gamma makes the second point (k2).\n\n", "")
+    parameters = Parameters(k_max=0)
+    result, _ = go(
+        tmp_path,
+        parameters=parameters,
+        drafter=fakes.ScriptedDrafter([without_k2], ["Epsilon says something else."]),
+    )
+    assert (result.outcome, result.stop) == (Outcome.PARTIAL, StopReason.K_MAX)
+    assert len(result.report.notes) == 2 and "no redraft is left" in result.report.notes[0]
+    assert result.report.counts["reshuffles"] == 0
+    (stopping,) = [c for c in check_record(tmp_path / "run").checks if c.name == "stopping"]
+    assert stopping.status.value == "pass" and "k_max at pass 3" in stopping.summary
+
+
+def test_no_redrafts_allowed_still_edits_the_text(tmp_path):
+    """With ``r_max`` at 0 a missing key point is never redrafted, and the loop still runs."""
+    without_k2 = fakes.DRAFT.replace("Gamma makes the second point (k2).\n\n", "")
+    drafter = fakes.ScriptedDrafter([without_k2])
+    result, _ = go(tmp_path, parameters=Parameters(r_max=0), drafter=drafter)
+    assert (result.outcome, result.stop) == (Outcome.PARTIAL, StopReason.STABLE)
+    assert drafter.redraft_calls == [] and "filler" not in result.text
+    assert check_record(tmp_path / "run").conforms
+
+
+def test_key_points_missing_is_a_stop_no_run_ends_with_any_more():
+    """Kept so that older records load; it still maps to Partial."""
+    assert OUTCOME_OF[StopReason("key_points_missing")] is Outcome.PARTIAL
 
 
 def test_rejected_when_the_brief_lacks_an_answer(tmp_path):
@@ -605,17 +679,33 @@ def test_a_missing_key_point_is_redrafted_into_its_section_and_measured_again(tm
     [WritingFault("no reply"), "", "## A new heading\n\nGamma makes the second point (k2)."],
     ids=["fault", "empty", "heading"],
 )
-def test_a_redraft_that_gives_no_usable_text_ends_the_run_partial(tmp_path, redraft):
+def test_a_redraft_that_gives_no_usable_text_makes_the_run_partial_and_the_loop_carries_on(
+    tmp_path, redraft
+):
+    """The pass is not measured again, since nothing was added: it goes straight on to the
+    stability test and the reshuffle, and the next pass may try the redraft again (ADR 0016)."""
     without_k2 = fakes.DRAFT.replace("Gamma makes the second point (k2).\n\n", "")
     drafter = fakes.ScriptedDrafter([without_k2], [redraft])
     result, controller = go(tmp_path, drafter=drafter)
-    assert (result.outcome, result.stop) == (Outcome.PARTIAL, StopReason.KEY_POINTS_MISSING)
-    assert len(drafter.redraft_calls) == 1 and controller.measurer.measure_calls == 1
-    assert "failed" in result.report.passes[0].notes[1]
-    assert result.report.final.structure.same_as(
-        MarkdownSegmenter().segment(without_k2, fakes.outline())
-    )
-    assert RunRecord.load(tmp_path / "run").journal["redrafts"][0]["fault"]
+    assert (result.outcome, result.stop) == (Outcome.PARTIAL, StopReason.STABLE)
+    assert len(drafter.redraft_calls) == 2 and controller.measurer.measure_calls == 2
+    first, second = result.report.passes
+    assert "failed" in first.notes[1] and "gave no usable text" in first.notes[2]
+    assert first.pair_table is not None and second.measurement.noise_count == 0
+    assert "gave no usable text" in result.report.notes[0]
+    assert result.report.notes[1] == "Pass 2 was stable relative to pass 1."
+    assert body_texts(result.report.final.structure) == [
+        "Alpha opens the piece (k0). Alpha sets the scene.",
+        "Beta makes the first point (k1).",  # the filler sentence after it was pruned
+        "Delta makes the third point (k3). Delta adds a detail.",
+    ]
+    journal = RunRecord.load(tmp_path / "run").journal
+    assert journal["redrafts"][0]["fault"]
+    assert journal["carried_on"] == [
+        {"pass": 1, "key_points": ["k2"], "why": "no_text"},
+        {"pass": 2, "key_points": ["k2"], "why": "no_text"},
+    ]
+    assert check_record(tmp_path / "run").conforms
 
 
 def test_a_scorer_that_fails_is_retried_up_to_t_max_times(tmp_path):
