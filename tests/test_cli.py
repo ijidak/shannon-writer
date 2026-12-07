@@ -40,9 +40,9 @@ def test_each_command_has_help(name, capsys):
     assert f"usage: shannon {name}" in capsys.readouterr().out
 
 
-# `config`, `setup` and `doctor` are built (see test_config_commands.py, test_setup_wizard.py
-# and test_doctor.py); the rest are still stubs.
-UNBUILT = [name for name in COMMAND_NAMES if name not in {"config", "setup", "doctor"}]
+# `config`, `setup`, `doctor` and `check` are built (see test_config_commands.py,
+# test_setup_wizard.py, test_doctor.py and test_check_command.py); the rest are still stubs.
+UNBUILT = [name for name in COMMAND_NAMES if name not in {"config", "setup", "doctor", "check"}]
 
 
 @pytest.mark.parametrize("argv", [[name] for name in UNBUILT])
@@ -63,7 +63,7 @@ def test_unknown_command_is_a_usage_error():
     assert exit_info.value.code == 2
 
 
-@pytest.mark.parametrize("sub", ["core", "models", "modes", "config", "tui"])
+@pytest.mark.parametrize("sub", ["core", "models", "modes", "config", "tui", "check"])
 def test_subpackages_import_and_have_a_docstring(sub):
     module = importlib.import_module(f"shannon_writer.{sub}")
     assert module.__doc__ and module.__doc__.strip()
