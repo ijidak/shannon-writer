@@ -42,7 +42,7 @@ To accomplish this, I do the following:
 
 ## The shannon program
 
-**Under construction.** The Python program that implements the specification is being built in `src/shannon_writer/`, and you start it by typing `shannon`. So far the command surface and the interactive screen exist: `shannon --help` lists the commands (none for the interactive harness, `setup`, `doctor`, `config`, `run`, `check`), `shannon --version` prints the version, `shannon` alone opens the harness (see below), `shannon config` works (see [Settings](#settings)), and every other command prints "Not built yet." and exits with code 2. See [`architecture/Architecture.md`](architecture/Architecture.md) for where each component of the specification will live, and [`AGENTS.md`](AGENTS.md) for the rules of the repo.
+**Under construction.** The Python program that implements the specification is being built in `src/shannon_writer/`, and you start it by typing `shannon`. So far the command surface and the interactive screen exist: `shannon --help` lists the commands (none for the interactive harness, `setup`, `doctor`, `config`, `run`, `check`), `shannon --version` prints the version, `shannon` alone opens the harness (see below), `shannon setup` and `shannon doctor` work (see [First run](#first-run)), `shannon config` works (see [Settings](#settings)), and every other command prints "Not built yet." and exits with code 2. See [`architecture/Architecture.md`](architecture/Architecture.md) for where each component of the specification will live, and [`AGENTS.md`](AGENTS.md) for the rules of the repo.
 
 Install it for development (needs [uv](https://docs.astral.sh/uv/) and Python 3.11 or newer):
 
@@ -54,9 +54,88 @@ uv run shannon --help
 uv run shannon --version
 ```
 
+### First run
+
+You need an API key of your own. The simplest is one [OpenRouter](https://openrouter.ai) key,
+which reaches Claude models, Gemini models and open models hosted by Cerebras. You can use
+Anthropic, Google (Gemini) or Cerebras keys directly instead.
+
+```bash
+shannon setup      # the guided questions (typing `shannon` with nothing set up runs this first)
+shannon doctor     # check every configured model with one tiny request
+```
+
+`shannon setup` asks, one at a time:
+
+1. **The route**: "Use OpenRouter (recommended)" or "Use my own provider keys" (then which of
+   Anthropic, Google or Cerebras).
+2. **The key.** A key already in the usual environment variable (such as `OPENROUTER_API_KEY`) or
+   in `credentials.toml` is offered first. Otherwise paste the key (it is not shown as you type),
+   or type the name of an environment variable that holds it. One tiny request checks it.
+3. **The primary writing model.** On OpenRouter, the list comes from OpenRouter: type part of a
+   name to filter it (Tab completes), or press Enter for the default.
+4. **"Add a second writing model from a different provider, so one can review the other?
+   (optional)"** If yes, the second writer is set up the same way.
+5. **The scoring model.** "Scoring makes hundreds of small requests per piece, so a small, fast
+   model works best." Accept the provider's default scoring model, name another model, choose a
+   different provider (and give its key), or choose "Same as the primary writer".
+
+Each chosen model gets one tiny test request. A refused key, an empty account or an unknown model
+stops you there; a provider that is busy, rate limiting or unreachable only earns a warning (after
+two more tries), and the choice is kept so you can run `shannon doctor` later. Setup then writes `config.toml` (only the model
+settings; other settings and comments in an existing file are kept) and stores any key you typed
+in `credentials.toml`, readable by you only. A key you named by environment variable stays there
+and is not copied. If the usual variable is already set but you typed a different key, the typed
+key is stored as `SHANNON_<PROVIDER>_API_KEY`, because an environment variable would otherwise win
+over it. Ctrl-C at any question stops setup and writes nothing.
+
+Every question has a flag, and `--yes` takes the default for the rest, so setup can be scripted.
+Keys never go on the command line: name the variable that holds each one.
+
+```bash
+shannon setup --yes                                   # OpenRouter, key in OPENROUTER_API_KEY
+shannon setup --provider anthropic --yes              # Anthropic directly, key in ANTHROPIC_API_KEY
+shannon setup --provider openrouter --model anthropic/claude-sonnet-5.5 \
+    --secondary-model google/gemini-3.8-flash --yes   # two writers through one OpenRouter key
+shannon setup --provider anthropic --scorer-provider cerebras --yes
+shannon setup --key-env MY_ROUTER_KEY --store-keys --yes   # copy that key into credentials.toml
+shannon setup --help                                  # every flag
+```
+
+| Flag | Answers |
+|---|---|
+| `--route openrouter\|own`, `--provider P` | the route and the primary writer's provider |
+| `--key-env NAME`, `--model NAME` | the primary writer's key variable and model |
+| `--secondary` / `--no-secondary` | whether to add a second writer |
+| `--secondary-provider P`, `--secondary-model NAME`, `--secondary-key-env NAME` | the second writer |
+| `--scorer-provider P`, `--scorer-model NAME`, `--scorer-key-env NAME` | the scoring model |
+| `--scorer-same-as-primary` | score with the primary writing model itself |
+| `--store-keys` | copy keys found in environment variables into `credentials.toml` |
+| `--no-check` | skip the tiny test requests |
+| `-y`, `--yes` | take the default for every question not answered by a flag |
+
+`shannon doctor` prints one line per configured model and exits with code 1 if any failed. It
+never prints a key:
+
+```
+Slot              Provider    Model                        Key                                               Request  Time
+primary writer    openrouter  anthropic/claude-sonnet-5.5  found in environment variable OPENROUTER_API_KEY  ok       0.84 s
+secondary writer  google      gemini-3.8-flash             found in credentials.toml                         FAILED   0.31 s
+scoring model     openrouter  anthropic/claude-haiku-5.5   found in environment variable OPENROUTER_API_KEY  ok       0.52 s
+
+Problems:
+  secondary writer: the key was refused (google: API key not valid).
+    Check the key, or run 'shannon setup' to enter a new one.
+1 of 3 models failed.
+```
+
+The failures it names: no key found, the key was refused, out of credit, unknown model, rate
+limited, could not reach the provider, the provider is unavailable, the request was refused.
+`shannon doctor --offline` only checks that each key is found.
+
 ### Using the harness
 
-Type `shannon` in the folder that holds (or will hold) your piece. That folder is the writing project. You get a banner, a prompt and a status line at the bottom showing the project, the writing models, the scoring model and the state of the run (`Ready` before anything starts, then the specification's Planning, Drafting, Measuring, Reshuffling, Finalizing, Delivered or Rejected). The model names read "not set" until the settings supply them.
+Type `shannon` in the folder that holds (or will hold) your piece. That folder is the writing project. You get a banner, a prompt and a status line at the bottom showing the project, the writing models, the scoring model and the state of the run (`Ready` before anything starts, then the specification's Planning, Drafting, Measuring, Reshuffling, Finalizing, Delivered or Rejected). The model names come from the settings.
 
 Type what you want written in plain words (planning isn't built yet, so for now it says so), or a slash command. Tab completes commands, the up arrow recalls earlier input, and pasting several lines sends them as one input.
 
@@ -77,7 +156,17 @@ Type what you want written in plain words (planning isn't built yet, so for now 
 | `/clear` | Clear the screen |
 | `/quit` | Leave the harness |
 
-Working now: `/help`, `/status`, `/clear` and `/quit`. The others answer "Not built yet."
+Working now: `/help`, `/status`, `/clear`, `/quit`, `/config` and `/model`. The others answer "Not built yet."
+
+`/config` shows every setting, its value and where the value came from, then whether each API key
+was found (never the key). `/model` shows the three model slots (primary writer, secondary writer,
+scoring model). `/model <slot> <model>` changes one model and `/model <slot> <provider> <model>`
+changes its provider too, in your user `config.toml`:
+
+```
+/model scorer google/gemini-3.5-flash-lite
+/model secondary anthropic claude-sonnet-5-5
+```
 
 Ctrl-C clears a half-typed line or cancels a command that is running. Ctrl-C twice on an empty prompt, Ctrl-D or `/quit` exits. If `shannon` is not running in a terminal (its input or output is piped), it prints `--help` and exits.
 
@@ -243,7 +332,7 @@ Keys are looked up in this order:
    OPENROUTER_API_KEY = "paste-your-key-here"
    ```
 
-Create `credentials.toml` readable by you only (`chmod 600`). The program's key-saving code (`store_key`, for `shannon setup` to use) creates it that way, and
+Create `credentials.toml` readable by you only (`chmod 600`). `shannon setup` creates it that way, and
 loading settings warns if the file is readable by other users. A key in a settings file is an
 error, and the message does not repeat it.
 

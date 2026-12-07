@@ -1,7 +1,8 @@
 """Command-line entry point: the ``shannon`` program.
 
-Only the command surface exists so far. Each command prints "Not built yet." and exits with
-code 2 until the task that builds it replaces its stub.
+``setup``, ``doctor`` and ``config`` work. Each other command prints "Not built yet." and exits
+with code 2 until the task that builds it replaces its stub. ``shannon`` with no command opens
+the interactive harness, after running setup first if nothing is configured yet.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ from collections.abc import Sequence
 
 from shannon_writer import __version__
 from shannon_writer.config import commands as config_commands
+from shannon_writer.setup import commands as setup_commands
 
 NOT_BUILT_EXIT_CODE = 2
 
@@ -57,6 +59,10 @@ def build_parser() -> argparse.ArgumentParser:
         )
         if name == "config":
             config_commands.configure_parser(command_parser)
+        elif name == "setup":
+            setup_commands.configure_setup_parser(command_parser)
+        elif name == "doctor":
+            setup_commands.configure_doctor_parser(command_parser)
     return parser
 
 
@@ -66,9 +72,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "config":
         return config_commands.run(args)
+    if args.command == "setup":
+        return setup_commands.run_setup(args)
+    if args.command == "doctor":
+        return setup_commands.run_doctor_command(args)
     if args.command is None:
-        from shannon_writer.tui.app import start
+        from shannon_writer.tui.app import is_interactive, start
 
+        if is_interactive():
+            from shannon_writer.setup.wizard import SetupOptions, needs_setup
+
+            if needs_setup():
+                print("No settings yet, so setup runs first.\n")
+                code = setup_commands.run_setup_wizard(
+                    SetupOptions(), clients=setup_commands.Clients()
+                )
+                if code != 0:
+                    return code
+                print()
         return start(print_help=parser.print_help)
     return not_built_yet()
 

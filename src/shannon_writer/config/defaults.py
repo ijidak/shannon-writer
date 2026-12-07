@@ -56,6 +56,15 @@ PROVIDER_DEFAULTS: dict[str, ProviderDefaults] = {
 PROVIDERS: tuple[str, ...] = tuple(PROVIDER_DEFAULTS)
 DEFAULT_PROVIDER = "openrouter"
 
+# On OpenRouter both writers can use the same key, so `shannon setup` offers as the second writer
+# the first of these whose maker (the part before "/") differs from the primary writer's. A
+# second writer from another maker is what makes one model's review of the other worth having.
+# Checked against OpenRouter's model list on 2026-12-07.
+OPENROUTER_SECOND_WRITER_MODELS: tuple[str, ...] = (
+    "anthropic/claude-sonnet-5.5",
+    "google/gemini-3.8-flash",
+)
+
 # The edit loop makes hundreds of small scoring requests per piece, so several run at once.
 DEFAULT_SCORER_MAX_CONCURRENCY = 8
 

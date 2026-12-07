@@ -18,7 +18,7 @@ from shannon_writer.tui.session import (
 )
 
 ALL_COMMANDS = [name for name, _ in BUILTIN_COMMANDS]
-BUILT = {"help", "status", "clear", "quit"}
+BUILT = {"help", "status", "clear", "quit", "config", "model"}
 STUBS = [name for name in ALL_COMMANDS if name not in BUILT]
 
 
