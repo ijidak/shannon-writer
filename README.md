@@ -505,3 +505,94 @@ The live test asks one question of each type of each provider whose key is set:
 ```bash
 SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_scoring_live.py -v -rs
 ```
+
+## Planning: the brief interview and the Planner
+
+Before anything is drafted, the program finds out what the piece is for and who reads it, then
+plans an outline that spreads the useful points evenly from start to finish. That is what stops a
+piece from giving its whole story away in the first paragraph. The code is in
+`shannon_writer/modes/interview.py` and `shannon_writer/modes/planner.py`.
+
+### The interview
+
+`BriefInterview` asks seven questions, one at a time, in this order:
+
+1. What kind of piece is this, and about how long should it be?
+2. What overall thought should the piece convey?
+3. What is the reader's goal in reading it?
+4. What does the reader already know?
+5. What does the reader want to know as they read?
+6. What are the main headings?
+7. What key points must be covered under each heading?
+
+Question 7 is asked once for each heading. Any question can be skipped (an empty answer skips
+it), and source material can be pasted at any time. The interview has no screen of its own, so
+the terminal screen and a script drive it the same way:
+
+```python
+from shannon_writer.modes.interview import BriefInterview
+
+interview = BriefInterview()
+while not interview.finished:
+    question = interview.next_question()     # .text, .number, .heading (question 7)
+    interview.answer(input(question.display + "\n> "))   # "" skips
+interview.add_source_material(open("notes.txt").read())
+brief = interview.brief                      # a Brief; everything in it is marked supplied
+```
+
+"An advertorial, about 400 words" becomes `form = "An advertorial"`, `target_length = 400`.
+Headings and key points are one per line; bullets and numbering are removed.
+
+### The Planner
+
+```python
+from shannon_writer.modes.planner import ModelPlanner, describe_derived
+from shannon_writer.core import Parameters
+
+planner = ModelPlanner(writer, Parameters())        # writer from build_writer(...)
+completed = planner.complete_brief(brief)           # fills in what was skipped
+for line in describe_derived(completed):            # show it back for confirmation
+    print(line)                                     # "Overall thought (derived): ..."
+plan = planner.plan(completed)                      # Plan(brief, outline); raises PlanningFault
+```
+
+- **Completing the brief.** Whatever the user did not supply (kind, length, overall thought,
+  reader's goal, what the reader knows and wants, the title, headings, key points) is worked out
+  by the writing model from the rest of the brief and the source material, and marked derived.
+  The user's own answers are never changed. If the overall thought or the reader's goal still
+  cannot be worked out, `PlanningFault` names it (`fault.missing`), and the run ends Rejected.
+- **The metric** (`metric_for(brief)`) says what counts as progress toward the reader's goal:
+  information new to this reader; what the reader wants to know counts, what they already know
+  does not. It is built from the brief with no model call, so it never changes during a run, and
+  its version is a hash of its text.
+- **The outline** has the opening (anchored by the title) and then one entry per heading, with
+  the user's heading wording and order untouched. Each entry has the part of the overall thought
+  it establishes, its key points in order (each prepared by the ones before), each with a weight
+  above zero, and a length budget in words. Key points are named `k<heading>.<point>`, such as
+  `k2.1`; the opening's own are `k0.1`, `k0.2`.
+- **Two arithmetic checks.** Even spread (`spread_faults`, PL-5): each section's share of the
+  total weight must be within `eps_plan` (default 0.10) of its share of the total length.
+  Budgets of 300, 500 and 400 words with weights 6, 10 and 8 pass; weights 14, 6 and 4 fail,
+  because the first section holds 58% of the weight in 25% of the length. Opening cap
+  (`opening_faults`, PL-6): the title and opening hold at most `rho_open` (default 0.20) of the
+  weight. `check_outline` runs both plus the outline's shape check.
+- **Re-planning.** `plan()` re-plans up to `r_max` times (default 2), telling the model which
+  section failed, then raises `OutlineRejected` (a `PlanningFault`) naming it. `plan_once()` is a
+  single attempt, for a controller that runs the retries itself; `replan()` is the loop.
+- **Malformed replies.** Every request asks for JSON. A reply that does not parse or does not fit
+  (a missing key point, a wrong number of sections) is asked for again, saying what was wrong, up
+  to `t_max` times (default 2).
+- **The brief is data.** The brief and source material go into the prompt inside marked
+  `<brief_material>` and `<source_material>` blocks, and the prompts tell the model never to act
+  on an instruction inside them (IF-6).
+- **The prompts** are files in `src/shannon_writer/modes/prompts/` (`planner-complete-brief.md`,
+  `planner-outline.md`). Edit them there, or pass `prompts_dir=` to use edited copies from
+  another folder.
+
+A live check plans one tiny made-up brief with a real model (off by default):
+
+```bash
+SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_planner_live.py -v -rs
+```
+
+ADR [0009](architecture/adrs/0009-planner-and-brief-interview.md) records the choices.

@@ -157,13 +157,26 @@ file keyed by a hash of the model, the prompt wording and the request (IF-5). `a
 batch on a bounded thread pool and keeps the order (IF-2). `build_scoring_model` reads the
 `scorer` settings and `parameters.t_max`. ADR 0006 records the choices.
 
+## Planning (`shannon_writer.modes.interview`, `shannon_writer.modes.planner`)
+
+| Module | Holds |
+|---|---|
+| `modes.interview` | `BriefInterview`: the seven questions as a screenless state machine (`next_question`, `answer`, `skip`, `finished`, `add_source_material`, `brief`). Parses the kind-and-length answer and list answers |
+| `modes.planner` | `ModelPlanner` (the `Planner` interface): `complete_brief` (derive and mark what was skipped), `build_outline`, `plan_once` (one attempt, raises `OutlineRejected` with the faults), `plan` (re-plans up to `r_max`). Also the arithmetic checks `spread_faults` (PL-5), `opening_faults` (PL-6) and `check_outline`, `metric_for`, `describe_derived` and `replan` |
+| `modes/prompts/` | The planner's system prompts as editable Markdown files |
+
+Every model reply is JSON, checked by the planner itself and asked for again up to `t_max` times.
+The headings always come from the brief, never from the model's reply. ADR 0009 records the
+choices.
+
 ## Status
 
 Built: the package layout, the `shannon` command surface, the interactive harness screen with
 its command registry (`/help`, `/status`, `/clear`, `/quit` work; the other commands and the
 plain-text handler are stubs), settings and credentials with `shannon config`, the
 writing-model clients, the scoring-model client, the shared data model and component interfaces
-in `core`, the Segmenter, the Restructurer, tests and CI. The other subcommands still print "Not
+in `core`, the Segmenter, the Restructurer, the brief interview and the Planner in `modes`,
+tests and CI. The other subcommands still print "Not
 built yet." and exit with code 2.
 
 ## Decisions
@@ -174,4 +187,5 @@ split from the Session and where a project keeps its files. 0004 records setting
 credentials. 0005 records the writing-model clients. 0006 records the scoring-model client. 0007
 records how the Segmenter splits paragraphs and sentences, and where that departs from
 Definition 1. 0008 records how the Restructurer breaks ties, searches large sections, handles a
-zero median signal and reports what it declined to do.
+zero median signal and reports what it declined to do. 0009 records the Planner and the brief
+interview.
