@@ -104,7 +104,9 @@ def store_key(key_env: str, key: str, path: Path | None = None) -> Path:
     Returns the path written.
     """
     if not ENV_NAME_PATTERN.fullmatch(key_env):
-        raise SettingsError("The key's variable name must be in capitals, such as OPENROUTER_API_KEY.")
+        raise SettingsError(
+            "The key's variable name must be in capitals, such as OPENROUTER_API_KEY."
+        )
     if not key.strip() or "\n" in key or "\r" in key:
         raise SettingsError("A key must be one non-empty line of text.")
     path = path if path is not None else paths.credentials_file()
