@@ -623,6 +623,27 @@ def test_plain_output_prints_tables_and_streams_as_lines():
     )
 
 
+def test_the_records_of_a_run_pass_shannon_check(tmp_path, monkeypatch, capsys):
+    """The conformance checks of Table 6 pass on what /run, /edit and /final record."""
+    whole = tmp_path / "whole"
+    whole.mkdir()
+    session = make_session(with_brief(whole), assume_yes=True)
+    session.handle("/run")
+    monkeypatch.chdir(whole)
+    assert main(["check"]) == 0  # the most recent run of the project
+
+    steps = tmp_path / "steps"
+    steps.mkdir()
+    session = make_session(with_brief(steps), assume_yes=True)
+    for command in ("/plan", "/draft", "/edit"):
+        session.handle(command)
+    run_dir = session.writing.piece.run_dir
+    assert main(["check", str(run_dir / "edit-loop")]) == 0  # the edit loop on its own
+    session.handle("/final")
+    assert main(["check", str(run_dir)]) == 0
+    assert "The run conforms." in capsys.readouterr().out
+
+
 def test_the_recorded_run_can_be_read_as_json(tmp_path):
     session = make_session(with_brief(tmp_path), assume_yes=True)
     session.handle("/run")

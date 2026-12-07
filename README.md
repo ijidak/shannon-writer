@@ -168,7 +168,9 @@ Converged: the edit loop reached stability, so another pass would not have chang
 preferred bands, what each pass did, the chart, and how many requests and tokens each model used.
 `/report` prints it, `/status` shows where the piece is, and `/new` starts another piece (the old
 brief is kept under `.shannon/briefs/`). To write from a brief without the screen, see
-[`shannon run`](#writing-without-the-screen-shannon-run).
+[`shannon run`](#writing-without-the-screen-shannon-run). To verify that the run did what the
+specification says, type `shannon check` in the project folder (see
+[Checking a run](#checking-a-run-shannon-check)).
 
 ### First run
 
@@ -332,7 +334,7 @@ SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_end_to_end_live.py -v -rs -s
 
 ### The Restructurer, from Python
 
-Stage 2 of the edit loop is built as a library function, with no command yet. Given a measured structure, its measurement and the pair table, it reorders each section's paragraphs to the cheapest order, removes noise sentences, divides overloaded paragraphs and joins thin ones, and returns the new structure and the operations it applied. It calls no model and never changes a sentence's text.
+Stage 2 of the edit loop is a library function that the Controller calls in every pass; you can also call it yourself. Given a measured structure, its measurement and the pair table, it reorders each section's paragraphs to the cheapest order, removes noise sentences, divides overloaded paragraphs and joins thin ones, and returns the new structure and the operations it applied. It calls no model and never changes a sentence's text.
 
 ```python
 from shannon_writer.core import Measurement, Parameters
@@ -352,7 +354,7 @@ print(result.notes, result.signal_band)
 
 ### The Controller, from Python
 
-The Controller runs one piece from brief to final text: plan, draft, then measure and reshuffle until the work is stable, then the final draft. It is also a library class with no command yet (`shannon run` will build the real components and hand them to it). It calls no model itself. You give it the components, and it decides what to call next, checks every answer, stops when the specification says to, and writes down everything that happened.
+The Controller runs one piece from brief to final text: plan, draft, then measure and reshuffle until the work is stable, then the final draft. The harness and `shannon run` build the real components from the settings (`shannon_writer.runner.build_components`) and hand them to it; you can also use it as a library class with components of your own. It calls no model itself. You give it the components, and it decides what to call next, checks every answer, stops when the specification says to, and writes down everything that happened.
 
 ```python
 from shannon_writer.core import Parameters
