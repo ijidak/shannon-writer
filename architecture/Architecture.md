@@ -185,15 +185,30 @@ The brief and the text go only in the request's context, never in the instructio
 measurement and the pair table send identical requests for the same link, so the scoring model's
 cache answers the second. ADR 0010 records the scale, the anchors and the other choices.
 
+## Drafting and finalizing (`shannon_writer.modes.drafter`, `shannon_writer.modes.finalize`)
+
+| Module | Holds |
+|---|---|
+| `modes.drafter` | `ModelDrafter` (the `Drafter` interface): `draft(outline, brief, feedback=())` streams the whole piece as Markdown to an `on_text` callback (DR-1, DR-2); the feedback is a `HeadingFault`'s lines. `redraft(key_points, section, surrounding_text, brief)` writes new body paragraphs, heading lines removed |
+| `modes.finalize` | `ModelStitcher` and `ModelHumanizer` (the `Stitcher` and `Humanizer` interfaces), which get one text per body paragraph from the model as JSON and put the Markdown together in code. `structural_faults`, `measured_faults` and `final_check` (FD-4). `Finalizer`, the one callable the Controller is given: stitch, humanize, check, retry up to `t_max`, fall back to the stitched text; returns `FinalDraft(text, measurement, notes)` |
+| `modes._prompting` | Shared by every generating mode: `load_prompt`, `material` (marked blocks, IF-6), `json_object`, `ask_json` (checked JSON replies, asked again with the reason) |
+| `modes/prompts/` | `drafter-draft.md`, `drafter-redraft.md`, `stitcher.md`, `humanizer.md` and the editable list of machine-sounding patterns, `humanizer-patterns.md` |
+
+Each component is handed its Writer, so the Drafter, Stitcher and Humanizer can be different
+models. The final check looks at paragraphs and headings first, with no model, and measures only
+if they pass. ADR 0013 records the choices and the two cases where the edited structure, written
+out as it stands, replaces the stitched text.
+
 ## Status
 
 Built: the package layout, the `shannon` command surface, the interactive harness screen with
 its command registry (`/help`, `/status`, `/clear`, `/quit` work; the other commands and the
 plain-text handler are stubs), settings and credentials with `shannon config`, the
 writing-model clients, the scoring-model client, the shared data model and component interfaces
-in `core`, the Segmenter, the Restructurer, the brief interview, the Planner and the measure
-stage (both scorers and the Measurer) in `modes`, tests and CI. The other subcommands still
-print "Not built yet." and exit with code 2.
+in `core`, the Segmenter, the Restructurer, the brief interview, the Planner, the measure
+stage (both scorers and the Measurer), the Drafter, the Stitcher, the Humanizer and
+finalization in `modes`, tests and CI. The other subcommands still print "Not built yet."
+and exit with code 2.
 
 ## Decisions
 
@@ -205,4 +220,5 @@ records how the Segmenter splits paragraphs and sentences, and where that depart
 Definition 1. 0008 records how the Restructurer breaks ties, searches large sections, handles a
 zero median signal and reports what it declined to do. 0009 records the Planner and the brief
 interview. 0010 records the measure stage: the utility scale, how titles and headings are
-scored, and how the scorers ask.
+scored, and how the scorers ask. 0013 records the Drafter, the Stitcher, the
+Humanizer and finalization.
