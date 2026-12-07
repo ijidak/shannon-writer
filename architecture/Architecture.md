@@ -28,7 +28,7 @@ Outside the specification's components:
 | `shannon_writer.core` | The data model (structure, brief, outline, run record) plus the deterministic components above |
 | `shannon_writer.models` | Clients for the writing models and the scoring model, and the fake clients used in tests |
 | `shannon_writer.modes` | The four modes: planner, drafter, measure, finalize |
-| `shannon_writer.config` | Reading and writing settings (TOML) |
+| `shannon_writer.config` | Settings and credentials: defaults, the TOML files, environment overrides, key lookup, `shannon config` |
 | `shannon_writer.tui` | The interactive terminal screen (prompt_toolkit and rich) |
 | `shannon_writer.cli` | The `shannon` entry point and its commands: (none), `setup`, `doctor`, `config`, `run`, `check` |
 
@@ -58,14 +58,30 @@ The screen never decides anything: it reads a line, calls `Session.handle`, and 
 writes to its `Output`. Tests drive a `Session` directly, and drive `Harness` with keystrokes
 through a prompt_toolkit pipe input.
 
+## Settings and credentials (`shannon_writer.config`)
+
+| Module | Holds |
+|---|---|
+| `defaults.py` | Every default: providers, one writing and one scoring model each, key variables, roles, review, Table 2 parameters. The only place that names models |
+| `schema.py` | The table of every setting (name, type, bounds, environment variable) and value checking |
+| `paths.py` | Where `config.toml`, `credentials.toml` and `.shannon/config.toml` live |
+| `settings.py` | The typed `Settings` object and `load_settings()`. Precedence: defaults, user file, project file, environment |
+| `credentials.py` | Key lookup (environment, then `credentials.toml`), the permission check, `store_key` |
+| `edit.py` | Changes one setting in a TOML file and keeps its comments |
+| `commands.py` | `shannon config path`, `show`, `get`, `set` |
+| `errors.py` | `SettingsError`, the one error, worded for a person |
+
+Other packages get models, keys and tuning values only from `load_settings()`. See ADR 0004.
+
 ## Status
 
 Built: the package layout, the `shannon` command surface, the interactive harness screen with
 its command registry (`/help`, `/status`, `/clear`, `/quit` work; the other commands and the
-plain-text handler are stubs), tests and CI. The subcommands still print "Not built yet." and
-exit with code 2.
+plain-text handler are stubs), settings and credentials with `shannon config`, tests and CI. The
+other subcommands still print "Not built yet." and exit with code 2.
 
 ## Decisions
 
 See `architecture/adrs/`. 0001 records the Python stack. 0003 records how the harness screen is
-split from the Session and where a project keeps its files.
+split from the Session and where a project keeps its files. 0004 records settings and
+credentials.

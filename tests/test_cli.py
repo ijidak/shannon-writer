@@ -40,7 +40,11 @@ def test_each_command_has_help(name, capsys):
     assert f"usage: shannon {name}" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("argv", [[name] for name in COMMAND_NAMES])
+# `config` is built (see test_config_commands.py); the rest are still stubs.
+UNBUILT = [name for name in COMMAND_NAMES if name != "config"]
+
+
+@pytest.mark.parametrize("argv", [[name] for name in UNBUILT])
 def test_unbuilt_commands_exit_with_code_2(argv, capsys):
     assert main(argv) == 2
     assert capsys.readouterr().out.strip() == "Not built yet."
