@@ -24,8 +24,8 @@ build/
 # Secrets and per-user state
 .env
 .shannon/
+# (not credentials.* : that would also ignore source files such as config/credentials.py)
 credentials
-credentials.*
 *.credentials
 credentials.toml
 credentials.json
