@@ -28,7 +28,8 @@ they are recorded so the next person does not have to rediscover them.
 3. **The metric is written from the brief by code, not by the model** (`metric_for`). It states
    the reader's goal, that information the reader already knows does not count (quoting
    `reader_knows`), and that what the reader wants to know is what counts (quoting
-   `reader_wants`), with the specification's illustrative scale. Its version is a hash of its
+   `reader_wants`), with the specification's illustrative scale (ADR 0010 later
+   replaced it with `UTILITY_SCALE`, the scale the Utility Scorer actually scores on). Its version is a hash of its
    statement and scale. Because it is a pure function of the brief, a re-plan, or a controller
    calling `plan` again with feedback, always gets the same metric (PL-2) without the Planner
    keeping state.

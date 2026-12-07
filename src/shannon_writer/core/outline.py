@@ -39,6 +39,21 @@ ILLUSTRATIVE_SCALE: tuple[ScalePoint, ...] = (
 )
 """The illustrative utility scale of the specification's Section 2.2."""
 
+UTILITY_SCALE: tuple[ScalePoint, ...] = (
+    ScalePoint(-1, "nothing new toward the goal: off the subject, a repeat, or already known"),
+    ScalePoint(0, "almost nothing new: a vague, generic or filler remark"),
+    ScalePoint(1, "sets up or supports a goal-relevant point"),
+    ScalePoint(2, "one new goal-relevant fact, step or reason"),
+    ScalePoint(3, "a major new point toward the goal, such as a key point of the outline"),
+)
+"""The scale the Utility Scorer actually scores on (``shannon_writer.modes.measure``).
+
+The scorer asks for a gain from 0 to 4 and subtracts 1 for the reader's attention, so a utility
+is one of -1, 0, 1, 2, 3. It is the illustrative scale with a step at 0 added. The Planner records
+it as the metric's scale, so ``UtilityScore.problems(metric)`` accepts every utility the scorer
+gives. ADR 0010 records why.
+"""
+
 
 @dataclass(frozen=True)
 class Metric(JsonRecord):

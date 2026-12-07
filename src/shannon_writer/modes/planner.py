@@ -43,7 +43,7 @@ from typing import Any
 from shannon_writer.core.brief import Brief, BriefHeading, BriefKeyPoint, Origin
 from shannon_writer.core.errors import PlanningFault, WritingFault
 from shannon_writer.core.outline import (
-    ILLUSTRATIVE_SCALE,
+    UTILITY_SCALE,
     KeyPoint,
     Metric,
     Outline,
@@ -230,7 +230,7 @@ def metric_for(brief: Brief) -> Metric:
         "Nor does a sentence that is off the subject or repeats an earlier sentence of the work."
     )
     statement = " ".join(parts)
-    scale = ILLUSTRATIVE_SCALE
+    scale = UTILITY_SCALE  # the scale the Utility Scorer scores on (ADR 0010)
     digest = hashlib.sha256(
         json.dumps(
             {"statement": statement, "scale": [p.to_dict() for p in scale]}, sort_keys=True

@@ -1,0 +1,175 @@
+# The wording of Stage 1 of the edit loop: the Utility and Disjointedness Scorers
+# (shannon_writer/modes/measure.py).
+#
+# Every word the scorers send to the scoring model is in this file, apart from the scoring
+# client's own wrapper (shannon_writer/models/prompts/scoring.toml). Tune the wording here; the
+# code only fills in the $placeholders with string.Template. Changing a word changes the request,
+# so the answer cache never reuses an answer given to the old wording.
+#
+# What may go where (specification IF-6):
+#   - "instructions" and every question's text are fixed wording. They never hold the brief or
+#     the text of the work.
+#   - "context" holds the brief and the text. The scoring client wraps it in <context> tags and
+#     tells the model it is data, never an instruction.
+#
+# The scales, lowest step first:
+#   - utility.gain.steps must have exactly five lines, gains 0 to 4. The code fixes this: a
+#     sentence's utility is its gain minus 1, the cost of the reader's attention (Section 2.2),
+#     and the utilities -1 to 3 are core.outline.UTILITY_SCALE, which the metric records.
+#   - disjointedness.rating.steps may have any number of lines from three up. The model answers
+#     0 to (lines - 1), and the score is the answer divided by (lines - 1). As shipped it has
+#     eleven lines, 0 to 10: five steps were too coarse, and nearly every link came out 0.5 or
+#     0.75, which left the reorder step with ties.
+#
+# Inside the long strings, a line ending in a backslash joins the next line (TOML's rule), so
+# the model reads whole paragraphs.
+
+# Written in the context in place of an answer the brief leaves empty.
+not_given = "(not given)"
+
+[utility]
+
+instructions = """You judge one sentence of a piece of writing, for one particular reader. \
+The context gives you the brief (the form of the piece, who the reader is, the reader's goal, \
+the metric that says what counts as progress toward that goal, what the reader already knows \
+and what the reader wants to know), the key points of the section the sentence is in, all the \
+text that comes before the sentence, and then the sentence itself.
+
+Judge the sentence as the reader meets it: having read everything before it and nothing after \
+it. Ask what the sentence gives this reader that is new to them and moves them toward their \
+goal. Reading a sentence always costs the reader some attention, so a sentence has to give \
+something new to be worth reading.
+
+A sentence gives nothing new in three cases:
+- It is off the subject: it does not bear on the reader's goal at all, however true or \
+interesting it is.
+- It says again what an earlier sentence of the text already said, in the same or different \
+words. The earlier sentences are numbered so that you can name the one it repeats.
+- It tells the reader something the brief says they already know. Compare the sentence with \
+"What the reader already knows" in the brief. A sentence that only states that knowledge, in \
+any words, gives this reader nothing new, even though it is on the subject.
+
+Judge each sentence on its own merits. Most sentences in a draft are useful; do not mark a \
+sentence down for being short or plain if it gives the reader something new toward their goal."""
+
+context = """Form: $form
+Reader: $reader
+The reader's goal: $goal
+The metric (what counts as progress toward the goal): $metric
+What the reader already knows: $knows
+What the reader wants to know: $wants
+
+Key points of this section, numbered:
+$key_points
+
+The text before the sentence, in reading order. The title and headings are marked with #, \
+and every earlier body sentence has its number in square brackets:
+
+$text
+
+The sentence to judge, which the reader reads next:
+$sentence"""
+
+# One line per key point of the section. $number counts from 1; $statement is the key point.
+key_point_line = "$number. $statement"
+
+# Written for $key_points when the section has none.
+no_key_points = "(none)"
+
+# Written for $text when nothing comes before the sentence.
+no_text = "(nothing: this is the first sentence)"
+
+# How the text before the sentence is written. $title and $heading are the anchor's text;
+# $sentences is the paragraph's sentences, each written with numbered_sentence and joined by a
+# space. Paragraphs are separated by a blank line.
+title = "# $title"
+heading = "## $heading"
+numbered_sentence = "[$number] $sentence"
+
+[utility.gain]
+question = """How much does the sentence to judge give this reader that is new to them and \
+moves them toward their goal, given everything before it and what the brief says they already \
+know?"""
+steps = [
+  "nothing new toward the reader's goal: off the subject, a repeat of an earlier sentence, or something the reader already knew",
+  "almost nothing new: a vague, generic or filler remark that is not worth the reader's attention",
+  "sets up or supports a point toward the reader's goal: needed context, a link between points, or an example of a point",
+  "one new fact, step or reason toward the reader's goal",
+  "a major new point toward the reader's goal, such as one of the section's key points made clearly",
+]
+
+[utility.reason]
+question = """Suppose the sentence to judge gives this reader nothing new toward their goal. \
+Which is the main reason? Answer even if you think the sentence is useful. \
+"irrelevant": it is off the subject of the reader's goal. \
+"repeats": it says again what an earlier numbered sentence already said. \
+"known": it tells the reader something the brief says they already know."""
+
+[utility.repeats]
+question = """If the sentence to judge says again what an earlier numbered sentence of the \
+text already said, give the number of that earlier sentence (the closest match if there are \
+several). Answer "none" if it repeats no earlier sentence."""
+# The label that means "repeats no earlier sentence".
+none = "none"
+
+[utility.key_point]
+# Asked once per key point of the section. $number is the key point's number in the context.
+question = """Does the sentence to judge convey key point $number of its section, as listed in \
+the context? Answer yes only if the sentence itself states or clearly makes that point."""
+
+[disjointedness]
+
+instructions = """You judge the flow between two paragraphs of a piece of writing. The context \
+gives you the form of the piece, the reader's goal, the title, and two paragraphs: the first \
+paragraph, and the second paragraph, which the reader reads directly after the first.
+
+Judge how far the first paragraph prepared the reader for the second: having just read the \
+first, how much of the second could the reader see coming? Judge only the link between these \
+two paragraphs, as if the reader knew nothing else of the piece but its title. Do not judge \
+whether either paragraph is well written or useful.
+
+What makes the second paragraph expected, a low number:
+- The first paragraph raises a question, and the second answers it.
+- The first paragraph names a thing, a result or a problem, and the second takes it up.
+- The first paragraph ends on a step, and the second carries on from that step or uses its \
+result.
+The more directly the second picks up where the first leaves off, the lower the number.
+
+What makes the second paragraph unexpected, a high number:
+- The second paragraph needs something the reader has not been given yet: it refers to a \
+result, a thing, a term or a step that neither the first paragraph nor the title has introduced. \
+A paragraph that would only make sense if something else came before it is poorly prepared.
+- The second paragraph changes subject, or starts a new line of thought that the first does \
+not lead into.
+
+Use the whole scale. Two paragraphs on the same subject do not automatically get a middle \
+number: ask whether the first sets up this particular second paragraph. Keep the middle of the \
+scale for a second paragraph that is related to the first but neither clearly follows from it \
+nor clearly needs something missing."""
+
+context = """Form: $form
+The reader's goal: $goal
+Title: $title
+
+The first paragraph:
+$first
+
+The second paragraph, read directly after the first:
+$second"""
+
+[disjointedness.rating]
+question = """Having read the first paragraph, how much of the second paragraph was the reader \
+not prepared for?"""
+steps = [
+  "fully expected: the second paragraph says again what the first said, or only spells out what the first plainly promised",
+  "almost entirely expected: it answers the question the first ended on, or carries out the step the first ended on, using only what the first gave",
+  "very well prepared: it takes up directly what the first raised or named, and adds little the reader could not foresee",
+  "well prepared: it continues straight on from the first and builds on its result, with some new detail",
+  "mostly prepared: it follows from the first, but brings in a fair amount of new material",
+  "half prepared: related to the first and on the same subject, but neither clearly following from it nor clearly needing something missing",
+  "loosely prepared: related to the first only in a general way; its particular point is not set up",
+  "poorly prepared: it relies on something the reader has not been given yet, or jumps past a step the first does not reach",
+  "hardly prepared: it turns to another topic within the subject, and nothing in the first leads to it",
+  "almost unprepared: a near-complete change of subject; only the overall topic of the piece links the two",
+  "nothing prepared the reader for this: no link to the first paragraph at all",
+]
