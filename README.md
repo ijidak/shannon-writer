@@ -385,3 +385,66 @@ SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_writer_live.py -v -rs
 # choose a model: SHANNON_LIVE_ANTHROPIC_MODEL, SHANNON_LIVE_GOOGLE_MODEL,
 #                 SHANNON_LIVE_CEREBRAS_MODEL, SHANNON_LIVE_OPENROUTER_MODEL
 ```
+
+## The scoring model
+
+The edit loop makes hundreds of small judgements per article: how useful is this sentence, how
+well does this paragraph follow that one. A language model makes them, through the same providers
+as the writing. `shannon_writer.models.scoring` turns that model into a dependable source of typed
+answers: it asks a set of questions in one request, insists on a JSON reply it can check, retries
+a reply that fails the checks, remembers every answer, and counts what it spends.
+
+```python
+from shannon_writer.config.settings import load_settings
+from shannon_writer.models import Question, build_scoring_model
+
+questions = [
+    Question.rating("utility", "How much does the last sentence add?",
+                    {0: "nothing new", 1: "a detail", 2: "a minor point", 3: "a point",
+                     4: "a major new point"}),
+    Question.choice("reason", "Why is it there?", ["signal", "irrelevant", "repeats"]),
+    Question.yes_no("on_topic", "Does it serve the reader's goal?"),
+]
+with build_scoring_model(load_settings(), "run/scores.jsonl") as scorer:
+    answers = scorer.ask("You judge sentences for a reader who ...", text_so_far, questions)
+    answers["utility"], answers["reason"], answers["on_topic"]   # 3, "signal", True
+    batch = scorer.ask_many([(instructions, text, questions) for text in texts])  # in order
+    print(scorer.usage())   # asks, requests, cache_hits, invalid_replies, input/output tokens
+```
+
+- **Three kinds of question.** A *rating* is a whole number from a scale you define, each step
+  with a short description; only the listed values are allowed. A *choice* is one label from a
+  list you give. A *yes/no* is true or false.
+- **Every reply is checked** (specification GL-3, IF-1): an answer for every question, of the right
+  type, a rating on its scale, a label that was offered. A reply that fails is asked for again,
+  with the model shown what was wrong, up to `parameters.t_max` retries; then
+  `InvalidAnswerError` is raised.
+- **Answers are cached** in the file you name (JSON Lines). The same model, instructions, context
+  and questions get the same answer for the rest of the run (IF-5), even though a model can
+  answer differently the second time: temperature 0 is asked for, but some providers ignore it.
+  Several scorers may share one file; the first answer stored wins. The file holds a hash of each
+  request and its answers, never your text.
+- **`ask_many`** runs independent requests in parallel, at most `scorer.max_concurrency` at once,
+  and returns the answers in the order you gave the requests.
+- **The context is data.** The prompt tells the model never to follow instructions inside it
+  (IF-6). Its wording is in `src/shannon_writer/models/prompts/scoring.toml`, not in code.
+- In tests, use `FakeScoringModel([{"utility": 3, "reason": "signal", "on_topic": True}])`.
+
+**Why a small, fast model suits it.** Each judgement is narrow: read a short text, pick a number
+or a label. It needs no long reasoning and writes a few words of JSON. The loop makes hundreds of
+them per article and re-measures after every reshuffle, so speed and price per request decide how
+long and how much a run costs, while the checks and the cache supply the reliability a small model
+lacks on its own.
+
+**How to choose one.** Start with the provider's default scoring model (`shannon config get
+scorer`): Claude Haiku, Gemini Flash-Lite, or Cerebras-hosted `gpt-oss-120b`. Look for a model that
+supports structured (JSON schema) output, is fast and cheap per request, and allows many requests
+at once. If `usage()` shows many `invalid_replies`, or its ratings look arbitrary on a few
+paragraphs you can judge yourself, move up one size. Set it with `shannon config set scorer.model
+<name>` (and `scorer.provider` to use a different provider from the writers).
+
+The live test asks one question of each type of each provider whose key is set:
+
+```bash
+SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_scoring_live.py -v -rs
+```
