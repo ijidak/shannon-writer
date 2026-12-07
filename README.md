@@ -80,7 +80,9 @@ shannon doctor     # check every configured model with one tiny request
    model works best." Accept the provider's default scoring model, name another model, choose a
    different provider (and give its key), or choose "Same as the primary writer".
 
-Each chosen model gets one tiny test request. Setup then writes `config.toml` (only the model
+Each chosen model gets one tiny test request. A refused key, an empty account or an unknown model
+stops you there; a provider that is busy, rate limiting or unreachable only earns a warning (after
+two more tries), and the choice is kept so you can run `shannon doctor` later. Setup then writes `config.toml` (only the model
 settings; other settings and comments in an existing file are kept) and stores any key you typed
 in `credentials.toml`, readable by you only. A key you named by environment variable stays there
 and is not copied. If the usual variable is already set but you typed a different key, the typed

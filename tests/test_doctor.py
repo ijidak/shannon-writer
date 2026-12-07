@@ -109,7 +109,7 @@ FAILURES = [
 
 @pytest.mark.parametrize(("problem", "reason", "hint"), FAILURES)
 def test_each_kind_of_failure(three_models, problem, reason, hint):
-    fake = FakeProviders(failures={("google", "gemini-3.8-flash"): problem})
+    fake = FakeProviders(failures={("google", "gemini-3.8-flash"): [problem] * 3})
     code, text = doctor(fake)
     assert code == 1
     assert "FAILED" in row(text, "secondary writer")
@@ -166,10 +166,20 @@ def test_no_settings_file_checks_the_defaults(monkeypatch):
 
 
 def test_the_doctor_command(three_models, monkeypatch, capsys):
-    fake = FakeProviders(failures={"cerebras": NetworkError("down")})
+    fake = FakeProviders(failures={"cerebras": [NetworkError("down")] * 3})
     monkeypatch.setattr(setup_commands, "Clients", fake.clients)
     assert cli.main(["doctor"]) == 1
     out = capsys.readouterr().out
     assert "FAILED" in row(out, "scoring model")
     for key in (OR_KEY, GEM_KEY, CER_KEY):
         assert key not in out
+
+
+def test_a_temporary_failure_is_retried_before_it_counts(three_models):
+    fake = FakeProviders(
+        failures={("google", "gemini-3.8-flash"): [UnavailableError("503"), RateLimitError("429")]}
+    )
+    code, text = doctor(fake)
+    assert code == 0
+    assert "ok" in row(text, "secondary writer")
+    assert fake.sleeps == [2.0, 2.0]

@@ -23,9 +23,17 @@ why, without ever printing a key.
   models, a clock). Tests pass fakes built on `FakeWriter`; nothing in the tests reaches the
   network.
 - **One tiny request per check**: a fixed system prompt, "Reply with OK.", temperature 0, at most
-  16 output tokens, one attempt, 30 seconds. Success means the provider answered; the reply's text
-  is not checked, because a reasoning model may spend those few tokens thinking and return
+  16 output tokens, 30 seconds. A temporary failure (provider busy or down, rate limited, network
+  failure) is tried twice more, 2 seconds apart. Success means the provider answered; the reply's
+  text is not checked, because a reasoning model may spend those few tokens thinking and return
   nothing.
+- **Only a refused key, no credit or an unknown model blocks setup.** A check that still fails
+  for a temporary reason is a warning: with `--yes` or a flag, setup prints "Could not check
+  <model> just now (<reason>). Keeping it; run 'shannon doctor' later." and writes the settings;
+  asked interactively, it offers keep it (the default), try again, or choose another. A
+  provider's outage at setup time says nothing about whether the choice is right. Any other
+  failure (a refused request, an unexpected error) still stops a scripted setup and asks
+  "Keep it anyway?" interactively.
 - **The key is checked before the model is chosen** (the task's order), with the provider's
   default *scoring* model, the cheapest one in `defaults.py`. An "unknown model" answer counts as
   an accepted key, because the provider checked the key first; so a retired default model name

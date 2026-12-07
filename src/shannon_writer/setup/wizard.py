@@ -31,6 +31,7 @@ from shannon_writer.config.credentials import find_key, store_key
 from shannon_writer.config.errors import SettingsError
 from shannon_writer.config.schema import ENV_NAME_PATTERN, SPEC_BY_ENV
 from shannon_writer.config.settings import load_settings
+from shannon_writer.models import InsufficientCreditError
 from shannon_writer.setup.asker import Asker
 from shannon_writer.setup.configfile import apply_updates, check_loads, save_settings_file
 from shannon_writer.setup.probe import Clients, ProbeResult, probe
@@ -456,20 +457,60 @@ class SetupWizard:
         if not self.options.check:
             return True
         model = d.PROVIDER_DEFAULTS[provider].scoring_model
-        self._say(f"Checking the {PROVIDER_LABELS[provider]} key with one tiny request...")
-        result = probe(self.clients, provider, model, key.value)
-        if result.ok or result.unknown_model:
-            # An unknown model name means the provider accepted the key before looking further.
-            self._say("The key works.")
-            return True
-        return self._handle_failure(result, interactive, what="key")
+        label = PROVIDER_LABELS[provider]
+        while True:
+            self._say(f"Checking the {label} key with one tiny request...")
+            result = probe(self.clients, provider, model, key.value)
+            if result.ok or result.unknown_model:
+                # An unknown model name means the provider accepted the key before looking
+                # further.
+                self._say("The key works.")
+                return True
+            if result.temporary:
+                action = self._temporary(result, f"the {label} key", interactive, "another key")
+                if action == "retry":
+                    continue
+                return action == "keep"
+            return self._handle_failure(result, interactive, what="key")
+
+    def _temporary(self, result: ProbeResult, subject: str, interactive: bool, other: str) -> str:
+        """A busy, rate-limited or unreachable provider: warn, and keep unless told otherwise.
+
+        Returns "keep", "retry" or "other".
+        """
+        warning = (
+            f"Could not check {subject} just now ({result.short_reason}). "
+            "Keeping it; run 'shannon doctor' later."
+        )
+        if not interactive:
+            self._say(warning)
+            self.notes.append(warning)
+            return "keep"
+        self._say(f"Could not check {subject} just now ({result.short_reason}).")
+        action = self._choose(
+            "What now?",
+            [
+                ("keep", "Keep it and check later with 'shannon doctor'"),
+                ("retry", "Try the check again"),
+                ("other", f"Choose {other}"),
+            ],
+            "keep",
+        )
+        if action == "keep":
+            self.notes.append(warning)
+        return action
 
     def _handle_failure(self, result: ProbeResult, interactive: bool, *, what: str) -> bool:
+        """A failure that is not temporary. True to keep the choice anyway."""
         self._say(f"That did not work: {result.message}.")
         if not interactive:
             raise SetupError(f"The {what} check failed: {result.message}.")
-        if result.key_refused or result.unknown_model:
-            return False  # ask again
+        if (
+            result.key_refused
+            or result.unknown_model
+            or isinstance(result.error, InsufficientCreditError)
+        ):
+            return False  # these block: ask again
         return self._confirm(f"Keep this {what} anyway?", False)
 
     # Models ---------------------------------------------------------------------------------
@@ -539,14 +580,22 @@ class SetupWizard:
         choice = ModelChoice(provider, model, key)
         if not self.options.check:
             return choice
-        self._say(f"Checking {model} with one tiny request...")
-        result = probe(self.clients, provider, model, key.value)
-        if result.ok:
-            self._say(f"{model} answered in {result.seconds:.1f} s.")
-            return choice
-        if self._handle_failure(result, interactive, what="model"):
-            return choice
-        raise _AskAgain()
+        while True:
+            self._say(f"Checking {model} with one tiny request...")
+            result = probe(self.clients, provider, model, key.value)
+            if result.ok:
+                self._say(f"{model} answered in {result.seconds:.1f} s.")
+                return choice
+            if result.temporary:
+                action = self._temporary(result, model, interactive, "another model")
+                if action == "retry":
+                    continue
+                if action == "keep":
+                    return choice
+                raise _AskAgain()
+            if self._handle_failure(result, interactive, what="model"):
+                return choice
+            raise _AskAgain()
 
     # Writing the files ----------------------------------------------------------------------
 

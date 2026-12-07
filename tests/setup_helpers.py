@@ -33,6 +33,7 @@ class FakeProviders:
         self.calls: list[tuple[str, str, str]] = []
         self.catalogue_calls = 0
         self._ticks = itertools.count()
+        self.sleeps: list[float] = []  # the waits between retries, not actually waited
 
     def build_writer(self, provider, model, key):
         self.calls.append((provider, model, key))
@@ -57,6 +58,7 @@ class FakeProviders:
             build_writer=self.build_writer,
             list_openrouter_models=self.list_models,
             clock=self.clock,
+            sleep=self.sleeps.append,
         )
 
     def models_called(self):

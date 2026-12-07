@@ -10,7 +10,14 @@ import pytest
 from setup_helpers import FakeProviders
 from shannon_writer import cli
 from shannon_writer.config.settings import load_settings
-from shannon_writer.models import AuthenticationError, NetworkError, UnknownModelError
+from shannon_writer.models import (
+    AuthenticationError,
+    InsufficientCreditError,
+    NetworkError,
+    RateLimitError,
+    UnavailableError,
+    UnknownModelError,
+)
 from shannon_writer.setup import commands as setup_commands
 from shannon_writer.setup.asker import ScriptedAsker
 from shannon_writer.setup.configfile import apply_updates, remove_setting
@@ -178,11 +185,68 @@ def test_an_unknown_model_is_asked_for_again(user_config_dir):
     assert config["writers"]["primary"]["model"] == "claude-sonnet-5-5"
 
 
-def test_a_network_failure_can_be_accepted(user_config_dir):
-    fake = FakeProviders(failures={"openrouter": NetworkError("timed out")})
-    _, asker, _ = run_wizard(["", OR_KEY, "y", "", "n", ""], fake=fake)
-    assert "could not reach the provider" in asker.text
+TEMPORARY = [
+    (lambda: UnavailableError("503 experiencing high demand"), "is busy or down"),
+    (lambda: RateLimitError("429 slow down"), "is rate limiting requests"),
+    (lambda: NetworkError("timed out"), "could not be reached"),
+]
+
+
+@pytest.mark.parametrize(("make", "words"), TEMPORARY)
+def test_a_temporary_model_failure_is_kept_by_default_when_asked(user_config_dir, make, words):
+    fake = FakeProviders(failures={("openrouter", "anthropic/claude-sonnet-5.5"): [make()] * 3})
+    result, asker, _ = run_wizard(["", OR_KEY, "", "", "n", ""], fake=fake)  # "" = keep it
+    assert f"Could not check anthropic/claude-sonnet-5.5 just now (the provider {words})" in (
+        asker.text
+    )
+    assert "Try the check again" in asker.text and "Choose another model" in asker.text
+    config = read_toml(user_config_dir / "config.toml")
+    assert config["writers"]["primary"]["model"] == "anthropic/claude-sonnet-5.5"
+    assert any("shannon doctor" in note for note in result.notes)
+    assert len(fake.sleeps) == 2  # retried twice before asking
+
+
+@pytest.mark.parametrize(("make", "words"), TEMPORARY)
+def test_a_temporary_model_failure_can_be_tried_again(user_config_dir, make, words):
+    fake = FakeProviders(failures={("openrouter", "anthropic/claude-sonnet-5.5"): [make()] * 3})
+    _, asker, fake = run_wizard(["", OR_KEY, "", "2", "n", ""], fake=fake)  # 2 = try again
+    assert asker.text.count("Checking anthropic/claude-sonnet-5.5") == 2
     assert (user_config_dir / "config.toml").is_file()
+
+
+def test_a_temporary_model_failure_can_lead_to_another_model(user_config_dir):
+    fake = FakeProviders(
+        failures={("openrouter", "anthropic/claude-sonnet-5.5"): [UnavailableError("503")] * 3}
+    )
+    run_wizard(["", OR_KEY, "", "3", "gemini-3.8", "n", ""], fake=fake)  # 3 = another model
+    config = read_toml(user_config_dir / "config.toml")
+    assert config["writers"]["primary"]["model"] == "google/gemini-3.8-flash"
+
+
+def test_a_temporary_key_check_failure_is_kept(user_config_dir):
+    fake = FakeProviders(failures={OR_KEY: [NetworkError("timed out")] * 3})
+    _, asker, _ = run_wizard(["", OR_KEY, "", "", "n", ""], fake=fake)
+    assert "Could not check the OpenRouter key just now" in asker.text
+    assert read_toml(user_config_dir / "credentials.toml") == {"OPENROUTER_API_KEY": OR_KEY}
+
+
+def test_a_temporary_failure_cleared_by_a_retry_says_nothing(user_config_dir):
+    fake = FakeProviders(
+        failures={("openrouter", "anthropic/claude-sonnet-5.5"): [UnavailableError("503")]}
+    )
+    _, asker, _ = run_wizard(["", OR_KEY, "", "n", ""], fake=fake)
+    assert "Could not check" not in asker.text
+    assert fake.sleeps == [2.0]
+
+
+def test_out_of_credit_blocks_when_asked(user_config_dir):
+    fake = FakeProviders(
+        failures={("openrouter", "anthropic/claude-sonnet-5.5"): InsufficientCreditError("402")}
+    )
+    _, asker, _ = run_wizard(["", OR_KEY, "", "openai/gpt-oss-120b", "n", ""], fake=fake)
+    assert "out of credit" in asker.text
+    config = read_toml(user_config_dir / "config.toml")
+    assert config["writers"]["primary"]["model"] == "openai/gpt-oss-120b"
 
 
 def test_a_key_found_in_the_environment_is_offered_and_not_copied(user_config_dir, monkeypatch):
@@ -457,3 +521,38 @@ def test_flags_scorer_key_env_alone_uses_the_primary_provider(user_config_dir, m
         "model": "anthropic/claude-haiku-5.5",
         "key_env": "SCORING_ROUTER_KEY",
     }
+
+
+@pytest.mark.parametrize(("make", "words"), TEMPORARY)
+def test_flags_a_temporary_failure_warns_and_writes(
+    user_config_dir, monkeypatch, fake_cli, capsys, make, words
+):
+    monkeypatch.setenv("GEMINI_API_KEY", GEM_KEY)
+    fake_cli.failures[("google", "gemini-3.8-flash")] = [make() for _ in range(3)]
+    assert cli.main(["setup", "--provider", "google", "--yes"]) == 0
+    out = capsys.readouterr().out
+    assert (
+        f"Could not check gemini-3.8-flash just now (the provider {words}). "
+        "Keeping it; run 'shannon doctor' later." in out
+    )
+    config = read_toml(user_config_dir / "config.toml")
+    assert config["writers"]["primary"]["model"] == "gemini-3.8-flash"
+
+
+@pytest.mark.parametrize(("make", "words"), TEMPORARY)
+def test_flags_a_temporary_key_check_failure_warns_and_writes(
+    user_config_dir, monkeypatch, fake_cli, capsys, make, words
+):
+    monkeypatch.setenv("GEMINI_API_KEY", GEM_KEY)
+    fake_cli.failures[("google", "gemini-3.5-flash-lite")] = [make() for _ in range(6)]
+    assert cli.main(["setup", "--provider", "google", "--yes"]) == 0
+    assert "Could not check the Google (Gemini) key just now" in capsys.readouterr().out
+    assert (user_config_dir / "config.toml").is_file()
+
+
+def test_flags_out_of_credit_still_blocks(user_config_dir, monkeypatch, fake_cli, capsys):
+    monkeypatch.setenv("GEMINI_API_KEY", GEM_KEY)
+    fake_cli.failures[("google", "gemini-3.8-flash")] = [InsufficientCreditError("402")]
+    assert cli.main(["setup", "--provider", "google", "--yes"]) == 1
+    assert "out of credit" in capsys.readouterr().err
+    assert not (user_config_dir / "config.toml").exists()

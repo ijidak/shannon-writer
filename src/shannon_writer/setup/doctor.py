@@ -76,9 +76,7 @@ def check_settings(
             )
             continue
         if offline:
-            reports.append(
-                SlotReport(**common, key_where=where, request=SKIPPED, seconds=None)
-            )
+            reports.append(SlotReport(**common, key_where=where, request=SKIPPED, seconds=None))
             continue
         result = probe(clients, model.provider, model.model, lookup.value)
         reports.append(

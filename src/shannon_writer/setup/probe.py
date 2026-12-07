@@ -33,6 +33,10 @@ PROBE_SYSTEM = "You are a connection check. Reply with the single word OK."
 PROBE_MESSAGE = "Reply with OK."
 PROBE_MAX_TOKENS = 16
 PROBE_TIMEOUT = 30.0
+# A temporary failure (busy provider, rate limit, network) is tried again this many times, after
+# these many seconds, before the check gives up.
+PROBE_RETRIES = 2
+PROBE_RETRY_DELAY = 2.0
 
 
 def _real_writer(provider: str, model: str, key: str) -> Writer:
@@ -51,6 +55,7 @@ class Clients:
     build_writer: Callable[[str, str, str], Writer] = _real_writer
     list_openrouter_models: Callable[[str | None], list[OpenRouterModel]] = _real_catalogue
     clock: Callable[[], float] = field(default=time.perf_counter)
+    sleep: Callable[[float], None] = field(default=time.sleep)
 
 
 @dataclass(frozen=True)
@@ -68,16 +73,59 @@ class ProbeResult:
     def unknown_model(self) -> bool:
         return isinstance(self.error, UnknownModelError)
 
+    @property
+    def temporary(self) -> bool:
+        """The provider was busy, rate limited or unreachable: worth trying again later."""
+        return is_temporary(self.error)
 
-def probe(clients: Clients, provider: str, model: str, key: str) -> ProbeResult:
-    """Send the tiny request and time it. Never raises for a provider or network failure."""
-    start = clients.clock()
-    try:
-        with clients.build_writer(provider, model, key) as writer:
-            writer.write(PROBE_SYSTEM, PROBE_MESSAGE, temperature=0, max_tokens=PROBE_MAX_TOKENS)
-    except Exception as problem:  # every failure becomes a line of the report
-        return ProbeResult(False, clients.clock() - start, problem, failure_reason(problem, key))
-    return ProbeResult(True, clients.clock() - start)
+    @property
+    def short_reason(self) -> str:
+        """A few words for a temporary failure, such as "the provider is busy"."""
+        if isinstance(self.error, UnavailableError):
+            return "the provider is busy or down"
+        if isinstance(self.error, RateLimitError):
+            return "the provider is rate limiting requests"
+        if isinstance(self.error, NetworkError):
+            return "the provider could not be reached"
+        return self.message
+
+
+def is_temporary(problem: Exception | None) -> bool:
+    # UnavailableError is a NetworkError.
+    return isinstance(problem, (NetworkError, RateLimitError))
+
+
+def probe(
+    clients: Clients,
+    provider: str,
+    model: str,
+    key: str,
+    *,
+    retries: int = PROBE_RETRIES,
+    retry_delay: float = PROBE_RETRY_DELAY,
+) -> ProbeResult:
+    """Send the tiny request and time it. Never raises for a provider or network failure.
+
+    A temporary failure is tried again up to ``retries`` times, ``retry_delay`` seconds apart.
+    The time reported is that of the last attempt.
+    """
+    attempt = 0
+    while True:
+        start = clients.clock()
+        try:
+            with clients.build_writer(provider, model, key) as writer:
+                writer.write(
+                    PROBE_SYSTEM, PROBE_MESSAGE, temperature=0, max_tokens=PROBE_MAX_TOKENS
+                )
+        except Exception as problem:  # every failure becomes a line of the report
+            if is_temporary(problem) and attempt < retries:
+                attempt += 1
+                clients.sleep(retry_delay)
+                continue
+            return ProbeResult(
+                False, clients.clock() - start, problem, failure_reason(problem, key)
+            )
+        return ProbeResult(True, clients.clock() - start)
 
 
 def failure_reason(problem: Exception, key: str | None = None) -> str:
