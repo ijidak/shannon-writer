@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.x"] # the oldest supported Python and the newest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        id: py
+        with:
+          python-version: ${{ matrix.python-version }}
+      - uses: astral-sh/setup-uv@v6
+      - name: Install
+        run: uv sync --locked
+        env:
+          UV_PYTHON: ${{ steps.py.outputs.python-path }}
+      - name: Ruff
+        run: uv run ruff check
+        env:
+          UV_PYTHON: ${{ steps.py.outputs.python-path }}
+      - name: Tests
+        run: uv run pytest
+        env:
+          UV_PYTHON: ${{ steps.py.outputs.python-path }}
