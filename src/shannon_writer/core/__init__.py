@@ -17,6 +17,7 @@ Modules:
 - ``record``: operations, pass records and the report.
 - ``interfaces``: one ``typing.Protocol`` per component.
 - ``errors``: the faults a component raises.
+- ``segmenter``: ``MarkdownSegmenter``, the Segmenter: text to structure and back (ME-1).
 - ``jsonio``: saving any of the types to JSON and loading it back.
 
 The Segmenter, the Restructurer and the Controller, the deterministic components of the
@@ -55,6 +56,7 @@ from shannon_writer.core.outline import (
 )
 from shannon_writer.core.parameters import Parameters
 from shannon_writer.core.record import Operation, OperationKind, Outcome, PassRecord, Report
+from shannon_writer.core.segmenter import MarkdownSegmenter
 from shannon_writer.core.structure import (
     Paragraph,
     ParagraphKind,
@@ -77,6 +79,7 @@ __all__ = [
     "Humanizer",
     "JsonRecord",
     "KeyPoint",
+    "MarkdownSegmenter",
     "Measurement",
     "Measurer",
     "Metric",
