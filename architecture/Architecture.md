@@ -57,6 +57,7 @@ interface. Import them from `shannon_writer.core`.
 | `core.record` | `Operation`, `PassRecord`, `Report` and `Outcome`: the record of a run (the specification's Table 4) |
 | `core.interfaces` | One `typing.Protocol` per component: `Planner`, `Drafter`, `Segmenter`, `UtilityScorer`, `DisjointednessScorer`, `Measurer`, `Restructurer`, `Stitcher`, `Humanizer` |
 | `core.restructurer` | The Restructurer, stage 2 of the edit loop (Algorithm 3): `reshuffle` (the interface's `(structure, operations)`), `reshuffle_in_detail` (also the notes and the thresholds, as a `ReshuffleResult`) and `DefaultRestructurer`. Reorder by Held-Karp up to `r_exact` paragraphs and by local search above it, prune, split, merge. Plain arithmetic on the scores; calls no model (ADR 0008) |
+| `core.controller` | The Controller: `Controller` and `run` (Algorithm 1, the loop control of Section 5.5, the faults of Table 5), the `Finalizer` interface it is handed for final draft mode, `Progress` events, `RunResult`, and `RunRecord`, which reads a record folder back. Also `is_stable` (Equation 4) and `best_seen`. Deterministic, no model (ADR 0012) |
 | `core.errors` | The faults a component raises: `PlanningFault`, `HeadingFault`, `ScoringFault`, `WritingFault` |
 | `core.jsonio` | `JsonRecord`: every type above saves to JSON and loads back unchanged |
 | `core.segmenter` | `MarkdownSegmenter`, the Segmenter (ME-1): Markdown or plain text to an unmeasured `Structure`, checking the title and headings against the outline (raises `HeadingFault`), and `render` back to Markdown. Also `split_sentences`. Deterministic, no model (ADR 0007) |
@@ -87,6 +88,40 @@ How the types fit together:
   that cannot do its job raises a `Fault`.
 - **Interfaces are blocking.** Every method is an ordinary call. A component that sends many
   requests at once does so inside the call.
+
+## The Controller and the run record (`shannon_writer.core.controller`)
+
+`Controller(planner=, drafter=, measurer=, finalizer=, ...)` is handed every component behind its
+interface (the Segmenter and the Restructurer default to the real ones) and
+`controller.run(brief, record_dir, progress=, should_cancel=)` runs one piece:
+
+1. **Plan**, re-planning up to `r_max` times when the Planner raises `PlanningFault` or the
+   outline fails `Outline.problems()` or the optional `outline_check`.
+2. **Draft and segment**, asking for the draft again up to `r_max` times on a `HeadingFault`.
+3. **The edit loop** of Algorithm 1: measure; redraft missing key points into their sections
+   (up to `r_max` rounds); stop when stable (Equation 4), at `k_max` reshuffles, when a reshuffle
+   changes nothing, or when it returns a structure seen before (the best one seen is kept).
+4. **Finalize** through the injected `Finalizer`, which owns stitching, humanizing and FD-4.
+
+It checks every score before use, recomputes the statistics itself, treats a reshuffle as
+all-or-nothing, and only ever builds a text from a structure that has its own valid measurement.
+Every run ends as Converged, Bounded, Partial or Rejected. It reports each state change, each
+pass and the outcome to the `progress` callback, and asks `should_cancel` between steps.
+
+The record folder is all JSON and holds nothing that depends on the clock, so the same scripted
+components write the same bytes:
+
+| File | Holds |
+|---|---|
+| `run.json` | The journal: status (`running`, `finished`, `cancelled`, `failed`), the states entered, why the loop stopped and which pass it compared with, every planning and drafting attempt with its feedback, every redraft with its text and new identifiers, every abandoned step, the hash of each structure the loop had seen |
+| `brief.json`, `parameters.json`, `outline.json` | The brief the run used, Table 2, and the accepted outline with its metric |
+| `passes/pass-001.json`, ... | One `PassRecord` per measurement of the loop: the structure before, every score and statistic, the pair table, the operations applied, notes |
+| `final.json` | The final text, its own measurement (FD-4), the finalizer's notes, and the pass whose structure it was built from |
+| `report.json` | The `Report`: outcome, the final structure with its scores, the windowed signal, the paragraphs outside the bands, every pass, counts |
+
+`RunRecord.load(folder)` reads it back. Giving the Restructurer a pass's recorded structure,
+measurement and pair table reproduces the next pass's structure (GL-2). ADR 0012 records the
+choices: where retries live, what is delivered after each fault, cancelling, and the layout.
 
 ## The interactive harness (`shannon_writer.tui`)
 
@@ -221,10 +256,10 @@ its command registry (`/help`, `/status`, `/clear`, `/quit`, `/config`, `/model`
 commands and the plain-text handler are stubs), settings and credentials with `shannon config`,
 `shannon setup` and `shannon doctor`, the
 writing-model clients, the scoring-model client, the shared data model and component interfaces
-in `core`, the Segmenter, the Restructurer, the brief interview, the Planner, the measure
-stage (both scorers and the Measurer), the Drafter, the Stitcher, the Humanizer and
-finalization in `modes`, tests and CI. The other subcommands still print "Not built yet."
-and exit with code 2.
+in `core`, the Segmenter, the Restructurer, the Controller with its run record, the brief
+interview, the Planner, the measure stage (both scorers and the Measurer), the Drafter, the
+Stitcher, the Humanizer and finalization in `modes`, tests and CI. The other subcommands still
+print "Not built yet." and exit with code 2.
 
 ## Decisions
 
@@ -236,5 +271,7 @@ records how the Segmenter splits paragraphs and sentences, and where that depart
 Definition 1. 0008 records how the Restructurer breaks ties, searches large sections, handles a
 zero median signal and reports what it declined to do. 0009 records the Planner and the brief
 interview. 0010 records the measure stage: the utility scale, how titles and headings are
-scored, and how the scorers ask. 0011 records the setup wizard and the doctor. 0013 records
-the Drafter, the Stitcher, the Humanizer and finalization.
+scored, and how the scorers ask. 0011 records the setup wizard and the doctor. 0012 records the
+Controller: where retries live, what is delivered after each fault, what cancelling means, and
+the layout of the run record. 0013 records the Drafter, the Stitcher, the Humanizer and
+finalization.

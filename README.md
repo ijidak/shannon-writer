@@ -201,6 +201,52 @@ print(result.notes, result.signal_band)
 
 `tests/test_core_restructurer.py` runs it on the specification's worked example (Section 9.2). ADR 0008 records the choices the specification left open.
 
+### The Controller, from Python
+
+The Controller runs one piece from brief to final text: plan, draft, then measure and reshuffle until the work is stable, then the final draft. It is also a library class with no command yet (`shannon run` will build the real components and hand them to it). It calls no model itself. You give it the components, and it decides what to call next, checks every answer, stops when the specification says to, and writes down everything that happened.
+
+```python
+from shannon_writer.core import Parameters
+from shannon_writer.core.controller import Controller, RunRecord
+
+controller = Controller(
+    planner=planner,        # the interfaces of shannon_writer.core.interfaces
+    drafter=drafter,
+    measurer=measurer,
+    finalizer=finalizer,    # shannon_writer.modes.finalize.Finalizer, or any function of its shape
+    parameters=Parameters(),
+    # segmenter= and restructurer= default to the real ones
+    # outline_check=check_outline  (shannon_writer.modes.planner) to check the outline here too
+    # scoring_retries=0            when the measurer retries each request itself (ModelMeasurer does)
+    # usage=scoring_model.usage    to add request and token totals to the report
+)
+result = controller.run(
+    brief,
+    "path/to/record-folder",          # must not already hold a run
+    progress=lambda event: print(event.message),   # state changes, one line per pass, the outcome
+    should_cancel=cancel_event.is_set,              # asked between steps
+    # plan=approved_plan, draft=text  to start from a plan or a draft made beforehand
+)
+print(result.outcome)   # converged, bounded, partial or rejected
+print(result.text)      # the final text; None when rejected
+print(result.report.notes, result.report.counts)
+
+record = RunRecord.load("path/to/record-folder")   # everything the run wrote, loaded back
+```
+
+What the four outcomes mean:
+
+| Outcome | Meaning |
+|---|---|
+| Converged | The measurements stopped moving and no noise was left, or a reshuffle found nothing to change |
+| Bounded | The loop stopped at `k_max` reshuffles, or a reshuffle went back to an earlier structure (the best one seen is delivered) |
+| Partial | A fault stopped the loop early (a key point that could not be redrafted, a scorer that kept failing, a reshuffle that failed), the final draft could not be written, or the run was cancelled. A text is still delivered, built from the last structure that was measured |
+| Rejected | No text: the brief lacks the overall thought or the reader's goal, the outline or the draft kept failing its checks, or nothing could be measured |
+
+The record folder holds only JSON: `run.json` (the journal of the run), `brief.json`, `parameters.json`, `outline.json`, `passes/pass-001.json` and so on (one per measurement: the structure before, every score and statistic, the pair table, the operations applied), `final.json` (the final text and its measurement) and `report.json`. The same components giving the same answers write the same bytes. A cancelled run leaves a complete record and, if anything was measured, the edited text as it stood.
+
+`tests/test_core_controller.py` runs the specification's worked example to Converged after one reshuffle, and reaches each outcome and each fault of the specification's Table 5 with the scripted components in `tests/controller_fakes.py`. ADR 0012 records the choices the specification left open.
+
 ## Settings
 
 Nothing about a provider, a model or a tuning value is hard-wired. Each is a default that a
