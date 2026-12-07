@@ -127,7 +127,7 @@ Your next step is to describe a piece: type `shannon` in an empty folder and you
 
 ## Quick start
 
-One session, from nothing to a finished piece. It takes several minutes and sends a few hundred requests to your models (see [What to expect](#what-to-expect)), so the first time, watch your provider's usage page.
+One session, from nothing to a finished piece. It takes a few minutes and sends around a hundred requests to your models for a 300-word piece (see [What to expect](#what-to-expect)), so the first time, watch your provider's usage page.
 
 **1. Make a folder for the piece and start the harness in it.** The folder is the writing project: the brief, the final text and the report are written there.
 
@@ -321,7 +321,7 @@ The edit loop is where this program differs from asking a model to write. After 
 
 Three things follow, and you should know them before the first run:
 
-- **Scoring makes many small requests.** One request per sentence, one per pair of paragraphs the reorder might link, and one more look at any key point that seems to be missing, repeated after each reshuffle. Answers it has already received are remembered for the run, so an unchanged sentence is not scored twice. Even so, a run sends hundreds of requests, more for a longer piece.
+- **Scoring makes many small requests.** One request per sentence, one per pair of paragraphs the reorder might link, and one more look at any key point that seems to be missing, repeated after each reshuffle. Answers it has already received are remembered for the run, so an unchanged sentence is not scored twice. Even so, a 300-word piece took 80 to 95 scoring requests in two test runs (against 4 writing requests), and a longer piece takes more.
 - **Some scoring models think before they answer.** A reasoning model may spend many tokens on thinking before it writes a few words of score, and you are billed for those tokens as output. A run therefore costs more in scoring tokens than in writing tokens, and the writing model is not the main expense. `report.md` lists requests and tokens for each model, so check it after your first run.
 - **A small, fast model is the right size.** Each judgement is narrow, so speed and price per request decide how long and how much a run costs. Start with the provider's default scoring model. If the report shows many invalid replies, or the scores look arbitrary on a few paragraphs you can judge yourself, move up one size with `shannon config set scorer.model NAME`.
 

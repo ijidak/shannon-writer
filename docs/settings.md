@@ -38,7 +38,7 @@ key_env = "ANTHROPIC_API_KEY"
 [writers.secondary]          # optional second writer, so one model can review the other
 provider = "google"
 
-[scorer]                     # a small, fast, cheap model: the edit loop makes hundreds of requests
+[scorer]                     # a small, fast, cheap model: the edit loop makes a hundred or more requests
 provider = "cerebras"
 max_concurrency = 8
 
