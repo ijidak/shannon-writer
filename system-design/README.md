@@ -9,7 +9,7 @@ Systems Design Specification** by Ayo Ijidakinro, StockZoomAi (December 6, 2026)
 
 It applies the theory of pleasantness in [`../theory/`](../theory/README.md) to writing. A reader
 keeps reading while every stretch of a piece gives them new information toward their goal, in a
-moderate amount. The specification describes a pipeline that produces writing with that property:
+moderate amount. The specification describes a harness that produces writing with that property:
 
 1. **Planning.** Answer four questions (the overall thought, the reader's goal, the headings, the
    key points) and spread the key points evenly across a detailed outline.
@@ -36,7 +36,7 @@ behaviour and conformance checks. It does not choose a model, a language or any 
 | The idea in two pages | Section 1 |
 | The definitions (paragraph, sentence, utility, signal, noise, disjointedness) | Section 2.1 |
 | The numbered requirements | Section 2.3 |
-| The pipeline diagram and a walk through one article | Section 3 |
+| The harness diagram and a walk through one article | Section 3 |
 | The data model and the exact definition of disjointedness | Section 4 |
 | The algorithms | Section 5 |
 | What happens when something fails | Section 8 |

@@ -57,11 +57,11 @@
 \begin{abstract}
 A language model usually writes an article in one pass, token by token, and the result is often
 unpleasant to read. It repeats itself, gives its whole point away in the first lines, delivers its
-information in lumps, or jumps between ideas. This document specifies a writing pipeline, the
+information in lumps, or jumps between ideas. This document specifies a writing harness, the
 Shannon Ghostwriter, built on the theory of pleasantness in~\cite{theory}: a reader keeps reading
 while every stretch of a work delivers a moderate amount of new information against a style the
 reader already knows. In business writing the information that counts is the information that
-advances the reader's goal, which this document calls \emph{utility}. The pipeline has three
+advances the reader's goal, which this document calls \emph{utility}. The harness has three
 writing modes and a final draft. Planning spreads the work's key points evenly across an outline. An initial draft is written from
 the outline in one pass. An editing loop then scores the utility of every sentence and the
 disjointedness of every paragraph and reshuffles the draft: it reorders paragraphs, removes
@@ -108,8 +108,9 @@ information in total and still be dull for a page and then overwhelming
 
 \subsection{What this document specifies}
 
-The Shannon Ghostwriter is a pipeline that produces a written work from a brief. It does not rely
-on one generating pass. It works in three writing modes, in order, and then writes a final draft:
+The Shannon Ghostwriter is a harness: a system that directs a language model and decides what is
+done with its output. It produces a written work from a brief, and it does not rely on one
+generating pass. It works in three writing modes, in order, and then writes a final draft:
 
 \begin{enumerate}
 \item \textbf{Planning.} Decide what the work says, what the reader wants, and where each key point
@@ -121,13 +122,13 @@ and paragraph, then \emph{reshuffle} the work using the measurements.
 phrasing that marks the text as machine-written.
 \end{enumerate}
 
-The specification states what a correct implementation of this pipeline does. Two teams that
+The specification states what a correct implementation of this harness does. Two teams that
 follow it should build systems that behave compatibly, and should agree on whether a given run
 conforms.
 
 \subsection{Audience, scope and non-goals}
 
-The reader is an engineer who will build, review or extend the pipeline. The mathematics needed is
+The reader is an engineer who will build, review or extend the harness. The mathematics needed is
 that of~\cite{theory}: sums, logarithms and basic probability.
 
 The specification covers a single work in one language, written for a reader with one stated goal,
@@ -259,7 +260,7 @@ key point of the outline.
 Requirements are grouped by mode. Each is observable from the run record defined in
 Section~\ref{sec:interfaces}, and Section~\ref{sec:conformance} says how to check it.
 
-\paragraph{Whole pipeline.}
+\paragraph{Whole harness.}
 \begin{reqs}
 \req{GL-1} A run \must{} pass through Planning, Initial draft, Editing and Final draft, in that
 order. A text produced by generation alone, without at least one measurement, \mustnot{} be
@@ -384,7 +385,7 @@ $\varepsilon_F$ & 0.05 & Tolerance of the final check\\
 \end{tabular}
 \end{table}
 
-The pipeline is specified for works with at least one heading and at least three body paragraphs.
+The harness is specified for works with at least one heading and at least three body paragraphs.
 With fewer than three body paragraphs the median paragraph signal means little, and steps RS-3 and
 RS-4 are skipped. No upper length is set, but Section~\ref{sec:feasibility} shows how the number
 of scoring requests grows.
@@ -413,7 +414,7 @@ its surface, such as a pronoun or a connecting word, without changing what it sa
 
 \subsection{Components}
 
-The pipeline has nine logical components, shown in Figure~\ref{fig:pipeline} and listed in
+The harness has nine logical components, shown in Figure~\ref{fig:harness} and listed in
 Table~\ref{tab:components}. They are roles, not modules of code: one model may play several
 roles, and one role may be split across several processes.
 
@@ -448,9 +449,9 @@ roles, and one role may be split across several processes.
 \draw[arr] (stitch) -- (human);
 \draw[arr] (human) -- (out);
 \end{tikzpicture}
-\caption{The pipeline. Rounded boxes are components and arrows carry data. The dashed box is the
+\caption{The harness. Rounded boxes are components and arrows carry data. The dashed box is the
 editing loop, which the Controller repeats until the work is stable or a bound is reached.}
-\label{fig:pipeline}
+\label{fig:harness}
 \end{figure}
 
 \begin{table}[ht]
@@ -654,10 +655,10 @@ The windowed signal states the reader's side of the design. Utility already has 
 attention taken out, so a reader has a reason to go on past sentence $t$ while the last window
 returned more than it cost: $V_{t,w} > 0$. Equivalently, the cumulative utility
 $U_t = \sum_{j \le t} u(s_j)$ rose across the window. This is the sense in which the reader's
-metric must keep increasing across the sliding window. The goal of the pipeline is a work in which
+metric must keep increasing across the sliding window. The goal of the harness is a work in which
 that holds for every window and in which no window is overloaded.
 
-\subsection{Pipeline state}
+\subsection{Harness state}
 
 Figure~\ref{fig:states} gives the states of a run and the legal transitions between them.
 
@@ -695,7 +696,7 @@ Each operation is given with its inputs, the conditions that must hold before it
 and what holds afterwards. Algorithm~\ref{alg:run} shows how the Controller composes them.
 
 \begin{algorithm}[ht]
-\caption{A run of the pipeline (Controller)}\label{alg:run}
+\caption{A run of the harness (Controller)}\label{alg:run}
 \begin{algorithmic}[1]
 \Require brief $B$; parameters of Table~\ref{tab:params}
 \Ensure final text, report and outcome
@@ -1038,7 +1039,7 @@ structure that passed validation, and the report states the outcome. A Bounded o
 
 \begin{table}[ht]
 \centering
-\caption{Faults, how each is detected, and what the pipeline does.}\label{tab:faults}
+\caption{Faults, how each is detected, and what the harness does.}\label{tab:faults}
 \begin{tabular}{@{}p{0.24\linewidth}p{0.27\linewidth}p{0.41\linewidth}@{}}
 \toprule
 Fault & Detected by & Behaviour\\
@@ -1058,7 +1059,7 @@ Fewer than three body paragraphs & Restructurer & Skip steps 3 and 4; steps 1 an
 
 Two properties make recovery simple. Measuring does not change the work (ME-7), so a failed
 measurement leaves nothing to undo. A reshuffle is atomic (IF-2), so a fault during one leaves the
-previous structure in force. The pipeline therefore always holds a complete, valid structure from
+previous structure in force. The harness therefore always holds a complete, valid structure from
 the moment the draft is segmented.
 
 A redraft is the only way new sentences enter during Editing. It is a return to the Drafter for
@@ -1200,7 +1201,7 @@ $\tau_{lo} = 2$ and $\tau_{hi} = 8$. The scores are invented for the example.}
 
 \subsection{Feasibility}\label{sec:feasibility}
 
-\emph{Informative.} The pipeline replaces one generating pass with many small judgements, and the
+\emph{Informative.} The harness replaces one generating pass with many small judgements, and the
 count of those judgements decides whether it is practical. Take a 1{,}500-word article of about 90
 sentences, in 6 sections of 5 body paragraphs. One measurement makes about 90 utility requests.
 Comparing every order within a section needs a score for every ordered pair of its paragraphs and
@@ -1283,7 +1284,7 @@ information against the reader's goal.
 
 \paragraph{What is borrowed.} The information measures are from~\cite{theory}, which rests on
 Shannon~\cite{shannon}. Ordering sentences by a model of local coherence is an established
-problem~\cite{barzilay}, and a Disjointedness Scorer could be built on such a model. The pipeline
+problem~\cite{barzilay}, and a Disjointedness Scorer could be built on such a model. The harness
 itself, with its three modes, the two-stage loop and its rules, is the original part.
 
 \subsection{Limitations and open questions}
