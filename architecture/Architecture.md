@@ -55,6 +55,7 @@ interface. Import them from `shannon_writer.core`.
 | `core.parameters` | `Parameters`: the specification's Table 2, with the same field names as the settings file |
 | `core.record` | `Operation`, `PassRecord`, `Report` and `Outcome`: the record of a run (the specification's Table 4) |
 | `core.interfaces` | One `typing.Protocol` per component: `Planner`, `Drafter`, `Segmenter`, `UtilityScorer`, `DisjointednessScorer`, `Measurer`, `Restructurer`, `Stitcher`, `Humanizer` |
+| `core.restructurer` | The Restructurer, stage 2 of the edit loop (Algorithm 3): `reshuffle` (the interface's `(structure, operations)`), `reshuffle_in_detail` (also the notes and the thresholds, as a `ReshuffleResult`) and `DefaultRestructurer`. Reorder by Held-Karp up to `r_exact` paragraphs and by local search above it, prune, split, merge. Plain arithmetic on the scores; calls no model (ADR 0008) |
 | `core.errors` | The faults a component raises: `PlanningFault`, `HeadingFault`, `ScoringFault`, `WritingFault` |
 | `core.jsonio` | `JsonRecord`: every type above saves to JSON and loads back unchanged |
 | `core.segmenter` | `MarkdownSegmenter`, the Segmenter (ME-1): Markdown or plain text to an unmeasured `Structure`, checking the title and headings against the outline (raises `HeadingFault`), and `render` back to Markdown. Also `split_sentences`. Deterministic, no model (ADR 0007) |
@@ -162,8 +163,8 @@ Built: the package layout, the `shannon` command surface, the interactive harnes
 its command registry (`/help`, `/status`, `/clear`, `/quit` work; the other commands and the
 plain-text handler are stubs), settings and credentials with `shannon config`, the
 writing-model clients, the scoring-model client, the shared data model and component interfaces
-in `core`, the Segmenter, tests and CI. The other subcommands still print "Not built yet." and
-exit with code 2.
+in `core`, the Segmenter, the Restructurer, tests and CI. The other subcommands still print "Not
+built yet." and exit with code 2.
 
 ## Decisions
 
@@ -172,4 +173,5 @@ the "known" reason that the specification does not have. 0003 records how the ha
 split from the Session and where a project keeps its files. 0004 records settings and
 credentials. 0005 records the writing-model clients. 0006 records the scoring-model client. 0007
 records how the Segmenter splits paragraphs and sentences, and where that departs from
-Definition 1.
+Definition 1. 0008 records how the Restructurer breaks ties, searches large sections, handles a
+zero median signal and reports what it declined to do.

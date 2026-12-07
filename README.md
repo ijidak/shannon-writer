@@ -92,6 +92,26 @@ uv run ruff check
 
 The tests never call a real model or the network.
 
+### The Restructurer, from Python
+
+Stage 2 of the edit loop is built as a library function, with no command yet. Given a measured structure, its measurement and the pair table, it reorders each section's paragraphs to the cheapest order, removes noise sentences, divides overloaded paragraphs and joins thin ones, and returns the new structure and the operations it applied. It calls no model and never changes a sentence's text.
+
+```python
+from shannon_writer.core import Measurement, Parameters
+from shannon_writer.core.restructurer import reshuffle, reshuffle_in_detail
+
+measurement = Measurement.of(structure, outline, Parameters())
+new_structure, operations = reshuffle(structure, measurement, pair_table, Parameters())
+for operation in operations:
+    print(operation.kind, operation.ids, operation.scores)
+
+# The same, plus one note per thing it declined to do and the thresholds it used:
+result = reshuffle_in_detail(structure, measurement, pair_table, Parameters())
+print(result.notes, result.signal_band)
+```
+
+`tests/test_core_restructurer.py` runs it on the specification's worked example (Section 9.2). ADR 0008 records the choices the specification left open.
+
 ## Settings
 
 Nothing about a provider, a model or a tuning value is hard-wired. Each is a default that a
