@@ -43,7 +43,7 @@ Outside the specification's components:
 
 ## The interactive harness (`shannon_writer.tui`)
 
-Typing `shannon` with no command opens the harness in the current folder (see ADR 0002).
+Typing `shannon` with no command opens the harness in the current folder (see ADR 0003).
 
 | Module | Holds |
 |---|---|
@@ -67,5 +67,5 @@ exit with code 2.
 
 ## Decisions
 
-See `architecture/adrs/`. 0001 records the Python stack. 0002 records how the harness screen is
+See `architecture/adrs/`. 0001 records the Python stack. 0003 records how the harness screen is
 split from the Session and where a project keeps its files.

@@ -1,4 +1,4 @@
-# 0002. The harness screen, the Session and the project folder
+# 0003. The harness screen, the Session and the project folder
 
 Status: accepted (2026-12-06)
 
