@@ -15,6 +15,12 @@ dependencies = [
     "httpx",
 ]
 
+[project.urls]
+Homepage = "https://github.com/ijidak/shannon-writer"
+Documentation = "https://github.com/ijidak/shannon-writer/blob/main/README.md"
+Changelog = "https://github.com/ijidak/shannon-writer/blob/main/CHANGELOG.md"
+Issues = "https://github.com/ijidak/shannon-writer/issues"
+
 [project.scripts]
 shannon = "shannon_writer.cli:main"
 

@@ -30,3 +30,101 @@ jobs:
         run: uv run pytest
         env:
           UV_PYTHON: ${{ steps.py.outputs.python-path }}
+
+  # Builds the package and installs it the ways a user would, each into a fresh environment away
+  # from the development one, then runs `shannon --help` and `shannon doctor --help` (and a few
+  # more commands) on every installed copy. Nothing here uses a key or sends a request.
+  install:
+    name: install (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python-version: ["3.11", "3.x"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the git installs below clone this checkout, which needs its history
+      - uses: actions/setup-python@v5
+        id: py
+        with:
+          python-version: ${{ matrix.python-version }}
+      - uses: astral-sh/setup-uv@v6
+      - name: Install pipx
+        run: python -m pip install pipx
+
+      - name: Build the wheel and check that it carries every prompt file
+        run: |
+          uv build --out-dir "$RUNNER_TEMP/dist"
+          python scripts/check_wheel.py "$RUNNER_TEMP"/dist/*.whl
+
+      - name: uv tool install, from the wheel
+        run: |
+          export UV_TOOL_DIR="$RUNNER_TEMP/uv-wheel/tools" UV_TOOL_BIN_DIR="$RUNNER_TEMP/uv-wheel/bin"
+          uv tool install --python "${{ steps.py.outputs.python-path }}" "$RUNNER_TEMP"/dist/*.whl
+          sh scripts/smoke-test.sh "$UV_TOOL_BIN_DIR/shannon"
+
+      - name: pipx install, from the wheel
+        run: |
+          export PIPX_HOME="$RUNNER_TEMP/pipx-wheel/home" PIPX_BIN_DIR="$RUNNER_TEMP/pipx-wheel/bin"
+          pipx install --python "${{ steps.py.outputs.python-path }}" "$RUNNER_TEMP"/dist/*.whl
+          sh scripts/smoke-test.sh "$PIPX_BIN_DIR/shannon"
+
+      # The README's commands install a git address. These two do the same from this checkout, at
+      # this commit, so the job tests what is being pushed.
+      - name: uv tool install, from a git address
+        run: |
+          export UV_TOOL_DIR="$RUNNER_TEMP/uv-git/tools" UV_TOOL_BIN_DIR="$RUNNER_TEMP/uv-git/bin"
+          uv tool install --python "${{ steps.py.outputs.python-path }}" "git+file://$GITHUB_WORKSPACE@$(git rev-parse HEAD)"
+          sh scripts/smoke-test.sh "$UV_TOOL_BIN_DIR/shannon"
+
+      - name: pipx install, from a git address
+        run: |
+          export PIPX_HOME="$RUNNER_TEMP/pipx-git/home" PIPX_BIN_DIR="$RUNNER_TEMP/pipx-git/bin"
+          pipx install --python "${{ steps.py.outputs.python-path }}" "git+file://$GITHUB_WORKSPACE@$(git rev-parse HEAD)"
+          sh scripts/smoke-test.sh "$PIPX_BIN_DIR/shannon"
+
+      - name: install.sh, with uv
+        shell: bash
+        run: |
+          export UV_TOOL_DIR="$RUNNER_TEMP/sh-uv/tools" UV_TOOL_BIN_DIR="$RUNNER_TEMP/sh-uv/bin"
+          sh install.sh --use uv --source "git+file://$GITHUB_WORKSPACE@$(git rev-parse HEAD)" | tee "$RUNNER_TEMP/sh-uv.log"
+          tail -n 1 "$RUNNER_TEMP/sh-uv.log" | grep -qxF 'Installed. Run `shannon setup` next.'
+          sh scripts/smoke-test.sh "$UV_TOOL_BIN_DIR/shannon"
+
+      - name: install.sh, with pipx
+        shell: bash
+        run: |
+          export PIPX_HOME="$RUNNER_TEMP/sh-pipx/home" PIPX_BIN_DIR="$RUNNER_TEMP/sh-pipx/bin"
+          sh install.sh --use pipx --source "git+file://$GITHUB_WORKSPACE@$(git rev-parse HEAD)" | tee "$RUNNER_TEMP/sh-pipx.log"
+          tail -n 1 "$RUNNER_TEMP/sh-pipx.log" | grep -qxF 'Installed. Run `shannon setup` next.'
+          sh scripts/smoke-test.sh "$PIPX_BIN_DIR/shannon"
+
+  # The exact commands the README gives, against the real GitHub address. Only on a push to main,
+  # where the address serves the commit that was just pushed.
+  install-from-github:
+    name: install from GitHub (${{ matrix.os }})
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4 # for scripts/smoke-test.sh only; the installs below do not use it
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - uses: astral-sh/setup-uv@v6
+      - run: python -m pip install pipx
+      - name: uv tool install git+https://github.com/ijidak/shannon-writer
+        run: |
+          export UV_TOOL_DIR="$RUNNER_TEMP/uv/tools" UV_TOOL_BIN_DIR="$RUNNER_TEMP/uv/bin"
+          uv tool install git+https://github.com/ijidak/shannon-writer
+          sh scripts/smoke-test.sh "$UV_TOOL_BIN_DIR/shannon"
+      - name: pipx install git+https://github.com/ijidak/shannon-writer
+        run: |
+          export PIPX_HOME="$RUNNER_TEMP/pipx/home" PIPX_BIN_DIR="$RUNNER_TEMP/pipx/bin"
+          pipx install git+https://github.com/ijidak/shannon-writer
+          sh scripts/smoke-test.sh "$PIPX_BIN_DIR/shannon"

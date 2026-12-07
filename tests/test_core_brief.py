@@ -211,9 +211,9 @@ def test_any_text_survives_the_toml_file(text):
     assert Brief.from_toml(brief.to_toml()) == brief
 
 
-def test_the_brief_in_the_readme_loads_and_means_what_the_readme_says():
-    readme = (Path(__file__).parent.parent / "README.md").read_text(encoding="utf-8")
-    section = readme.split("### `brief.toml`", 1)[1]
+def test_the_brief_in_the_docs_loads_and_means_what_the_docs_say():
+    page = (Path(__file__).parent.parent / "docs" / "brief.md").read_text(encoding="utf-8")
+    section = page.split("# `brief.toml`", 1)[1]
     example = section.split("```toml\n", 1)[1].split("```", 1)[0]
     brief = Brief.from_toml(example)
     assert brief.missing_answers() == ()

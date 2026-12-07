@@ -35,6 +35,124 @@ Outside the specification's components:
 | `shannon_writer.check` | `shannon check`: finds a run's record folder and prints the conformance checks |
 | `shannon_writer.cli` | The `shannon` entry point and its commands: (none), `setup`, `doctor`, `config`, `run`, `check` |
 
+## The components and the flow of a run
+
+The components, and who calls whom. Solid arrows are calls; dotted arrows are calls the
+Controller makes through the interfaces of `core.interfaces`, so it knows no model. Everything
+that reaches a model goes through the `models` package, and only to the providers the user
+configured.
+
+```mermaid
+flowchart TB
+    user([You, in a terminal])
+    subgraph entry["Entry points"]
+        cli["cli.py: shannon"]
+        setup["setup: setup wizard, doctor"]
+        check["check: shannon check"]
+        tui["tui: Harness, Session, Writing"]
+        runcmd["tui.run_command: shannon run"]
+    end
+    subgraph cfg["config"]
+        settings["settings, credentials, paths"]
+    end
+    runner["runner: build_components, report.md"]
+    subgraph modes["modes"]
+        interview["interview"]
+        planner["Planner"]
+        drafter["Drafter"]
+        measure["Utility and Disjointedness Scorers, Measurer"]
+        finalize["Stitcher, Humanizer, Finalizer"]
+        review["review (optional)"]
+    end
+    subgraph core["core: deterministic, no model"]
+        controller["Controller"]
+        restructurer["Restructurer"]
+        segmenter["Segmenter"]
+        conformance["conformance checks"]
+        model["data model: Brief, Outline, Structure, RunRecord"]
+    end
+    subgraph models["models"]
+        writers["Writer clients: OpenRouter, Anthropic, Google, Cerebras"]
+        scoring["Scoring model: checked, cached answers"]
+    end
+    providers[("Model providers you configured")]
+    files[("Project folder: brief.toml, final.md, report.md, .shannon/runs")]
+
+    user --> cli
+    cli --> setup
+    cli --> check
+    cli --> tui
+    cli --> runcmd
+    tui --> runner
+    runcmd --> runner
+    setup --> settings
+    runner --> settings
+    runner --> modes
+    runner --> controller
+    controller --> segmenter
+    controller --> restructurer
+    controller --> model
+    controller -. calls through interfaces .-> planner
+    controller -.-> drafter
+    controller -.-> measure
+    controller -.-> finalize
+    review -. wraps .-> planner
+    review -. wraps .-> drafter
+    planner --> writers
+    drafter --> writers
+    finalize --> writers
+    review --> writers
+    measure --> scoring
+    scoring --> writers
+    writers --> providers
+    controller --> files
+    check --> conformance
+    conformance --> files
+```
+
+The flow of one run, from a description to the two files you read:
+
+```mermaid
+sequenceDiagram
+    actor U as You
+    participant H as Harness or shannon run
+    participant P as Planner
+    participant C as Controller
+    participant D as Drafter
+    participant S as Segmenter
+    participant M as Measurer and scoring model
+    participant R as Restructurer
+    participant F as Finalizer
+    U->>H: describe the piece
+    H->>U: seven interview questions
+    U->>H: answers, source material
+    H->>P: complete the brief, build the outline
+    P-->>H: outline that passes PL-4 to PL-6
+    H->>U: approve this outline?
+    U->>H: yes
+    H->>C: run(brief, outline)
+    C->>D: draft (streamed)
+    D-->>C: Markdown draft
+    C->>S: segment into paragraphs and sentences
+    loop edit loop, at most k_max reshuffles
+        C->>M: score every sentence and paragraph link
+        M-->>C: checked scores
+        C->>D: redraft any missing key point
+        C->>C: stable? stop
+        C->>R: reshuffle
+        R-->>C: new structure and operations
+    end
+    C->>F: stitch, humanize, check (FD-4)
+    F-->>C: final text
+    C-->>H: outcome, record in .shannon/runs
+    H->>U: final.md and report.md
+```
+
+With review on and a second writer configured, the Planner and the Drafter are wrapped by
+`modes.review` (outline and first draft) and the Finalizer adds a note (final text); the edit
+loop is never reviewed (ADR 0017). The harness's `/plan`, `/draft`, `/edit` and `/final` run the
+same flow one step at a time (ADR 0014).
+
 ## Rules of the split
 
 - Generating and judging components are models, and their output is not trusted: the Controller
@@ -304,6 +422,25 @@ models. The final check looks at paragraphs and headings first, with no model, a
 if they pass. ADR 0013 records the choices and the two cases where the edited structure, written
 out as it stands, replaces the stitched text.
 
+## Installing and documentation (ADR 0018)
+
+The program is distributed from its GitHub repository, not from a package index. Users install
+it as a tool in its own environment, with `uv tool install git+https://github.com/ijidak/shannon-writer`
+or `pipx install git+https://github.com/ijidak/shannon-writer`; `install.sh` at the repo root
+does the same for people with neither, by choosing uv or pipx and running one command. The wheel
+is built by hatchling and must carry the prompt files under `modes/prompts/` and
+`models/prompts/`, which the program reads at run time.
+
+| File | Holds |
+|---|---|
+| `install.sh` | POSIX shell. Checks for Python 3.11 or newer, uses uv, else pipx, else says how to get one; runs one install command; never installs uv or pipx, asks for a key or uses elevated rights |
+| `scripts/check_wheel.py` | Fails if a built wheel lacks a prompt file or the `shannon` command |
+| `scripts/smoke-test.sh` | Runs `shannon --version`, `--help`, `doctor --help`, `check --help` and more on an installed copy, in a temporary settings folder |
+| `.github/workflows/ci.yml` | Job `test` (ruff and pytest on Python 3.11 and the newest) and job `install` (build, check the wheel, install with uv and pipx from the wheel and from a git address and through `install.sh`, then smoke-test each). On a push to `main`, `install-from-github` runs the README's own commands |
+| `README.md` | The user guide, after the author's own opening sections, in the order: what it does, install, first run, quick start, using the harness, `shannon run`, settings, providers, the scoring model, review, what to expect, what leaves your machine, troubleshooting, upgrade and uninstall |
+| `docs/` | The detail behind the README and the developer material: settings reference (`docs/settings.md`, which `tests/test_config_docs.py` checks against the code), the brief format, the harness, setup and doctor, review, checking a run, component internals, Python API, development |
+| `CHANGELOG.md` | One entry per version |
+
 ## Status
 
 Built: the package layout, the `shannon` command surface, the interactive harness with every
@@ -314,7 +451,9 @@ run record, the brief interview, the Planner, the measure stage (both scorers an
 the Drafter, the Stitcher, the Humanizer and finalization in `modes`, the `runner` that wires
 them from the settings and writes the report, `shannon check` with the conformance checks, review
 by a second writer at the outline, the first draft and the final text, tests and CI. A whole
-piece runs end to end, from a description to `final.md` and `report.md`.
+piece runs end to end, from a description to `final.md` and `report.md`. A stranger can install it
+from GitHub with uv, pipx or `install.sh`, set it up with `shannon setup` and read the README
+alone; CI installs it each of those ways.
 
 ## Decisions
 
@@ -337,3 +476,6 @@ second look before a key point is called missing, single-claim key points from t
 shorter redraft, and missing key points no longer stopping the edit loop, which departs from
 the letter of the specification. 0017 records review by a second writer: where it is allowed,
 where it is not (the edit loop), and why.
+0018 records the install flow and the user documentation: uv, pipx and `install.sh` as the supported
+ways in, why there is no package index release, how the README and `docs/` are split, and the CI
+job that installs the program each way.

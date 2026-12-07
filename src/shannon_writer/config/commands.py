@@ -19,7 +19,10 @@ SUMMARY = "show or change settings"
 
 def _names_epilog() -> str:
     width = max(len(spec.name) for spec in SPECS)
-    lines = ["settings (see README.md, section Settings, for what each one means):"]
+    lines = [
+        "settings (what each one means: docs/settings.md in the repo,",
+        "https://github.com/ijidak/shannon-writer/blob/main/docs/settings.md):",
+    ]
     lines += [f"  {spec.name:<{width}}  {spec.env_var}" for spec in SPECS]
     return "\n".join(lines)
 
