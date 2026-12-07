@@ -30,6 +30,7 @@ Outside the specification's components:
 | `shannon_writer.modes` | The four modes: planner, drafter, measure, finalize |
 | `shannon_writer.config` | Settings and credentials: defaults, the TOML files, environment overrides, key lookup, `shannon config` |
 | `shannon_writer.tui` | The interactive terminal screen (prompt_toolkit and rich) |
+| `shannon_writer.setup` | First run: the `shannon setup` wizard and `shannon doctor` |
 | `shannon_writer.cli` | The `shannon` entry point and its commands: (none), `setup`, `doctor`, `config`, `run`, `check` |
 
 ## Rules of the split
@@ -96,6 +97,7 @@ Typing `shannon` with no command opens the harness in the current folder (see AD
 | `tui.session` | `Session`: the project, the model names for the status line, the run state, the command registry and the handler for plain text. `Session.handle(line)` is the only entry point. Also `RunState` (Ready plus the states of the specification's Figure 3) and `ModelNames` |
 | `tui.commands` | `CommandRegistry` and the built-in slash commands with their one-line descriptions. A command with no handler answers "Not built yet."; later work calls `registry.attach(name, handler)` |
 | `tui.builtins` | Handlers that exist so far: `/help`, `/status`, `/clear`, `/quit` |
+| `tui.settings_commands` | `/config` (every setting and where it came from, and the keys found) and `/model` (the three model slots; `/model <slot> [<provider>] <model>` changes one). Also fills the status line's model names from the settings when the harness starts |
 | `tui.output` | The `Output` protocol the Session writes to (text, streamed text, tables, an in-place progress line, clear), `RichOutput` for the terminal and `RecordingOutput` for tests and non-interactive runs |
 | `tui.project` | `Project`: `brief.toml`, `final.md`, `report.md` in the folder; everything else under `.shannon/`, each run in `.shannon/runs/<date>_<time>/` |
 | `tui.app` | `Harness`: the prompt_toolkit loop (history, paste, slash completion, status line, Ctrl-C) around a Session; `start()` is what `cli` calls |
@@ -118,6 +120,19 @@ through a prompt_toolkit pipe input.
 | `errors.py` | `SettingsError`, the one error, worded for a person |
 
 Other packages get models, keys and tuning values only from `load_settings()`. See ADR 0004.
+
+## First run (`shannon_writer.setup`)
+
+| Module | Holds |
+|---|---|
+| `setup.wizard` | `SetupWizard`: route, key, primary writer, optional second writer, scorer; then writes `config.toml` and stores typed keys. `SetupOptions` holds answers given as flags. `needs_setup()` tells bare `shannon` to run it first |
+| `setup.doctor` | `check_settings()` and `run_doctor()`: one row per configured model with key, request result and time |
+| `setup.probe` | `Clients` (the functions that reach providers, swapped for fakes in tests) and `probe()`, the one tiny request |
+| `setup.asker` | `Asker`: `ConsoleAsker` (prompt_toolkit, hidden key input) and `ScriptedAsker` for tests |
+| `setup.configfile` | Sets and removes several settings in a TOML file at once, keeping comments, and checks the result loads |
+| `setup.commands` | The `shannon setup` and `shannon doctor` command lines |
+
+See ADR 0011.
 
 ## The writing-model clients (`shannon_writer.models`)
 
@@ -202,8 +217,9 @@ out as it stands, replaces the stitched text.
 ## Status
 
 Built: the package layout, the `shannon` command surface, the interactive harness screen with
-its command registry (`/help`, `/status`, `/clear`, `/quit` work; the other commands and the
-plain-text handler are stubs), settings and credentials with `shannon config`, the
+its command registry (`/help`, `/status`, `/clear`, `/quit`, `/config`, `/model` work; the other
+commands and the plain-text handler are stubs), settings and credentials with `shannon config`,
+`shannon setup` and `shannon doctor`, the
 writing-model clients, the scoring-model client, the shared data model and component interfaces
 in `core`, the Segmenter, the Restructurer, the brief interview, the Planner, the measure
 stage (both scorers and the Measurer), the Drafter, the Stitcher, the Humanizer and
@@ -220,5 +236,5 @@ records how the Segmenter splits paragraphs and sentences, and where that depart
 Definition 1. 0008 records how the Restructurer breaks ties, searches large sections, handles a
 zero median signal and reports what it declined to do. 0009 records the Planner and the brief
 interview. 0010 records the measure stage: the utility scale, how titles and headings are
-scored, and how the scorers ask. 0013 records the Drafter, the Stitcher, the
-Humanizer and finalization.
+scored, and how the scorers ask. 0011 records the setup wizard and the doctor. 0013 records
+the Drafter, the Stitcher, the Humanizer and finalization.

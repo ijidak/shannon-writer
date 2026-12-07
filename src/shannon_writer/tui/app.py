@@ -123,6 +123,13 @@ class Harness:
         return 0
 
 
+def load_models(session: Session) -> None:
+    """Fill the status line's model names from the settings. A problem is shown, not raised."""
+    from shannon_writer.tui.settings_commands import refresh_models
+
+    refresh_models(session)
+
+
 def is_interactive() -> bool:
     return sys.stdin.isatty() and sys.stdout.isatty()
 
@@ -143,4 +150,5 @@ def start(
         return 0
     project = Project.at(folder or Path.cwd())
     session = Session(project, output=output or RichOutput())
+    load_models(session)
     return Harness(session, history=ProjectHistory(str(project.history_path))).run()

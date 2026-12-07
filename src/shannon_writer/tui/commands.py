@@ -87,9 +87,11 @@ class CommandRegistry:
 
 def default_registry() -> CommandRegistry:
     """The built-in commands, with the handlers that exist so far."""
-    from shannon_writer.tui import builtins
+    from shannon_writer.tui import builtins, settings_commands
 
     registry = CommandRegistry()
     for name, summary in BUILTIN_COMMANDS:
         registry.add(name, summary, builtins.HANDLERS.get(name))
+    for name, handler in settings_commands.HANDLERS.items():
+        registry.attach(name, handler)
     return registry

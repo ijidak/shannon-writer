@@ -40,8 +40,9 @@ def test_each_command_has_help(name, capsys):
     assert f"usage: shannon {name}" in capsys.readouterr().out
 
 
-# `config` is built (see test_config_commands.py); the rest are still stubs.
-UNBUILT = [name for name in COMMAND_NAMES if name != "config"]
+# `config`, `setup` and `doctor` are built (see test_config_commands.py, test_setup_wizard.py
+# and test_doctor.py); the rest are still stubs.
+UNBUILT = [name for name in COMMAND_NAMES if name not in {"config", "setup", "doctor"}]
 
 
 @pytest.mark.parametrize("argv", [[name] for name in UNBUILT])
