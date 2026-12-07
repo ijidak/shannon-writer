@@ -41,6 +41,50 @@ Outside the specification's components:
 - `core` does not import from `modes`, `models` or `tui`. `modes` use `core` and `models`.
   `tui` and `cli` sit on top.
 
+## The shared data model (`shannon_writer.core`)
+
+Every other package passes these types around, and every component is written against one
+interface. Import them from `shannon_writer.core`.
+
+| Module | Holds |
+|---|---|
+| `core.brief` | `Brief` with its headings and key points, each answer marked supplied or derived (`Origin`). Reads and writes `brief.toml`. Carries `reader_knows` and `reader_wants` (ADR 0002) |
+| `core.outline` | `Metric` (statement, scale, version), `Outline` (the metric plus one `OutlineSection` per section, opening first, each with its `KeyPoint`s and length budget) and `Plan` (what the Planner returns) |
+| `core.structure` | `Structure`: the sentence sequence and the paragraph sequence, each `Paragraph` pointing at its slice of the sentences. The four editing operations, the check for Invariants 1 to 5, `same_as` and `stable_hash`. Also `Sentence`, `UtilityScore` and `Reason` |
+| `core.measurement` | The derived quantities of the specification's Section 4.5 as plain functions, `Measurement` (a scored structure plus all of them) and `PairTable` (the links the reorder step reads) |
+| `core.parameters` | `Parameters`: the specification's Table 2, with the same field names as the settings file |
+| `core.record` | `Operation`, `PassRecord`, `Report` and `Outcome`: the record of a run (the specification's Table 4) |
+| `core.interfaces` | One `typing.Protocol` per component: `Planner`, `Drafter`, `Segmenter`, `UtilityScorer`, `DisjointednessScorer`, `Measurer`, `Restructurer`, `Stitcher`, `Humanizer` |
+| `core.errors` | The faults a component raises: `PlanningFault`, `HeadingFault`, `ScoringFault`, `WritingFault` |
+| `core.jsonio` | `JsonRecord`: every type above saves to JSON and loads back unchanged |
+
+How the types fit together:
+
+- **Nothing changes in place.** Every type is a frozen dataclass. An editing operation returns a
+  new `Structure` and leaves the old one as it was. That is what makes a reshuffle atomic (IF-2),
+  lets a `PassRecord` keep "the structure before" without copying, and makes measuring unable to
+  change the work (ME-7).
+- **Scores live on the structure they were given to.** A `Sentence` carries its `UtilityScore`
+  once measured and a `Paragraph` carries its disjointedness. `Measurer.measure` returns a
+  `Measurement` whose `structure` is the input with scores attached, and the Restructurer reads
+  the scores from there. Sentence scores travel with the sentence through the editing operations.
+  Paragraph disjointedness describes a link to the paragraph before, so every operation clears
+  it (the title keeps its 1).
+- **Two kinds of equality.** `==` compares everything, scores included. `same_as` and
+  `stable_hash` compare only which sentences the work has and how they are ordered and grouped.
+  The edit loop uses the second to notice a structure it has seen before (LP-3).
+- **Identifiers.** A sentence keeps its identifier for the whole run. Dividing paragraph `p4`
+  gives `p4.1` and `p4.2`; joining `p3` and `p4` gives `p3+p4`.
+- **Sections are numbers.** A paragraph's `section` is an index into `Outline.sections`: 0 is the
+  opening, whose anchor is the title.
+- **The outline carries the metric**, as the Outline message of the specification's Table 4 does.
+- **Validation returns lines, faults raise.** `problems()` and `check_invariants()` return one
+  line per fault and an empty list when all is well, so the Controller can put them in the
+  record. An editing operation the specification forbids raises `StructureError`. A component
+  that cannot do its job raises a `Fault`.
+- **Interfaces are blocking.** Every method is an ordinary call. A component that sends many
+  requests at once does so inside the call.
+
 ## The interactive harness (`shannon_writer.tui`)
 
 Typing `shannon` with no command opens the harness in the current folder (see ADR 0003).
@@ -103,11 +147,12 @@ provider SDKs, Gemini's `generateContent`, how JSON and temperature are handled)
 Built: the package layout, the `shannon` command surface, the interactive harness screen with
 its command registry (`/help`, `/status`, `/clear`, `/quit` work; the other commands and the
 plain-text handler are stubs), settings and credentials with `shannon config`, the
-writing-model clients, tests and CI. The other subcommands still print "Not built yet." and exit
+writing-model clients, the shared data model and component interfaces in `core`, tests and CI. The other subcommands still print "Not built yet." and exit
 with code 2.
 
 ## Decisions
 
-See `architecture/adrs/`. 0001 records the Python stack. 0003 records how the harness screen is
+See `architecture/adrs/`. 0001 records the Python stack. 0002 records the two brief fields and
+the "known" reason that the specification does not have. 0003 records how the harness screen is
 split from the Session and where a project keeps its files. 0004 records settings and
 credentials. 0005 records the writing-model clients.
