@@ -137,22 +137,35 @@ shared by many threads (the scorer's thread pool).
 | `cerebras.py` | `CerebrasWriter` |
 | `factory.py` | `build_writer(provider, model, api_key, ...)` and `PROVIDERS` |
 | `fake.py` | `FakeWriter`, the scripted Writer for tests |
+| `scoring.py` | The scoring model: `ScoringModel` (`ask`, `ask_many`, `usage`), `Question` (rating, choice, yes/no), `LLMScoringModel` over any Writer, `AnswerCache`, `InvalidAnswerError`, `build_scoring_model(settings, cache_path)`, `FakeScoringModel` |
+| `prompts/scoring.toml` | Every word of the scoring model's wrapper prompt |
 
 The clients hold no model names and do not read settings; `shannon_writer.config` passes the
 provider, model and key to `build_writer`. ADR 0005 records the choices (httpx rather than
 provider SDKs, Gemini's `generateContent`, how JSON and temperature are handled).
+
+## The scoring model (`shannon_writer.models.scoring`)
+
+The Utility and Disjointedness Scorers will ask their questions through `ScoringModel.ask
+(instructions, context, questions)`, which returns one checked, typed answer per question.
+`LLMScoringModel` builds one prompt (wording from `prompts/scoring.toml`), asks the Writer for JSON
+at temperature 0 against a schema built from the questions, checks the reply (GL-3, IF-1), asks
+again with the problems listed up to `max_tries` tries, and caches every answer in a JSON Lines
+file keyed by a hash of the model, the prompt wording and the request (IF-5). `ask_many` runs a
+batch on a bounded thread pool and keeps the order (IF-2). `build_scoring_model` reads the
+`scorer` settings and `parameters.t_max`. ADR 0006 records the choices.
 
 ## Status
 
 Built: the package layout, the `shannon` command surface, the interactive harness screen with
 its command registry (`/help`, `/status`, `/clear`, `/quit` work; the other commands and the
 plain-text handler are stubs), settings and credentials with `shannon config`, the
-writing-model clients, the shared data model and component interfaces in `core`, tests and CI. The other subcommands still print "Not built yet." and exit
-with code 2.
+writing-model clients, the scoring-model client, the shared data model and component interfaces
+in `core`, tests and CI. The other subcommands still print "Not built yet." and exit with code 2.
 
 ## Decisions
 
 See `architecture/adrs/`. 0001 records the Python stack. 0002 records the two brief fields and
 the "known" reason that the specification does not have. 0003 records how the harness screen is
 split from the Session and where a project keeps its files. 0004 records settings and
-credentials. 0005 records the writing-model clients.
+credentials. 0005 records the writing-model clients. 0006 records the scoring-model client.
