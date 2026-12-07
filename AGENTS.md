@@ -16,8 +16,13 @@ Shannon Writer is a Python program (`shannon`) that implements the design specif
   itself when no key is set.
 - **Never commit, print or log an API key.** Never write the user's text to a log at the default
   log level.
-- **Every command has `--help`.** Keep `README.md` and `architecture/Architecture.md` up to date
-  in the same change.
+- **Every command has `--help`.** Keep `README.md`, `docs/` and `architecture/Architecture.md` up
+  to date in the same change. The README is the user guide (a new user reads only that); detail and
+  developer material go in `docs/`. `docs/settings.md` must list every setting, and
+  `tests/test_config_docs.py` checks it. Add a line to `CHANGELOG.md` for anything a user would
+  notice.
+- **Never install a work in progress into your own environment to test it.** Use throwaway
+  `UV_TOOL_DIR` / `UV_TOOL_BIN_DIR` / `SHANNON_CONFIG_DIR` folders (`docs/development.md`).
 
 ## How to run
 
@@ -33,5 +38,7 @@ uv run shannon --help
 - `src/shannon_writer/` is the package: `core`, `models`, `modes`, `config`, `tui`, and `cli.py`
   (the `shannon` entry point). `architecture/Architecture.md` maps the specification's
   components to these packages.
-- `tests/` holds the tests. `architecture/adrs/` holds the decision records.
+- `tests/` holds the tests. `architecture/adrs/` holds the decision records. `docs/` holds the
+  documentation behind the README. `install.sh` is the installer for people without uv or pipx;
+  `scripts/` holds the wheel check and the install smoke test that CI uses.
 - `system-design/` and `theory/` are the two papers.

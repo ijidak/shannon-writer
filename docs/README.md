@@ -1,0 +1,26 @@
+# Documentation
+
+The [top-level README](../README.md) is the user guide: what the program does, how to install it,
+set it up and use it, what leaves your machine, and what to do when something goes wrong. These
+pages hold the detail behind it, and the material for people who work on the code.
+
+## Using the program
+
+| Page | What it covers |
+|---|---|
+| [`settings.md`](settings.md) | Every setting and its environment variable, where settings come from, API keys, and the `shannon config` commands |
+| [`setup-and-doctor.md`](setup-and-doctor.md) | `shannon setup` and `shannon doctor` in full: the questions, every flag, scripted setup, the failures `doctor` names |
+| [`harness.md`](harness.md) | The interactive harness and `shannon run` in full: the slash commands, the files a project holds, flags and exit codes |
+| [`brief.md`](brief.md) | The format of `brief.toml` |
+| [`review.md`](review.md) | Review by a second writer: the stages, what happens at each, and what the report shows |
+| [`checking-a-run.md`](checking-a-run.md) | `shannon check`: what each of the specification's conformance checks looks at |
+
+## Working on the code
+
+| Page | What it covers |
+|---|---|
+| [`development.md`](development.md) | Setting up, running the tests and the linter, the live tests, testing an install safely, the CI jobs, and making a release |
+| [`components.md`](components.md) | How each component works: the Restructurer, the Controller, the planner and interview, the measure stage, the drafter, stitcher and humanizer |
+| [`python-api.md`](python-api.md) | Using the data model, the Segmenter, the writing-model clients and the scoring model from Python |
+| [`../architecture/Architecture.md`](../architecture/Architecture.md) | How the program is built, with a diagram of the components and the flow of a run |
+| [`../architecture/adrs/`](../architecture/adrs/) | The decision records |

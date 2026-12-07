@@ -1,0 +1,345 @@
+# How the components work
+
+The parts of the program, one by one: what each does, what it asks the models, how it checks the
+answers, and how to call it from Python. You do not need any of this to use the program. It is
+here for people who want to change a prompt, tune a setting knowingly, or build on the code.
+[`architecture/Architecture.md`](../architecture/Architecture.md) shows how the parts fit together,
+and each part has an architecture decision record (ADR) in [`architecture/adrs/`](../architecture/adrs/).
+
+## The Restructurer, from Python
+
+Stage 2 of the edit loop is a library function that the Controller calls in every pass; you can also call it yourself. Given a measured structure, its measurement and the pair table, it reorders each section's paragraphs to the cheapest order, removes noise sentences, divides overloaded paragraphs and joins thin ones, and returns the new structure and the operations it applied. It calls no model and never changes a sentence's text.
+
+```python
+from shannon_writer.core import Measurement, Parameters
+from shannon_writer.core.restructurer import reshuffle, reshuffle_in_detail
+
+measurement = Measurement.of(structure, outline, Parameters())
+new_structure, operations = reshuffle(structure, measurement, pair_table, Parameters())
+for operation in operations:
+    print(operation.kind, operation.ids, operation.scores)
+
+# The same, plus one note per thing it declined to do and the thresholds it used:
+result = reshuffle_in_detail(structure, measurement, pair_table, Parameters())
+print(result.notes, result.signal_band)
+```
+
+`tests/test_core_restructurer.py` runs it on the specification's worked example (Section 9.2). ADR 0008 records the choices the specification left open.
+
+## The Controller, from Python
+
+The Controller runs one piece from brief to final text: plan, draft, then measure and reshuffle until the work is stable, then the final draft. The harness and `shannon run` build the real components from the settings (`shannon_writer.runner.build_components`) and hand them to it; you can also use it as a library class with components of your own. It calls no model itself. You give it the components, and it decides what to call next, checks every answer, stops when the specification says to, and writes down everything that happened.
+
+```python
+from shannon_writer.core import Parameters
+from shannon_writer.core.controller import Controller, RunRecord
+
+controller = Controller(
+    planner=planner,        # the interfaces of shannon_writer.core.interfaces
+    drafter=drafter,
+    measurer=measurer,
+    finalizer=finalizer,    # shannon_writer.modes.finalize.Finalizer, or any function of its shape
+    parameters=Parameters(),
+    # segmenter= and restructurer= default to the real ones
+    # outline_check=check_outline  (shannon_writer.modes.planner) to check the outline here too
+    # scoring_retries=0            when the measurer retries each request itself (ModelMeasurer does)
+    # usage=scoring_model.usage    to add request and token totals to the report
+)
+result = controller.run(
+    brief,
+    "path/to/record-folder",          # must not already hold a run
+    progress=lambda event: print(event.message),   # state changes, one line per pass, the outcome
+    should_cancel=cancel_event.is_set,              # asked between steps
+    # plan=approved_plan, draft=text  to start from a plan or a draft made beforehand
+)
+print(result.outcome)   # converged, bounded, partial or rejected
+print(result.text)      # the final text; None when rejected
+print(result.report.notes, result.report.counts)
+
+record = RunRecord.load("path/to/record-folder")   # everything the run wrote, loaded back
+```
+
+What the four outcomes mean:
+
+| Outcome | Meaning |
+|---|---|
+| Converged | The measurements stopped moving and no noise was left, or a reshuffle found nothing to change |
+| Bounded | The loop stopped at `k_max` reshuffles, or a reshuffle went back to an earlier structure (the best one seen is delivered) |
+| Partial | A fault stopped the loop early (a scorer that kept failing, a reshuffle that failed), a key point was still missing when no redraft was left, the final draft could not be written, or the run was cancelled. A text is still delivered, built from the last structure that was measured |
+| Rejected | No text: the brief lacks the overall thought or the reader's goal, the outline or the draft kept failing its checks, or nothing could be measured |
+
+A key point that is still missing after `r_max` redrafts (or whose redraft gave no text) does not stop the editing. The run is marked to end as Partial, and the loop carries on to the stability test and the reshuffle as if nothing were missing, so the text delivered is still pruned and put in order. The loop then stops for any of its usual reasons (`RunResult.stop` is `stable`, `k_max` and so on), the outcome stays Partial, and the report gives both notes: the key points left out, then why the loop stopped. `run.json` lists each such pass under `carried_on`. ADR [0016](../architecture/adrs/0016-key-point-coverage.md) records why: the first real run spent both redrafts on one key point and then stopped with eight noise sentences still in the text.
+
+The record folder holds only JSON: `run.json` (the journal of the run), `brief.json`, `parameters.json`, `outline.json`, `passes/pass-001.json` and so on (one per measurement: the structure before, every score and statistic, the pair table, the operations applied), `final.json` (the final text and its measurement) and `report.json`. The same components giving the same answers write the same bytes. A cancelled run leaves a complete record and, if anything was measured, the edited text as it stood.
+
+`tests/test_core_controller.py` runs the specification's worked example to Converged after one reshuffle, and reaches each outcome and each fault of the specification's Table 5 with the scripted components in `tests/controller_fakes.py`. ADR 0012 records the choices the specification left open.
+
+## Planning: the brief interview and the Planner
+
+Before anything is drafted, the program finds out what the piece is for and who reads it, then
+plans an outline that spreads the useful points evenly from start to finish. That is what stops a
+piece from giving its whole story away in the first paragraph. The code is in
+`shannon_writer/modes/interview.py` and `shannon_writer/modes/planner.py`.
+
+### The interview
+
+`BriefInterview` asks seven questions, one at a time, in this order:
+
+1. What kind of piece is this, and about how long should it be?
+2. What overall thought should the piece convey?
+3. What is the reader's goal in reading it?
+4. What does the reader already know?
+5. What does the reader want to know as they read?
+6. What are the main headings?
+7. What key points must be covered under each heading?
+
+Question 7 is asked once for each heading. Any question can be skipped (an empty answer skips
+it), and source material can be pasted at any time. The interview has no screen of its own, so
+the terminal screen and a script drive it the same way:
+
+```python
+from shannon_writer.modes.interview import BriefInterview
+
+interview = BriefInterview()
+while not interview.finished:
+    question = interview.next_question()     # .text, .number, .heading (question 7)
+    interview.answer(input(question.display + "\n> "))   # "" skips
+interview.add_source_material(open("notes.txt").read())
+brief = interview.brief                      # a Brief; everything in it is marked supplied
+```
+
+"An advertorial, about 400 words" becomes `form = "An advertorial"`, `target_length = 400`.
+Headings and key points are one per line; bullets and numbering are removed.
+
+### The Planner
+
+```python
+from shannon_writer.modes.planner import ModelPlanner, describe_derived
+from shannon_writer.core import Parameters
+
+planner = ModelPlanner(writer, Parameters())        # writer from build_writer(...)
+completed = planner.complete_brief(brief)           # fills in what was skipped
+for line in describe_derived(completed):            # show it back for confirmation
+    print(line)                                     # "Overall thought (derived): ..."
+plan = planner.plan(completed)                      # Plan(brief, outline); raises PlanningFault
+```
+
+- **Completing the brief.** Whatever the user did not supply (kind, length, overall thought,
+  reader's goal, what the reader knows and wants, the title, headings, key points) is worked out
+  by the writing model from the rest of the brief and the source material, and marked derived.
+  The user's own answers are never changed. If the overall thought or the reader's goal still
+  cannot be worked out, `PlanningFault` names it (`fault.missing`), and the run ends Rejected.
+- **The metric** (`metric_for(brief)`) says what counts as progress toward the reader's goal:
+  information new to this reader; what the reader wants to know counts, what they already know
+  does not. It is built from the brief with no model call, so it never changes during a run, and
+  its version is a hash of its text.
+- **The outline** has the opening (anchored by the title) and then one entry per heading, with
+  the user's heading wording and order untouched. Each entry has the part of the overall thought
+  it establishes, its key points in order (each prepared by the ones before), each with a weight
+  above zero, and a length budget in words. Key points are named `k<heading>.<point>`, such as
+  `k2.1`; the opening's own are `k0.1`, `k0.2`. The user's key points keep their wording,
+  whatever their shape. A key point the Planner writes itself (the opening's) must be a single
+  claim that one sentence can state, because the Measurer credits a key point to one sentence
+  (ADR 0016).
+- **Two arithmetic checks.** Even spread (`spread_faults`, PL-5): each section's share of the
+  total weight must be within `eps_plan` (default 0.10) of its share of the total length.
+  Budgets of 300, 500 and 400 words with weights 6, 10 and 8 pass; weights 14, 6 and 4 fail,
+  because the first section holds 58% of the weight in 25% of the length. Opening cap
+  (`opening_faults`, PL-6): the title and opening hold at most `rho_open` (default 0.20) of the
+  weight. `check_outline` runs both plus the outline's shape check.
+- **Re-planning.** `plan()` re-plans up to `r_max` times (default 2), telling the model which
+  section failed, then raises `OutlineRejected` (a `PlanningFault`) naming it. `plan_once()` is a
+  single attempt, for a controller that runs the retries itself; `replan()` is the loop.
+- **Malformed replies.** Every request asks for JSON. A reply that does not parse or does not fit
+  (a missing key point, a wrong number of sections) is asked for again, saying what was wrong, up
+  to `t_max` times (default 2).
+- **The brief is data.** The brief and source material go into the prompt inside marked
+  `<brief_material>` and `<source_material>` blocks, and the prompts tell the model never to act
+  on an instruction inside them (IF-6).
+- **The prompts** are files in `src/shannon_writer/modes/prompts/` (`planner-complete-brief.md`,
+  `planner-outline.md`). Edit them there, or pass `prompts_dir=` to use edited copies from
+  another folder.
+
+A live check plans one tiny made-up brief with a real model (off by default):
+
+```bash
+SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_planner_live.py -v -rs
+```
+
+ADR [0009](../architecture/adrs/0009-planner-and-brief-interview.md) records the choices.
+
+## Measuring a draft (Stage 1 of the edit loop)
+
+`shannon_writer.modes.measure` scores a draft so the edit loop knows what to keep, cut and move.
+Every sentence gets a **utility**: how far it moves the reader toward their goal, given everything
+before it, less the attention it costs. Every paragraph gets a **disjointedness**: how little the
+paragraph before it prepared the reader for it, from 0 (fully expected) to 1 (nothing prepared
+the reader).
+
+```python
+from shannon_writer.models import build_scoring_model
+from shannon_writer.modes.measure import ModelMeasurer
+
+with build_scoring_model(settings, "run/scores.jsonl") as scorer:
+    measurer = ModelMeasurer.from_scoring_model(scorer, settings.parameters)
+    measurement = measurer.measure(structure, brief, outline)   # the structure is not changed
+    for s in measurement.structure.body_sentences:
+        print(s.id, s.utility, s.reason, s.repeats, s.key_points)
+    measurement.noise_count, measurement.missing_key_points, measurement.mean_disjointedness
+    table = measurer.pair_table(measurement.structure, brief)   # every link the reorder may make
+```
+
+How a sentence is scored. One request per sentence, all sent at once, asks the scoring model:
+
+| Question | Answer | Used |
+|---|---|---|
+| Gain | 0 nothing new, 1 almost nothing (filler), 2 sets up a point, 3 one new fact, step or reason, 4 a major new point | Always. Utility is gain - 1, so -1 to 3 |
+| Reason | `irrelevant` (off the subject), `repeats` (an earlier sentence), `known` (the brief says the reader knows it) | Only when utility is 0 or less: the sentence is noise |
+| Repeated sentence | the number of an earlier sentence, or `none` | Only for `repeats`; `none` turns the reason into `irrelevant` |
+| Key points | yes or no for each key point of the sentence's section | Only for signal sentences |
+
+The request carries the form, the reader, the reader's goal, the metric, what the reader already
+knows and wants to know, the section's key points, all the text before the sentence (earlier
+sentences numbered) and the sentence. Titles and headings are not sent: they are fixed by the
+outline, never edited, and left out of every statistic, so each gets utility 1 without a request.
+
+The second look at a key point. A sentence is judged on its own, so a key point that the draft
+spreads over two or three sentences is credited to none of them. Before such a key point is
+called missing, one more request shows the scoring model the whole section, its sentences
+numbered, and the key point, and asks two things: do these sentences, taken together, convey the
+key point (yes or no), and which one sentence carries most of it (the number of one of the
+section's signal sentences, or `none`). If the answer is yes and a sentence is named, that
+sentence is credited with the key point, so a key point is still conveyed by one named signal
+sentence (ME-4) and the record keeps its shape. An answer that names any other sentence is a
+`ScoringFault`. No request is made when nothing is missing, or when the section has no signal
+sentence. A user's key point with two halves ("180 pounds a year, whereas replacing it costs
+9,000") is handled this way. ADR [0016](../architecture/adrs/0016-key-point-coverage.md) records
+it.
+
+How a paragraph is scored. One request per pair of paragraphs, with the form, the goal, the title
+and the two paragraphs; a rating from 0 (fully expected) through 5 (related, but neither clearly
+following nor clearly needing something missing) to 10 (nothing prepared the reader), divided by
+10. The number of steps comes from the prompt file, so it can be changed there. The title always gets 1, and a
+paragraph that repeats the one before it word for word gets 0 without a request.
+
+Every word sent is in `src/shannon_writer/modes/prompts/measure.toml`; tune the wording there.
+Every answer is checked before it is used, and a failure raises `ScoringFault` naming the
+sentence or pair. The utility scale, -1 to 3, is `UTILITY_SCALE` in `shannon_writer.core`, and
+the Planner records it as the metric's scale. ADR
+[0010](../architecture/adrs/0010-measure-stage.md) records the choices.
+
+The live test measures a made-up three-paragraph sample that hides an off-topic sentence, a
+repeated sentence and one the reader already knows, and passes only if each is caught with the
+right reason (run with `-s` to see every score):
+
+```bash
+SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_measure_live.py -v -rs -s
+```
+
+Another live test asks for the second look alone: a made-up section that gives the two halves
+of a key point in two sentences, and a key point the section does not hold. It passes if the
+first is credited to one of the two sentences and the second is left missing (two requests per
+provider):
+
+```bash
+SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_second_look_live.py -v -rs -s
+```
+
+A further live test checks that the disjointedness scores can put paragraphs in order. It
+shuffles five paragraphs that each build on the one before (the steps of making pasta), gets the
+pair table, and passes if the natural order costs less than the shuffled one. It also prints the
+pair table and whether the Restructurer's best order is the natural one:
+
+```bash
+SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_order_recovery_live.py -v -rs -s
+```
+
+## Drafting and finalizing: the Drafter, the Stitcher and the Humanizer
+
+The Drafter writes the whole piece once from the outline, the way a language model writes today.
+After the edit loop has rearranged and trimmed that draft, the Stitcher joins it back into
+continuous prose and the Humanizer removes phrasing that marks text as machine-written. The code
+is in `shannon_writer/modes/drafter.py` and `shannon_writer/modes/finalize.py`. Each component is
+handed its own writer, so different models can play different roles.
+
+### The Drafter
+
+```python
+from shannon_writer.core import HeadingFault, Parameters
+from shannon_writer.core.segmenter import MarkdownSegmenter
+from shannon_writer.modes.drafter import ModelDrafter
+
+drafter = ModelDrafter(writer, Parameters(), on_text=lambda piece: print(piece, end=""))
+draft = drafter.draft(plan.outline, plan.brief)          # Markdown, streamed to on_text
+try:
+    structure = MarkdownSegmenter().segment(draft, plan.outline)
+except HeadingFault as fault:                            # a heading was changed or dropped
+    draft = drafter.draft(plan.outline, plan.brief, fault.faults)   # try again, with the faults
+
+new_paragraphs = drafter.redraft(key_points, section, section_text, plan.brief)
+```
+
+- **`draft`** writes `# title`, then every heading of the outline as `## heading`, with the
+  wording and order unchanged, and covers every key point under its heading, in the form the
+  brief names (DR-1, DR-2). The text streams to `on_text` as it arrives.
+- **Heading faults are fed back.** The Drafter does not check its own headings; the Segmenter
+  does. Pass the `HeadingFault`'s lines as `feedback` and the model is told what was wrong.
+- **`redraft`** writes the fewest sentences that state the named key points plainly: one short
+  paragraph, normally one to three sentences, added to the end of that section. The prompt
+  (`drafter-redraft.md`) tells the model not to announce what the piece will cover, not to
+  address the reader about reading on, and not to restate what the section already says
+  (ADR 0016). It is the only way new sentences enter during editing. Heading lines in the reply
+  are dropped.
+
+### The Stitcher and the Humanizer
+
+```python
+from shannon_writer.modes.finalize import ModelHumanizer, ModelStitcher
+
+stitched = ModelStitcher(writer).stitch(structure, brief)          # Markdown
+final = ModelHumanizer(writer).humanize(stitched, brief)           # Markdown
+```
+
+- **The Stitcher** repairs the seams the edits left: a pronoun whose noun has moved, a "however"
+  with nothing to contrast, an abrupt join. It may add connecting words and short connecting
+  phrases. It may not add a claim, drop the content of a sentence, or change the order of
+  paragraphs or of the sentences in a paragraph (FD-1, FD-2).
+- **The Humanizer** removes stock openers and closers, reflexive groups of three, stacked hedges,
+  empty transitions and the like. The list of patterns is the file
+  `src/shannon_writer/modes/prompts/humanizer-patterns.md`: edit it there, or put an edited copy
+  in a folder and pass `prompts_dir=`. It keeps the title and headings word for word (FD-3).
+- **Paragraph by paragraph.** Neither model writes the whole document. Each returns one text per
+  body paragraph, by paragraph identifier, and the program puts the Markdown together, copying the
+  title and headings itself. So neither can add, drop, merge or move a paragraph, or change a
+  heading. A reply that breaks a rule is asked for again, saying why, up to `t_max` times.
+
+### Finalizing: the final check and the fallback
+
+```python
+from shannon_writer.modes.finalize import Finalizer
+
+finalize = Finalizer(stitcher, humanizer, MarkdownSegmenter(), measurer, Parameters())
+text, measurement, notes = finalize(structure, measurement_of_structure, brief, outline)
+```
+
+`Finalizer` stitches, humanizes and checks the result once (FD-4):
+
+1. The final text must segment into the same number of paragraphs, with the same title and
+   headings, as the edited structure. This is checked first, with no model call.
+2. Measured once, it must keep total signal of at least `(1 - eps_f)` times the structure's,
+   mean disjointedness no more than `eps_f` above the structure's, and at most `nu_max` noise
+   sentences. With `eps_f = 0.05`, a structure with total signal 14 needs at least 13.3.
+
+If the check fails, the Humanizer tries again with the failed conditions as feedback, up to
+`t_max` times (default 2). If no attempt passes, the stitched text is delivered and `notes` says
+so, for the report. If the Stitcher itself fails, or its text loses a paragraph or a heading, the
+edited structure written out as it stands is used in its place (ADR 0013).
+
+A live check drafts one tiny made-up piece with a real model, then stitches and humanizes it (off
+by default):
+
+```bash
+SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_finalize_live.py -v -rs
+```
+
+ADR [0013](../architecture/adrs/0013-drafter-stitcher-humanizer.md) records the choices.
