@@ -6,7 +6,6 @@ abstract: "A command-line program that implements the Shannon Ghostwriter design
 authors:
   - family-names: Ijidakinro
     given-names: Ayo
-    affiliation: StockZoomAi
 version: 0.1.0
 date-released: "2026-12-07"
 license: MIT
@@ -22,10 +21,7 @@ references:
     authors:
       - family-names: Ijidakinro
         given-names: Ayo
-        affiliation: StockZoomAi
     year: 2026
-    institution:
-      name: StockZoomAi
     url: "https://github.com/ijidak/shannon-writer/blob/main/theory/information-theoretic-pleasantness.pdf"
     license: CC-BY-4.0
   - type: report
@@ -33,9 +29,6 @@ references:
     authors:
       - family-names: Ijidakinro
         given-names: Ayo
-        affiliation: StockZoomAi
     year: 2026
-    institution:
-      name: StockZoomAi
     url: "https://github.com/ijidak/shannon-writer/blob/main/system-design/shannon-ghostwriter-design-spec.pdf"
     license: CC-BY-4.0

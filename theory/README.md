@@ -5,7 +5,7 @@ The theory behind Shannon-Writer, written up as a paper.
 ## The paper
 
 **An Information-Theoretic Theory of Pleasantness in Art**
-by Ayo Ijidakinro, StockZoomAi (December 5, 2026; revised December 6, 2026). 15 pages.
+by Ayo Ijidakinro (December 5, 2026; revised December 6, 2026). 15 pages.
 
 It defines the "pleasantness" measure that the main [README](../README.md) refers to. A work is
 scored in bits, in two parts: how well the listener's sense of the style predicts the work, and
@@ -55,7 +55,7 @@ source and the `.pdf`), is © 2026 Ayo Ijidakinro and is licensed under the
 purpose, as long as you give credit, link to the license and say whether you changed anything.
 A suitable credit:
 
-> Ayo Ijidakinro (StockZoomAi), "An Information-Theoretic Theory of Pleasantness in Art", 2026.
+> Ayo Ijidakinro, "An Information-Theoretic Theory of Pleasantness in Art", 2026.
 > https://github.com/ijidak/shannon-writer. Licensed under CC BY 4.0.
 
 `worked-example.py` is code and is under the MIT License in the repo's root

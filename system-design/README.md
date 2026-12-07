@@ -5,7 +5,7 @@ The design of the Shannon Ghostwriter, written as an implementation-independent 
 ## The document
 
 **The Shannon Ghostwriter: A Harness for LLM-Based Writing. Implementation-Independent
-Systems Design Specification** by Ayo Ijidakinro, StockZoomAi (December 6, 2026). 24 pages.
+Systems Design Specification** by Ayo Ijidakinro (December 6, 2026). 24 pages.
 
 It applies the theory of pleasantness in [`../theory/`](../theory/README.md) to writing. A reader
 keeps reading while every stretch of a piece gives them new information toward their goal, in a
@@ -76,7 +76,7 @@ The document in this folder, "The Shannon Ghostwriter: A Harness for LLM-Based W
 purpose, as long as you give credit, link to the license and say whether you changed anything.
 A suitable credit:
 
-> Ayo Ijidakinro (StockZoomAi), "The Shannon Ghostwriter: A Harness for LLM-Based Writing", 2026.
+> Ayo Ijidakinro, "The Shannon Ghostwriter: A Harness for LLM-Based Writing", 2026.
 > https://github.com/ijidak/shannon-writer. Licensed under CC BY 4.0.
 
 `worked-example.py` is code and is under the MIT License in the repo's root
