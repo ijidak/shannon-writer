@@ -57,6 +57,7 @@ interface. Import them from `shannon_writer.core`.
 | `core.interfaces` | One `typing.Protocol` per component: `Planner`, `Drafter`, `Segmenter`, `UtilityScorer`, `DisjointednessScorer`, `Measurer`, `Restructurer`, `Stitcher`, `Humanizer` |
 | `core.errors` | The faults a component raises: `PlanningFault`, `HeadingFault`, `ScoringFault`, `WritingFault` |
 | `core.jsonio` | `JsonRecord`: every type above saves to JSON and loads back unchanged |
+| `core.segmenter` | `MarkdownSegmenter`, the Segmenter (ME-1): Markdown or plain text to an unmeasured `Structure`, checking the title and headings against the outline (raises `HeadingFault`), and `render` back to Markdown. Also `split_sentences`. Deterministic, no model (ADR 0007) |
 
 How the types fit together:
 
@@ -161,11 +162,14 @@ Built: the package layout, the `shannon` command surface, the interactive harnes
 its command registry (`/help`, `/status`, `/clear`, `/quit` work; the other commands and the
 plain-text handler are stubs), settings and credentials with `shannon config`, the
 writing-model clients, the scoring-model client, the shared data model and component interfaces
-in `core`, tests and CI. The other subcommands still print "Not built yet." and exit with code 2.
+in `core`, the Segmenter, tests and CI. The other subcommands still print "Not built yet." and
+exit with code 2.
 
 ## Decisions
 
 See `architecture/adrs/`. 0001 records the Python stack. 0002 records the two brief fields and
 the "known" reason that the specification does not have. 0003 records how the harness screen is
 split from the Session and where a project keeps its files. 0004 records settings and
-credentials. 0005 records the writing-model clients. 0006 records the scoring-model client.
+credentials. 0005 records the writing-model clients. 0006 records the scoring-model client. 0007
+records how the Segmenter splits paragraphs and sentences, and where that departs from
+Definition 1.

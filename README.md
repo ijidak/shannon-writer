@@ -343,6 +343,43 @@ edited.same_as(work)                       # False; edited.stable_hash() is what
 #   measurement.signal_smoothness, measurement.noise_count, measurement.missing_key_points
 ```
 
+### Segmenting a draft
+
+The Segmenter turns a Markdown or plain-text draft into a `Structure` and writes one back. It
+uses no model, and the same text always gives the same structure.
+
+```python
+from shannon_writer.core import HeadingFault, MarkdownSegmenter
+
+segmenter = MarkdownSegmenter()
+draft = """# Stop paying to pay your suppliers
+
+Late fees cost the average firm 1.5% a month. Most never
+notice them.
+
+## Where the money goes
+
+Dr. Smith found $4,500.75 in fees:
+
+- Late payments.
+- Bank charges, e.g. wire fees.
+"""
+work = segmenter.segment(draft, outline)   # outline: title, then "Where the money goes"
+[s.text for s in work.sentences]
+# ['Stop paying to pay your suppliers', 'Late fees cost the average firm 1.5% a month.',
+#  'Most never notice them.', 'Where the money goes', 'Dr. Smith found $4,500.75 in fees:',
+#  '- Late payments.', '- Bank charges, e.g. wire fees.']
+print(segmenter.render(work))              # Markdown; segmenting it again gives the same work
+```
+
+- A paragraph is a block of lines between blank lines; wrapped lines are joined with a space.
+  `#` lines are the title and headings. A list, or indented text, continues the paragraph above.
+- A list item is one sentence, marker included. Other text is split at `.`, `!` and `?` with
+  rules for abbreviations, decimals, initials, quotes, ellipses and web addresses.
+- If the title or the headings are not the outline's, in its order, `segment` raises
+  `HeadingFault`; its `faults` name every problem ("the heading 'X' is missing; it comes after
+  'Y'"). ADR [0007](architecture/adrs/0007-segmenter-paragraphs-and-sentences.md) has the rules.
+
 ## Writing models
 
 Everything that asks a language model to write goes through one interface, `Writer`, in
