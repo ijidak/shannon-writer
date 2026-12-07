@@ -70,7 +70,9 @@ two places following Table 5 to the letter would break GL-1, so the choice is re
    work) and added at the end of its section; the next reshuffle places it. New identifiers are
    `r<round>p<n>` and `r<round>s<n>`, checked against every identifier the run has used. A round
    that adds no text (the Drafter fails, or its text contains a heading) ends the run as Partial
-   at once rather than measuring the same structure again.
+   at once rather than measuring the same structure again. (Changed by ADR 0016: a key point
+   still missing with no redraft left, or a round that adds no text, now marks the run Partial
+   and the pass carries on to the stability test and the reshuffle.)
 
 8. **Stability and the best structure.** `is_stable` is Equation 4 with a slack of 1e-9, so a
    change exactly on its tolerance passes. `M_prev` is the measurement before the latest

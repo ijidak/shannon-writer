@@ -82,11 +82,14 @@ def sentence_of(request) -> str:
 def utility_responder(answers_by_sentence, default=None):
     """Answer each utility request from a table keyed by the sentence's text.
 
-    Each entry is the gain, or a dict of answers. Unlisted questions get a neutral answer.
+    Each entry is the gain, or a dict of answers. Unlisted questions get a neutral answer, and
+    a second look at a key point is answered "not conveyed".
     """
     default = default if default is not None else {"gain": 3}
 
     def respond(request):
+        if is_second_look(request):
+            return no_second_look(request)
         given = answers_by_sentence.get(sentence_of(request), default)
         given = {"gain": given} if isinstance(given, int) else dict(given)
         out = {}
@@ -121,14 +124,26 @@ def disjointedness_responder(rating_by_pair=None, default=5):
     return respond
 
 
-def router(utility=None, disjointedness=None):
-    """One responder for both kinds of request."""
+def is_second_look(request) -> bool:
+    return {q.id for q in request.questions} == {"conveyed", "carrier"}
+
+
+def no_second_look(request):
+    """The section does not convey the key point."""
+    return {"conveyed": False, "carrier": "none"}
+
+
+def router(utility=None, disjointedness=None, second_look=None):
+    """One responder for every kind of request."""
     utility = utility or utility_responder({})
     disjointedness = disjointedness or disjointedness_responder()
+    second_look = second_look or no_second_look
 
     def respond(request):
         ids = {q.id for q in request.questions}
-        return utility(request) if "gain" in ids else disjointedness(request)
+        if "gain" in ids:
+            return utility(request)
+        return second_look(request) if is_second_look(request) else disjointedness(request)
 
     return respond
 
@@ -188,6 +203,11 @@ def test_prompt_file_needs_five_gain_steps_and_every_field():
         MeasurePrompts(text.replace("not_given =", "not_given_x ="))
     with pytest.raises(ValueError, match="at least 3 lines"):
         MeasurePrompts(with_disjointedness_steps(["expected", "unexpected"]))
+    with pytest.raises(ValueError, match="second_look.conveyed.question"):
+        MeasurePrompts(text.replace("[second_look.conveyed]", "[second_look.conveyed_x]"))
+    with pytest.raises(ValueError, match="second_look.carrier.none"):
+        end = "\n\n[disjointedness]"
+        MeasurePrompts(text.replace(f'none = "none"{end}', f'none = "7"{end}'))
 
 
 def test_the_disjointedness_scale_comes_from_the_prompt_file():
@@ -304,8 +324,9 @@ def test_anchors_get_a_fixed_score_without_a_request():
     assert list(scores) == [s.id for s in make_structure().sentences]
     for anchor_id in ("s1", "s2", "s7"):
         assert scores[anchor_id] == ANCHOR_SCORE
-    assert len(model.calls) == 5  # the five body sentences
-    assert model.batches == [5]  # in one parallel batch
+    assert sum(not is_second_look(call) for call in model.calls) == 5  # the five body sentences
+    # In one parallel batch; then one second look for each of the three uncredited key points.
+    assert model.batches == [5, 3]
 
 
 def test_utility_context_holds_the_brief_the_key_points_and_the_numbered_text():
@@ -360,6 +381,218 @@ def test_a_structure_with_more_sections_than_the_outline_is_a_fault():
         ModelUtilityScorer(FakeScoringModel(default=utility_responder({}))).score(
             make_structure(), BRIEF, short
         )
+
+
+# ------------------------------------------------------------------------------- the second look
+
+# Every sentence is useful, and the model credits no single sentence with k1 or k3; k2 is
+# credited to "Turn the pot every week." as usual. "The Eiffel Tower is tall." is noise.
+SPREAD = {
+    "Basil wants six hours of sun.": 3,
+    "A south window is best.": 3,
+    "Turn the pot every week.": {"gain": 3, "key_point_2": True},
+    "The Eiffel Tower is tall.": {"gain": 0, "reason": "irrelevant"},
+    "Water when the soil is dry.": 3,
+}
+
+
+def key_point_of(request) -> str:
+    """The key point a second look asks about: the line after its label in the context."""
+    lines = request.context.splitlines()
+    return lines[lines.index("The key point to look for:") + 1]
+
+
+def second_look_responder(answers_by_key_point):
+    """Answer each second look from a table keyed by the key point's statement."""
+
+    def respond(request):
+        given = answers_by_key_point.get(key_point_of(request))
+        if given is None:
+            return no_second_look(request)
+        conveyed, carrier = given
+        return {"conveyed": conveyed, "carrier": carrier}
+
+    return respond
+
+
+def spread_model(second_look):
+    return CountingFake(
+        default=router(utility_responder(SPREAD), second_look=second_look_responder(second_look))
+    )
+
+
+def second_looks(model):
+    return [call for call in model.calls if is_second_look(call)]
+
+
+def test_a_key_point_spread_over_two_sentences_is_credited_to_the_one_named():
+    """No sentence states "Six hours of sun" alone, but the section conveys it: the sentence
+    the model names is credited, so the key point is not missing (ME-4)."""
+    model = spread_model({"Six hours of sun": (True, "2"), "Water when dry": (True, "1")})
+    scores = ModelUtilityScorer(model).score(make_structure(), BRIEF, make_outline())
+    assert scores["s3"].key_points == ()
+    assert scores["s4"].key_points == ("k1",)  # sentence 2 of the section "Light"
+    assert scores["s5"].key_points == ("k2",)
+    assert scores["s8"].key_points == ("k3",)  # sentence 1 of the section "Water"
+    assert [key_point_of(call) for call in second_looks(model)] == [
+        "Six hours of sun",
+        "Water when dry",
+    ]
+    assert model.batches == [5, 2]  # the sentences, then the two second looks together
+
+    measurer = ModelMeasurer.from_scoring_model(
+        spread_model({"Six hours of sun": (True, "2"), "Water when dry": (True, "1")}),
+        Parameters(),
+    )
+    measurement = measurer.measure(make_structure(), BRIEF, make_outline())
+    assert measurement.missing_key_points == ()
+    assert measurement.structure.sentence("s4").key_points == ("k1",)
+
+
+def test_a_second_look_adds_to_the_key_points_a_sentence_already_conveys():
+    model = spread_model({"Six hours of sun": (True, "3")})
+    scores = ModelUtilityScorer(model).score(make_structure(), BRIEF, make_outline())
+    assert scores["s5"].key_points == ("k2", "k1")
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [(False, "none"), (True, "none"), (False, "1")],
+    ids=["not conveyed", "conveyed but no sentence named", "a sentence named but not conveyed"],
+)
+def test_a_key_point_that_is_really_absent_is_still_missing(answer):
+    """Credit needs both answers: the section conveys the key point, and a sentence carries it."""
+    model = spread_model({"Six hours of sun": answer, "Water when dry": answer})
+    scores = ModelUtilityScorer(model).score(make_structure(), BRIEF, make_outline())
+    assert [scores[s].key_points for s in ("s3", "s4", "s5", "s8")] == [(), (), ("k2",), ()]
+    measurer = ModelMeasurer.from_scoring_model(
+        spread_model({"Six hours of sun": answer, "Water when dry": answer}), Parameters()
+    )
+    measurement = measurer.measure(make_structure(), BRIEF, make_outline())
+    assert measurement.missing_key_points == ("k1", "k3")
+
+
+def test_only_the_signal_sentences_of_the_section_can_be_named():
+    """The choice offered is the numbers of the section's own signal sentences, and "none"."""
+    model = spread_model({})
+    ModelUtilityScorer(model).score(make_structure(), BRIEF, make_outline())
+    light, water = second_looks(model)
+    carrier = {q.id: q for q in light.questions}["carrier"]
+    assert carrier.options == ("1", "2", "3", "none")  # not 4, the noise sentence
+    assert {q.id: q for q in water.questions}["carrier"].options == ("1", "none")
+    assert {q.id: q.kind for q in light.questions} == {"conveyed": "yes_no", "carrier": "choice"}
+
+
+@pytest.mark.parametrize("label", ["4", "5", "0"])
+def test_naming_a_sentence_that_is_not_a_signal_sentence_of_the_section_is_a_fault(label):
+    """4 is the section's noise sentence; 5 would be a sentence of the next section."""
+    model = spread_model({"Six hours of sun": (True, label)})
+    with pytest.raises(ScoringFault, match="second look at key point k1"):
+        ModelUtilityScorer(model).score(make_structure(), BRIEF, make_outline())
+
+
+def test_reading_a_second_look_checks_the_named_sentence_itself():
+    """The check does not rest on the scoring model's own: an answer outside the offered
+    sentences is refused when it is read (GL-3, IF-1)."""
+    model = spread_model({})
+    scorer = ModelUtilityScorer(model)
+    scores = scorer.score(make_structure(), BRIEF, make_outline())
+    look = scorer.second_looks(make_structure(), BRIEF, make_outline(), scores)[0]
+    assert look.key_point == "k1" and dict(look.signals) == {"1": "s3", "2": "s4", "3": "s5"}
+    assert scorer.read_second_look(look, {"conveyed": True, "carrier": "3"}) == "s5"
+    assert scorer.read_second_look(look, {"conveyed": False, "carrier": "3"}) is None
+    assert scorer.read_second_look(look, {"conveyed": True, "carrier": "none"}) is None
+    for answers in (
+        {"conveyed": True, "carrier": "4"},
+        {"conveyed": True, "carrier": "s3"},
+        {"conveyed": True},
+    ):
+        with pytest.raises(ScoringFault, match="not one of the section's signal sentences"):
+            scorer.read_second_look(look, answers)
+    with pytest.raises(ScoringFault, match="no yes or no"):
+        scorer.read_second_look(look, {"conveyed": "yes", "carrier": "3"})
+
+
+def test_no_second_look_is_made_when_nothing_is_missing():
+    conveying = {
+        "Basil wants six hours of sun.": {"gain": 4, "key_point_1": True},
+        "Turn the pot every week.": {"gain": 3, "key_point_2": True},
+        "Water when the soil is dry.": {"gain": 3, "key_point_1": True},
+    }
+    model = CountingFake(default=router(utility_responder(conveying)))
+    measurement = ModelMeasurer.from_scoring_model(model, Parameters()).measure(
+        make_structure(), BRIEF, make_outline()
+    )
+    assert measurement.missing_key_points == ()
+    assert second_looks(model) == []
+    assert model.batches == [5, 5]  # the sentences, then the paragraph links: nothing between
+
+
+def test_a_section_with_no_signal_sentence_gets_no_second_look():
+    """There is no sentence its key point could be credited to, so nothing is asked."""
+    answers = {**SPREAD, "Water when the soil is dry.": {"gain": 1, "reason": "known"}}
+    model = CountingFake(default=router(utility_responder(answers)))
+    scores = ModelUtilityScorer(model).score(make_structure(), BRIEF, make_outline())
+    assert [key_point_of(call) for call in second_looks(model)] == ["Six hours of sun"]
+    assert scores["s8"].key_points == ()
+
+
+def test_second_look_context_holds_the_brief_the_key_point_and_the_numbered_section():
+    model = spread_model({})
+    ModelUtilityScorer(model).score(make_structure(), BRIEF, make_outline())
+    light, water = second_looks(model)
+    for text in (
+        "Form: how-to article",
+        "Reader: A first-time plant owner.",
+        "The reader's goal: Keep a basil plant alive.",
+        "The key point to look for:\nSix hours of sun",
+        "# Light",
+        "[1] Basil wants six hours of sun. [2] A south window is best.",
+        "[3] Turn the pot every week. [4] The Eiffel Tower is tall.",
+    ):
+        assert text in light.context
+    assert "Water when the soil is dry." not in light.context  # only its own section
+    assert "Keeping basil alive" not in light.context
+    assert "# Water\n\n[1] Water when the soil is dry." in water.context
+    # The brief and the text are data: none of it is in the instructions or the questions.
+    wording = light.instructions + " ".join(q.text for q in light.questions)
+    for text in ("basil", "Basil", "Eiffel", "Six hours of sun", "plant"):
+        assert text not in wording
+
+
+def test_a_failed_second_look_is_a_scoring_fault_naming_the_key_point():
+    def failing(request):
+        return InvalidAnswerError(["conveyed: no answer"], attempts=3)
+
+    model = CountingFake(default=router(utility_responder(SPREAD), second_look=failing))
+    with pytest.raises(ScoringFault, match="second look at key point k1.*conveyed: no answer"):
+        ModelUtilityScorer(model).score(make_structure(), BRIEF, make_outline())
+
+
+def test_a_second_look_in_the_opening_shows_the_title_as_the_heading():
+    """The opening's own key points are the Planner's; the title stands as its heading."""
+    structure = Structure.from_texts(
+        [
+            ("title", ["Keeping basil alive"]),
+            ("body", ["Most basil dies in a month.", "Two habits prevent that."]),
+            ("heading", ["Light"]),
+            ("body", ["Basil wants six hours of sun."]),
+        ]
+    )
+    outline = Outline(
+        Metric("Advice the reader can act on.", UTILITY_SCALE, "m1"),
+        (
+            OutlineSection("Keeping basil alive", "Easy.", (KeyPoint("k0", "Two habits", 1),), 10),
+            OutlineSection("Light", "Sun.", (KeyPoint("k1", "Six hours of sun", 2),), 40),
+        ),
+    )
+    answers = {"Basil wants six hours of sun.": {"gain": 4, "key_point_1": True}}
+    second_look = second_look_responder({"Two habits": (True, "2")})
+    model = CountingFake(default=router(utility_responder(answers), second_look=second_look))
+    scores = ModelUtilityScorer(model).score(structure, BRIEF, outline)
+    (look,) = second_looks(model)
+    assert "# Keeping basil alive\n\n[1] Most basil dies in a month. [2] Two habits" in look.context
+    assert scores["s3"].key_points == ("k0",)
 
 
 # ------------------------------------------------------------------------------- disjointedness
@@ -448,7 +681,8 @@ def test_measure_scores_everything_and_leaves_the_structure_unchanged():
     assert measurement.paragraph_signal == {"p2": 4, "p3": 2, "p5": 2}
     assert measurement.missing_key_points == ("k3",)  # s8 conveys nothing it was asked about
     assert measurement == Measurement.of(scored, make_outline(), Parameters())
-    assert model.batches == [5, 5]  # five sentences, then five paragraph links
+    # Five sentences, then the second look at k3, then five paragraph links.
+    assert model.batches == [5, 1, 5]
 
 
 def test_measure_gives_the_disjointedness_scorer_the_title_of_the_work():

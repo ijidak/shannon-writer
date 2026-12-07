@@ -532,6 +532,16 @@ def test_the_outline_prompt_carries_the_parameters():
     assert "$" not in system
 
 
+def test_the_outline_prompt_asks_for_single_claim_key_points_of_the_planners_own():
+    """ADR 0016: a key point the Planner writes itself (the opening's) must be one claim that
+    one sentence can state. The user's key points keep their wording (PL-4)."""
+    writer = FakeWriter([outline_reply()])
+    ModelPlanner(writer).plan(full_brief())
+    system = " ".join(writer.calls[0].system.split())
+    assert "a single claim that one sentence can state" in system
+    assert "copy its statement word for word, whatever its shape" in system
+
+
 def test_prompts_can_be_replaced_from_a_folder(tmp_path):
     (tmp_path / "planner-outline.md").write_text("Custom outline prompt.", encoding="utf-8")
     assert load_prompt("planner-outline.md", tmp_path) == "Custom outline prompt."

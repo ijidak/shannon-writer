@@ -171,7 +171,8 @@ class Outcome(StrEnum):
     BOUNDED = "bounded"
     """The loop stopped at ``k_max`` reshuffles or on a repeated structure."""
     PARTIAL = "partial"
-    """A fault stopped the loop early; a text was still delivered."""
+    """A fault stopped the loop early, or a key point was left missing (ADR 0016); a text was
+    still delivered."""
     REJECTED = "rejected"
     """No text was produced."""
 

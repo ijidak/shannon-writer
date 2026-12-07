@@ -26,6 +26,14 @@ The title and the headings are scored without a request; see ``ANCHOR_SCORE``. T
 scale is ``UTILITY_SCALE`` in ``shannon_writer.core.outline``, which the Planner also records as
 the metric's scale.
 
+The second look at a key point. A sentence is asked about on its own, so a key point that the
+writer spread over two or three sentences is credited to none of them. Before such a key point
+is called missing, one more request shows the model the whole section, numbered, and asks
+whether its sentences together convey the key point and which one signal sentence carries most
+of it. If the answer is yes and names a signal sentence of that section, that sentence is
+credited with the key point. A key point is therefore still conveyed by a named signal sentence
+(ME-4), and no request is made when nothing is missing. ADR 0016 records this.
+
 How a pair of paragraphs is scored. One request per pair asks for a rating on the scale in the
 prompt file (0 to 10 as shipped); the score is the rating divided by the top step, so 0 to 1.
 
@@ -102,6 +110,8 @@ _QUESTION_GAIN = "gain"
 _QUESTION_REASON = "reason"
 _QUESTION_REPEATS = "repeats"
 _QUESTION_DISJOINTEDNESS = "disjointedness"
+_QUESTION_CONVEYED = "conveyed"
+_QUESTION_CARRIER = "carrier"
 _NOISE_REASONS: tuple[Reason, ...] = (Reason.IRRELEVANT, Reason.REPEATS, Reason.KNOWN)
 
 
@@ -143,6 +153,13 @@ class MeasurePrompts:
             "utility.repeats.question",
             "utility.repeats.none",
             "utility.key_point.question",
+            "second_look.instructions",
+            "second_look.context",
+            "second_look.heading",
+            "second_look.numbered_sentence",
+            "second_look.conveyed.question",
+            "second_look.carrier.question",
+            "second_look.carrier.none",
             "disjointedness.instructions",
             "disjointedness.context",
             "disjointedness.rating.question",
@@ -161,9 +178,10 @@ class MeasurePrompts:
             ):
                 need = f"{count}" if exact else f"at least {count}"
                 raise ValueError(f"'{path}' in the measure prompt file needs {need} lines")
-        none = self._get("utility.repeats.none")
-        if none != none.strip() or none.isdigit():
-            raise ValueError("'utility.repeats.none' must be a word with no space at either end")
+        for path in ("utility.repeats.none", "second_look.carrier.none"):
+            none = self._get(path)
+            if none != none.strip() or none.isdigit():
+                raise ValueError(f"'{path}' must be a word with no space at either end")
 
     @classmethod
     def load(cls) -> MeasurePrompts:
@@ -221,11 +239,23 @@ class _UtilityPlan:
     key_points: tuple[str, ...]  # the section's key point ids; question n asks about [n - 1]
 
 
+@dataclass(frozen=True)
+class _SecondLook:
+    """The request that looks once more for one key point, with its whole section in view."""
+
+    key_point: str
+    request: ScoringRequest
+    signals: Mapping[str, str]  # the offered label of each signal sentence of the section -> id
+
+
 class ModelUtilityScorer:
     """Scores every sentence with one request each, sent as one parallel batch (ME-2 to ME-4).
 
     A ``UtilityScorer`` (``shannon_writer.core.interfaces``). Takes the scoring model and,
     optionally, the wording; ``score`` takes only what changes from call to call.
+
+    A key point that no signal sentence was credited with gets a second look, one request with
+    its whole section in view, before it is left missing; see ``second_looks``.
     """
 
     def __init__(self, model: ScoringModel, prompts: MeasurePrompts | None = None):
@@ -241,8 +271,10 @@ class ModelUtilityScorer:
 
         Body sentences are asked about, all in one ``ask_many`` batch, since each score depends
         only on the text before the sentence, which does not change during a measurement.
-        Titles and headings get ``ANCHOR_SCORE`` without a request. Raises ``ScoringFault``
-        naming the sentence if the model gives no usable answer.
+        Titles and headings get ``ANCHOR_SCORE`` without a request. Then every key point that
+        no signal sentence was credited with gets its second look, as a second batch. Raises
+        ``ScoringFault`` naming the sentence or the key point if the model gives no usable
+        answer.
         """
         plans = self.plans(structure, brief, outline)
         results = self.model.ask_many([plan.request for plan in plans], return_exceptions=True)
@@ -253,11 +285,125 @@ class ModelUtilityScorer:
             if isinstance(result, BaseException):
                 raise result
             scores[plan.sentence_id] = self.read(plan, result)
+        self._look_again(structure, brief, outline, scores)
         for paragraph in structure.paragraphs:
             if paragraph.is_anchor:
                 for sentence in structure.sentences_of(paragraph):
                     scores[sentence.id] = ANCHOR_SCORE
         return {s.id: scores[s.id] for s in structure.sentences}
+
+    # ------------------------------------------------------------------ the second look
+
+    def _look_again(
+        self,
+        structure: Structure,
+        brief: Brief,
+        outline: Outline,
+        scores: dict[str, UtilityScore],
+    ) -> None:
+        """Credit, in ``scores``, each uncredited key point that its section conveys as a whole."""
+        looks = self.second_looks(structure, brief, outline, scores)
+        if not looks:
+            return
+        results = self.model.ask_many([look.request for look in looks], return_exceptions=True)
+        for look, result in zip(looks, results, strict=True):
+            if isinstance(result, WriterError):
+                raise _fault(f"second look at key point {look.key_point}", result) from result
+            if isinstance(result, BaseException):
+                raise result
+            sentence_id = self.read_second_look(look, result)
+            if sentence_id is not None:
+                score = scores[sentence_id]
+                scores[sentence_id] = replace(
+                    score, key_points=(*score.key_points, look.key_point)
+                )
+
+    def second_looks(
+        self,
+        structure: Structure,
+        brief: Brief,
+        outline: Outline,
+        scores: Mapping[str, UtilityScore],
+    ) -> list[_SecondLook]:
+        """One request for every key point that no signal sentence was credited with.
+
+        They come in outline order. A section with no signal sentence gets no request, since
+        there is no sentence its key points could be credited to. The list is empty when
+        nothing is missing.
+        """
+        credited = {
+            point for score in scores.values() if score.utility > 0 for point in score.key_points
+        }
+        prompts = self.prompts
+        not_given = prompts["not_given"]
+        looks: list[_SecondLook] = []
+        for index, section in enumerate(outline.sections):
+            missing = [point for point in section.key_points if point.id not in credited]
+            if not missing:
+                continue
+            heading = " ".join(section.heading.split())
+            blocks = [prompts.fill("second_look.heading", heading=heading)]
+            signals: dict[str, str] = {}
+            number = 0
+            for paragraph in structure.paragraphs:
+                if paragraph.section != index or paragraph.is_anchor:
+                    continue
+                lines = []
+                for sentence in structure.sentences_of(paragraph):
+                    number += 1
+                    lines.append(
+                        prompts.fill(
+                            "second_look.numbered_sentence", number=number, sentence=sentence.text
+                        )
+                    )
+                    score = scores.get(sentence.id)
+                    if score is not None and score.utility > 0:
+                        signals[str(number)] = sentence.id
+                blocks.append(" ".join(lines))
+            if not signals:
+                continue
+            questions = [
+                Question.yes_no(_QUESTION_CONVEYED, prompts["second_look.conveyed.question"]),
+                Question.choice(
+                    _QUESTION_CARRIER,
+                    prompts["second_look.carrier.question"],
+                    [*signals, prompts["second_look.carrier.none"]],
+                ),
+            ]
+            for point in missing:
+                context = prompts.fill(
+                    "second_look.context",
+                    form=_answer(brief.form, not_given),
+                    reader=_answer(brief.reader, not_given),
+                    goal=_answer(brief.reader_goal, not_given),
+                    key_point=_answer(point.statement, not_given),
+                    text="\n\n".join(blocks),
+                )
+                request = ScoringRequest(prompts["second_look.instructions"], context, questions)
+                looks.append(_SecondLook(point.id, request, signals))
+        return looks
+
+    def read_second_look(
+        self, look: _SecondLook, answers: Answers | Mapping[str, Any]
+    ) -> str | None:
+        """The identifier of the signal sentence to credit with the key point, or ``None``.
+
+        ``None`` when the model says the section does not convey the key point, or names no
+        sentence. A named sentence that is not one of the section's signal sentences is a
+        ``ScoringFault`` (GL-3, IF-1).
+        """
+        where = f"second look at key point {look.key_point}"
+        conveyed = answers.get(_QUESTION_CONVEYED)
+        if not isinstance(conveyed, bool):
+            raise ScoringFault(f"{where}: no yes or no for whether the section conveys it")
+        label = answers.get(_QUESTION_CARRIER)
+        if label == self.prompts["second_look.carrier.none"]:
+            return None
+        if not isinstance(label, str) or label not in look.signals:
+            raise ScoringFault(
+                f"{where}: the sentence named is not one of the section's signal sentences"
+            )
+        return look.signals[label] if conveyed else None
 
     # ------------------------------------------------------------------ building the requests
 

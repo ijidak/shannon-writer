@@ -27,8 +27,9 @@ sections only promise not to get worse (ADR 0008); the stability test has a 1e-9
 which pass it compared with, and a first measurement that cannot be made is Rejected (ADR 0012);
 titles and headings carry fixed scores (ADR 0010); paragraphs are blocks between blank lines
 (ADR 0007); a final check that fails delivers the stitched or rendered text with a note
-(ADR 0013); ``known`` is a reason (ADR 0002). ADR 0015 records how each check reads Table 6 and
-what it says about runs that ended early.
+(ADR 0013); ``known`` is a reason (ADR 0002); a key point still missing when no redraft is left
+marks the run Partial without stopping the loop (ADR 0016). ADR 0015 records how each check
+reads Table 6 and what it says about runs that ended early.
 
 The checks are made in Table 6's order, followed by one the table does not list but GL-4 and
 FD-5 ask for: that the record is complete and the report agrees with the pass files.
@@ -563,17 +564,23 @@ def _check_sequence(c: _Context) -> _Verdict:
     ]
     note = ""
     if uncovered:
-        # A run may stop with a key point still missing: when no redraft is left (Table 5), or
-        # when a fault or a cancellation ends it first. It is then Partial, never Converged.
+        # A run may end with a key point never written: when no redraft is left or the redraft
+        # gave no text (Table 5; the loop then carries on, ADR 0016), or when a fault or a
+        # cancellation ends it first. It is then Partial, never Converged.
         report = c.record.report
         still_missing = set(c.passes[-1].measurement.missing_key_points)
+        carried_on = {
+            point
+            for entry in c.journal.get("carried_on") or ()
+            for point in entry.get("key_points") or ()
+        }
         if (
             report is not None
             and report.outcome is Outcome.PARTIAL
-            and set(uncovered) <= still_missing
+            and set(uncovered) <= still_missing | carried_on
         ):
             note = (
-                f" Key point(s) {', '.join(uncovered)} were never written; the run stopped "
+                f" Key point(s) {', '.join(uncovered)} were never written; the run ended "
                 f"with them missing ({c.outcome_note()}), as Table 5 allows."
             )
         else:
@@ -1473,13 +1480,18 @@ class _Stop:
     final: int | None = None
 
 
-def _recompute_stop(c: _Context, findings: list[Finding]) -> tuple[_Stop | None, int]:
-    """Walk Algorithm 1 over the recorded passes (ADR 0012, points 6 to 8). Returns where the
-    loop should have stopped and how many reshuffles it should have made."""
+def _recompute_stop(
+    c: _Context, findings: list[Finding]
+) -> tuple[_Stop | None, int, list[dict[str, Any]]]:
+    """Walk Algorithm 1 over the recorded passes (ADR 0012, points 6 to 8; ADR 0016). Returns
+    where the loop should have stopped, how many reshuffles it should have made, and the passes
+    it should have carried on from with key points still missing (ADR 0016), as the journal
+    lists them under ``carried_on``."""
     assert c.outline is not None
     p = c.parameters
     previous: tuple[int, Measurement] | None = None
     seen: list[tuple[int, Measurement]] = []
+    carried: list[dict[str, Any]] = []
     reshuffles = rounds = 0
     for entry in c.passes:
         n = entry.number
@@ -1487,44 +1499,50 @@ def _recompute_stop(c: _Context, findings: list[Finding]) -> tuple[_Stop | None,
             m = _fresh(entry.measurement, c.outline, p)
         except (ValueError, TypeError, AttributeError) as fault:
             findings.append(Finding(f"pass {n}", "a fully scored measurement", str(fault)))
-            return None, reshuffles
+            return None, reshuffles, carried
         if m.missing_key_points:
-            redrafts = c.redrafts_after(n)
-            if rounds >= p.r_max:
-                return _Stop(StopReason.KEY_POINTS_MISSING.value, n), reshuffles
-            if not redrafts:
-                return _Stop("fault", n), reshuffles
-            rounds += 1
-            if not any(r.get("paragraphs") for r in redrafts):
-                return _Stop(StopReason.KEY_POINTS_MISSING.value, n), reshuffles
-            continue
+            # Table 5 and ADR 0016: redraft while a redraft is left; after that, or when the
+            # redraft gave no text, the run is Partial and the pass goes on as if nothing were
+            # missing.
+            why = "none_left"
+            if rounds < p.r_max:
+                redrafts = c.redrafts_after(n)
+                if not redrafts:
+                    return _Stop("fault", n), reshuffles, carried
+                rounds += 1
+                if any(r.get("paragraphs") for r in redrafts):
+                    continue
+                why = "no_text"
+            carried.append({"pass": n, "key_points": list(m.missing_key_points), "why": why})
         if previous is not None and is_stable(previous[1], m, p):
-            return _Stop(StopReason.STABLE.value, n, compared_with=previous[0]), reshuffles
+            stop = _Stop(StopReason.STABLE.value, n, compared_with=previous[0])
+            return stop, reshuffles, carried
         if reshuffles >= p.k_max:
             compared = None if previous is None else previous[0]
-            return _Stop(StopReason.K_MAX.value, n, compared_with=compared), reshuffles
+            return _Stop(StopReason.K_MAX.value, n, compared_with=compared), reshuffles, carried
         seen.append((n, m))
         if entry.pair_table is None:
-            return _Stop("fault", n), reshuffles
+            return _Stop("fault", n), reshuffles, carried
         if c.discarded(entry):
-            return _Stop(StopReason.RESHUFFLE_FAULT.value, n), reshuffles
+            return _Stop(StopReason.RESHUFFLE_FAULT.value, n), reshuffles, carried
         after = c.steps(entry).joined
         if after is None:
             findings.append(
                 Finding(f"pass {n}", "operations that apply", c.steps(entry).error or "")
             )
-            return None, reshuffles
+            return None, reshuffles, carried
         if after.same_as(entry.structure):
-            return _Stop(StopReason.UNCHANGED.value, n), reshuffles
+            return _Stop(StopReason.UNCHANGED.value, n), reshuffles, carried
         repeated = next((sn for sn, sm in seen if sm.structure.same_as(after)), None)
         if repeated is not None:
             best = best_seen(seen)
-            return _Stop(StopReason.CYCLE.value, n, repeats=repeated, final=best[0]), reshuffles
+            stop = _Stop(StopReason.CYCLE.value, n, repeats=repeated, final=best[0])
+            return stop, reshuffles, carried
         previous = (n, m)
         reshuffles += 1
     # The last pass asked for a next measurement (after a reshuffle or a redraft) that was never
     # recorded: only a fault or a cancellation explains that.
-    return _Stop("fault after", c.passes[-1].number), reshuffles
+    return _Stop("fault after", c.passes[-1].number), reshuffles, carried
 
 
 def _check_stopping(c: _Context) -> _Verdict:
@@ -1549,10 +1567,23 @@ def _check_stopping(c: _Context) -> _Verdict:
             findings,
         )
 
-    stop, reshuffles = _recompute_stop(c, findings)
+    stop, reshuffles, carried = _recompute_stop(c, findings)
     if stop is None:
         return _Verdict(findings, "The stop could not be worked out.")
     p = c.parameters
+    # ADR 0016: the passes the loop went on from with key points missing, as the journal lists.
+    recorded_carried = [
+        {"pass": e.get("pass"), "key_points": list(e.get("key_points") or ()), "why": e.get("why")}
+        for e in c.journal.get("carried_on") or ()
+    ]
+    if recorded_carried != carried:
+        findings.append(
+            Finding(
+                "run.json carried_on",
+                f"{carried} (from the passes and the redrafts; ADR 0016)",
+                f"{recorded_carried}",
+            )
+        )
     expected_final = stop.final if stop.final is not None else stop.number
     if stop.reason in ("fault", "fault after"):
         # Only a fault or a cancel explains a loop that stopped here: check the journal says so.
@@ -1565,13 +1596,14 @@ def _check_stopping(c: _Context) -> _Verdict:
                 a.get("pass") == at and a.get("step") == step for a in c.abandoned
             )
         if not explained:
+            expected = (
+                f"the loop to go on after pass {stop.number}, or a recorded fault or "
+                "cancellation there"
+            )
+            if recorded_reason == StopReason.KEY_POINTS_MISSING.value:
+                expected += " (missing key points no longer stop the loop: ADR 0016)"
             findings.append(
-                Finding(
-                    "run.json stop",
-                    f"the loop to go on after pass {stop.number}, or a recorded fault or "
-                    "cancellation there",
-                    f"{recorded_reason} at pass {recorded_pass}",
-                )
+                Finding("run.json stop", expected, f"{recorded_reason} at pass {recorded_pass}")
             )
         reason = recorded_reason
     else:
@@ -1650,6 +1682,8 @@ def _check_stopping(c: _Context) -> _Verdict:
         findings.append(
             Finding("run.json stop", "one of the Controller's stop reasons", repr(reason))
         )
+    if carried and outcome in (Outcome.CONVERGED, Outcome.BOUNDED):
+        outcome = Outcome.PARTIAL  # a key point was left missing: Partial, whatever the stop
     if final is None:
         outcome = Outcome.REJECTED
         findings.append(
@@ -1672,10 +1706,19 @@ def _check_stopping(c: _Context) -> _Verdict:
         detail += f", compared with pass {stop.compared_with}"
     if stop.repeats is not None:
         detail += f", repeating pass {stop.repeats}; pass {stop.final} kept as the best seen"
+    carry = ""
+    if carried:
+        passes = ", ".join(str(entry["pass"]) for entry in carried)
+        names = ", ".join(dict.fromkeys(k for entry in carried for k in entry["key_points"]))
+        carry = (
+            f" The loop carried on from pass(es) {passes} with key point(s) {names} missing and "
+            "no redraft to write them, which makes the run Partial whatever stopped the loop "
+            "(ADR 0016)."
+        )
     return _Verdict(
         findings,
         f"Worked out again from the scores: {detail}, after {reshuffles} reshuffle(s) "
-        f"(at most {p.k_max}); the outcome is {outcome.value}, as recorded.",
+        f"(at most {p.k_max}); the outcome is {outcome.value}, as recorded.{carry}",
     )
 
 
@@ -1949,7 +1992,11 @@ CHECKS: tuple[Check, ...] = (
         "stopping",
         ("LP-1", "LP-2", "LP-3"),
         "The stopping condition worked out from the record matches the recorded outcome",
-        ("ADR 0012 (1e-9 slack; the pass compared with; Rejected without a measurement)",),
+        (
+            "ADR 0012 (1e-9 slack; the pass compared with; Rejected without a measurement)",
+            "ADR 0016 (key points still missing with no redraft left make the run Partial but "
+            "do not stop the loop)",
+        ),
         _check_stopping,
     ),
     Check(

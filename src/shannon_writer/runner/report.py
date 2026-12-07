@@ -40,8 +40,8 @@ OUTCOME_MEANING: dict[Outcome, str] = {
         "it had was delivered."
     ),
     Outcome.PARTIAL: (
-        "a fault stopped the run early, and the text delivered is built from the last version "
-        "that was measured."
+        "a fault got in the way: the run stopped early or left a key point out, and the text "
+        "delivered is built from the last version that was measured."
     ),
     Outcome.REJECTED: "no text was produced.",
 }

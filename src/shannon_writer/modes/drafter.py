@@ -8,9 +8,9 @@ Specification Section 5.2, requirements DR-1 and DR-2, and the redraft of Table 
   names. The draft is held to no standard beyond covering the outline: removing its faults is the
   editing loop's job. The Drafter does not check its own headings. The Segmenter does, and when
   it raises ``HeadingFault`` the caller asks again with the fault's lines as ``feedback``.
-- ``ModelDrafter.redraft(key_points, section, surrounding_text, brief)`` writes one or more new
-  body paragraphs that convey the named key points, for insertion into that section. It is the
-  only way new sentences enter the work during editing.
+- ``ModelDrafter.redraft(key_points, section, surrounding_text, brief)`` writes the fewest
+  sentences that state the named key points, normally one short paragraph, for insertion into
+  that section (ADR 0016). It is the only way new sentences enter the work during editing.
 
 Both stream: the text arrives piece by piece and each piece is passed to the ``on_text`` callback
 given when the Drafter is built, so a screen can show it arriving. ``on_text`` is called from the
@@ -130,7 +130,7 @@ class ModelDrafter:
         surrounding_text: str,
         brief: Brief,
     ) -> str:
-        """Write one or more new body paragraphs that convey ``key_points``, with no heading.
+        """Write the fewest sentences that state ``key_points``: a short paragraph, no heading.
 
         Heading lines in the reply are dropped, since the paragraphs go under an existing
         heading. Raises ``WritingFault`` if there are no key points, the model fails, or nothing

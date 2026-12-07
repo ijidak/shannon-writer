@@ -460,8 +460,9 @@ ENDINGS = {
     "k_max_zero": (_k_max_zero, "bounded", NO_RESHUFFLE),
     "cycle_keeps_first": (_cycle(0.95), "bounded", set()),
     "cycle_keeps_second": (_cycle(0.3), "bounded", set()),
-    "key_point_missing": (_partial_key_point, "partial", NO_RESHUFFLE - {"replay"}),
-    "redraft_failed": (_partial_empty_redraft, "partial", NO_RESHUFFLE),
+    # A key point left missing no longer stops the loop (ADR 0016): both runs go on to reshuffle.
+    "key_point_missing": (_partial_key_point, "partial", set()),
+    "redraft_failed": (_partial_empty_redraft, "partial", set()),
     "measurement_failed": (_partial_measurement, "partial", set()),
     "pair_table_failed": (_partial_pairs, "partial", NO_RESHUFFLE),
     "reshuffle_failed": (_partial_reshuffle, "partial", NO_RESHUFFLE),
@@ -518,6 +519,48 @@ def test_a_run_cancelled_at_any_point_conforms(tmp_path):
         if result.text is not None:
             final = {c.name: c for c in check_record(folder).checks}["final-text"]
             assert final.status is Status.PASS and "delivered as it stands" in final.summary
+
+
+def test_a_run_that_carried_on_with_a_key_point_missing_is_partial_whatever_stopped_it(tmp_path):
+    """ADR 0016: the stopping check works the carry-on out from the passes, expects the journal
+    to list it, and expects Partial though the loop itself stopped as stable."""
+    folder = tmp_path / "run"
+    result = _partial_key_point(folder)
+    assert (result.outcome.value, result.stop.value) == ("partial", "stable")
+    (stopping,) = [c for c in check_record(folder).checks if c.name == "stopping"]
+    assert stopping.status is Status.PASS
+    assert "stable at pass 4" in stopping.summary and "ADR 0016" in stopping.summary
+    assert "key point(s) k2 missing" in stopping.summary
+    assert any("ADR 0016" in line for line in stopping.basis)
+
+    # Presented as Converged, the stop reason being "stable": caught.
+    runs.edit(folder, "report.json", lambda report: report.update(outcome="converged"))
+    runs.edit(folder, "run.json", lambda journal: journal.update(outcome="converged"))
+    assert "stopping" in failed(folder)
+
+
+def test_a_journal_that_does_not_list_the_carry_on_is_caught(tmp_path):
+    folder = tmp_path / "run"
+    _partial_key_point(folder)
+    runs.edit(folder, "run.json", lambda journal: journal.update(carried_on=[]))
+    (stopping,) = [c for c in check_record(folder).checks if c.name == "stopping"]
+    assert stopping.status is Status.FAIL
+    assert "run.json carried_on" in stopping.findings[0].line()
+
+
+def test_a_record_that_stopped_for_missing_key_points_no_longer_conforms(tmp_path):
+    """What the Controller did before ADR 0016: stop at the pass where no redraft was left."""
+    folder = tmp_path / "run"
+    _partial_key_point(folder)
+
+    def as_before(journal):
+        journal["stop"] = {"reason": "key_points_missing", "pass": 3}
+        journal["carried_on"] = []
+
+    runs.edit(folder, "run.json", as_before)
+    (stopping,) = [c for c in check_record(folder).checks if c.name == "stopping"]
+    assert stopping.status is Status.FAIL
+    assert any("key_points_missing at pass 3" in f.line() for f in stopping.findings)
 
 
 def test_a_measurer_that_retries_does_not_confuse_the_stop(tmp_path):

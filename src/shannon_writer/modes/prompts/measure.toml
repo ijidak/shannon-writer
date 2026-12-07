@@ -1,5 +1,5 @@
-# The wording of Stage 1 of the edit loop: the Utility and Disjointedness Scorers
-# (shannon_writer/modes/measure.py).
+# The wording of Stage 1 of the edit loop: the Utility and Disjointedness Scorers and the second
+# look at a key point (shannon_writer/modes/measure.py).
 #
 # Every word the scorers send to the scoring model is in this file, apart from the scoring
 # client's own wrapper (shannon_writer/models/prompts/scoring.toml). Tune the wording here; the
@@ -116,6 +116,60 @@ none = "none"
 # Asked once per key point of the section. $number is the key point's number in the context.
 question = """Does the sentence to judge convey key point $number of its section, as listed in \
 the context? Answer yes only if the sentence itself states or clearly makes that point."""
+
+# ---------------------------------------------------------------------------------------------
+# The second look at a key point (ADR 0016). After every sentence of a section has been judged
+# one at a time, a key point of the section that no useful sentence was credited with is asked
+# about once more, with the whole section in view: a point the writer spread over two or three
+# sentences is conveyed by the section, though no single sentence states all of it.
+
+[second_look]
+
+instructions = """You check whether one section of a piece of writing conveys one key point \
+that the section was planned to make. The context gives you the brief (the form of the piece, \
+who the reader is and the reader's goal), the key point, and the whole section: its heading \
+and every sentence of it, each with its number in square brackets.
+
+Read the section as its reader would, from the first sentence to the last. A key point can be \
+made by one sentence, or by two or three sentences that each give a part of it. Both count: \
+what matters is whether a reader who has read the section now knows the whole of the key point.
+
+Be strict. The section conveys the key point only if every part of the key point is stated or \
+clearly made by its sentences. A section that is merely on the same subject, that gives only \
+part of the key point, or that leaves the reader to work the point out, does not convey it.
+
+Only some of the sentence numbers are offered as answers to the question about which sentence \
+carries the key point. Those are the sentences already judged to give the reader something new; \
+the others are due to be cut, so the key point cannot rest on them."""
+
+context = """Form: $form
+Reader: $reader
+The reader's goal: $goal
+
+The key point to look for:
+$key_point
+
+The section. Its heading is marked with #, and every sentence has its number in square brackets:
+
+$text"""
+
+# How the section is written. $heading is the section's heading (for the opening, the title);
+# the sentences of a paragraph are each written with numbered_sentence and joined by a space,
+# and paragraphs are separated by a blank line. $number counts from 1 within the section.
+heading = "# $heading"
+numbered_sentence = "[$number] $sentence"
+
+[second_look.conveyed]
+question = """Do the sentences of the section, taken together, convey the key point? Answer \
+yes only if a reader of the section would come away knowing the whole of the key point, \
+whether one sentence states it or several sentences each give a part of it."""
+
+[second_look.carrier]
+question = """Which one of the offered sentences carries most of the key point? Give its \
+number. Answer "none" if the section does not convey the key point, or if none of the offered \
+sentences states any part of it."""
+# The label that means "no offered sentence carries it".
+none = "none"
 
 [disjointedness]
 

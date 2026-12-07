@@ -27,9 +27,12 @@ What a run does:
    ``r_max`` times, then Rejected.
 2. **Draft.** ``Drafter.draft`` then ``Segmenter.segment``. A ``HeadingFault`` is fed back and
    the draft asked for again, at most ``r_max`` times, then Rejected.
-3. **The edit loop**, exactly Algorithm 1: measure; if key points are missing, redraft them into
-   their sections and measure again; stop if stable; stop at ``k_max`` reshuffles; otherwise ask
-   for the pair table, reshuffle, and stop if nothing changed or the structure was seen before.
+3. **The edit loop**, Algorithm 1: measure; if key points are missing, redraft them into their
+   sections and measure again; stop if stable; stop at ``k_max`` reshuffles; otherwise ask for
+   the pair table, reshuffle, and stop if nothing changed or the structure was seen before.
+   When a key point is still missing and no redraft is left (or the redraft gave no text), the
+   run is marked to end as Partial and the loop carries on as if nothing were missing, so the
+   text delivered is still pruned and ordered (ADR 0016).
 4. **Finalize.** The injected ``finalizer`` turns the edited structure into the final text.
 
 Every score is checked before it is used (GL-3, IF-1). A reshuffle is all-or-nothing (IF-2): if
@@ -40,7 +43,8 @@ cannot be obtained is Rejected. ADR 0012 records these choices.
 The record folder (all JSON, ``RunRecord.load`` reads it back):
 
 - ``run.json``: the journal. Status, the states entered, why the loop stopped, every planning and
-  drafting attempt, every redraft with the text and identifiers it added, every abandoned step.
+  drafting attempt, every redraft with the text and identifiers it added, every abandoned step,
+  and under ``carried_on`` every pass the loop went on from with key points still missing.
 - ``brief.json``, ``parameters.json``, ``outline.json``.
 - ``passes/pass-001.json`` ...: one ``PassRecord`` per measurement of the loop.
 - ``final.json``: the final text, its own measurement (FD-4) and the finalizer's notes.
@@ -147,7 +151,9 @@ class StopReason(StrEnum):
     CYCLE = "cycle"
     """A reshuffle returned a structure seen earlier in the run (LP-3)."""
     KEY_POINTS_MISSING = "key_points_missing"
-    """A key point still had no signal sentence and no redraft was left, or none gave text."""
+    """Not given to a run any more (ADR 0016): a key point that is still missing with no redraft
+    left marks the run Partial, and the loop carries on to one of the other stops. Kept so that
+    a record written before that change can still be read."""
     SCORING_FAULT = "scoring_fault"
     """A measurement or a pair table could not be obtained after the retries."""
     RESHUFFLE_FAULT = "reshuffle_fault"
@@ -183,7 +189,8 @@ OUTCOME_OF: dict[StopReason, Outcome] = {
 }
 """The outcome each stop gives when a text can be delivered. A run that has no measured
 structure to deliver is Rejected whatever the reason, and a run whose final draft could not be
-written, or that was cancelled, is Partial at best."""
+written, that was cancelled, or that carried on with a key point missing (ADR 0016), is Partial
+at best."""
 
 
 class ProgressKind(StrEnum):
@@ -536,6 +543,7 @@ class _Run:
             "drafting": [],
             "redrafts": [],
             "abandoned": [],
+            "carried_on": [],
             "seen": [],
             "final": None,
         }
@@ -724,7 +732,12 @@ class _Run:
     # ------------------------------------------------------------------ the edit loop
 
     def _edit(self, structure: Structure) -> None:
-        """Algorithm 1, lines 3 to 26. Always ends by raising ``_Stop``."""
+        """Algorithm 1, lines 3 to 26. Always ends by raising ``_Stop``.
+
+        One departure (ADR 0016): missing key points with no redraft left do not stop the loop.
+        The run is marked Partial and the pass goes on to the stability test and the reshuffle.
+        Redrafts are still bounded by ``r_max`` and reshuffles by ``k_max``, so the loop ends.
+        """
         current = structure  # S: the structure to measure next, without scores
         origin = structure  # every sentence as it was drafted, for Invariants 4 and 5
         reshuffles = 0  # k
@@ -744,31 +757,26 @@ class _Run:
             missing = measurement.missing_key_points
             if missing:
                 names = ", ".join(missing)
-                if redrafts >= self.p.r_max:
+                if redrafts < self.p.r_max:
+                    self._check_cancel()
+                    self._enter(State.DRAFTING)
+                    redrafts += 1
+                    self.counts["redrafts"] = redrafts
+                    work, lines, added = self._redraft(current, measurement, number, redrafts)
+                    sent = f"key point(s) {names} sent for redraft ({redrafts} of {self.p.r_max})"
+                    if added:
+                        self._end_pass(record, (sent, *lines))
+                        current = origin = work
+                        continue
+                    note = f"the redraft of key point(s) {names} gave no usable text"
+                    record = self._carry_on(record, missing, "no_text", note, (sent, *lines))
+                else:
                     note = (
                         f"key point(s) {names} have no signal sentence and no redraft is left "
                         f"({self.p.r_max} allowed in a run)"
                     )
-                    self._end_pass(record, (note,))
-                    raise self._stopped(
-                        StopReason.KEY_POINTS_MISSING, number, f"In pass {number}, {note}."
-                    )
-                self._check_cancel()
-                self._enter(State.DRAFTING)
-                redrafts += 1
-                self.counts["redrafts"] = redrafts
-                work, lines, added = self._redraft(current, measurement, number, redrafts)
-                note = f"key point(s) {names} sent for redraft ({redrafts} of {self.p.r_max})"
-                self._end_pass(record, (note, *lines))
-                if not added:
-                    raise self._stopped(
-                        StopReason.KEY_POINTS_MISSING,
-                        number,
-                        f"In pass {number}, the redraft of key point(s) {names} gave no "
-                        "usable text.",
-                    )
-                current = origin = work
-                continue
+                    record = self._carry_on(record, missing, "none_left", note)
+            carried = record.notes  # what this pass has noted so far, kept in its final record
 
             if previous is not None and is_stable(previous[1], measurement, self.p):
                 self._end_pass(record, (f"stable relative to pass {previous[0]} (Equation 4)",))
@@ -799,11 +807,11 @@ class _Run:
             except _ReshuffleFault as fault:
                 note = f"the reshuffle was discarded and the structure before it kept: {fault}"
                 self._abandon(number, "reshuffle", 1, (str(fault),))
-                self._end_pass(PassRecord(number, measurement, table, (), (note,)))
+                self._end_pass(PassRecord(number, measurement, table, (), (*carried, note)))
                 raise self._stopped(
                     StopReason.RESHUFFLE_FAULT, number, f"In pass {number}, {note}."
                 ) from None
-            record = PassRecord(number, measurement, table, operations, lines)
+            record = PassRecord(number, measurement, table, operations, (*carried, *lines))
             self._end_pass(record)
 
             if after.same_as(measurement.structure):
@@ -828,6 +836,40 @@ class _Run:
             previous = (number, measurement)
             reshuffles += 1
             self.counts["reshuffles"] = self.journal["reshuffles"] = reshuffles
+
+    def _carry_on(
+        self,
+        record: PassRecord,
+        missing: Sequence[str],
+        why: str,
+        note: str,
+        before: Sequence[str] = (),
+    ) -> PassRecord:
+        """Mark the run Partial for key points left missing, and let the pass go on (ADR 0016).
+
+        ``why`` is ``none_left`` (no redraft is left) or ``no_text`` (the redraft gave no usable
+        text). The journal lists the pass under ``carried_on``; the report gets ``note`` once
+        for each different set of missing key points. Returns the pass record with its notes.
+        """
+        number = record.number
+        entry = {"pass": number, "key_points": list(missing), "why": why}
+        listed = self.journal["carried_on"]
+        if not listed or listed[-1]["key_points"] != entry["key_points"]:
+            self.notes.append(
+                f"In pass {number}, {note}. The edit loop carried on without them, so the text "
+                "is still pruned and ordered, and the run is Partial."
+            )
+        listed.append(entry)
+        self._write_journal()
+        self._note(f"In pass {number}, {note}; carrying on, and the run will end as Partial.")
+        carried = "the loop carried on with them missing; the run ends as Partial (ADR 0016)"
+        return PassRecord(
+            number,
+            record.measurement,
+            record.pair_table,
+            record.operations,
+            (*record.notes, *before, note, carried),
+        )
 
     def _stopped(self, reason: StopReason, number: int, note: str, **more: Any) -> _Stop:
         self.journal["stop"] = {"reason": reason.value, "pass": number, **more}
@@ -1141,6 +1183,8 @@ class _Run:
         """Decide the outcome, write the final text, the report and the journal, and return."""
         assert self.stop is not None
         outcome = OUTCOME_OF[self.stop]
+        if self.journal["carried_on"] and outcome in (Outcome.CONVERGED, Outcome.BOUNDED):
+            outcome = Outcome.PARTIAL  # a key point was left missing (Table 5, ADR 0016)
         text: str | None = None
         final: Measurement | None = None
         if self.final is None:

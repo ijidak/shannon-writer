@@ -9,7 +9,8 @@ scripted:
   sent, unchanged.
 - ``scoring_model()`` is a FakeScoringModel that scores by what a sentence says: a sentence
   with the word ``filler`` is noise, every other sentence is signal and conveys the key points of
-  its section. Every pair of paragraphs gets the same middling disjointedness.
+  its section. Every pair of paragraphs gets the same middling disjointedness. A second look at
+  a key point is answered "not conveyed".
 
 ``components()`` wires them with ``Components.assemble``, and ``factory()`` gives a Session the
 function it calls to build them. The text is made up.
@@ -177,6 +178,10 @@ def score(request) -> dict:
             answers[question.id] = "irrelevant"
         elif question.id == "repeats":
             answers[question.id] = question.options[-1]
+        elif question.id == "conveyed":  # the second look: the section does not convey it
+            answers[question.id] = False
+        elif question.id == "carrier":
+            answers[question.id] = question.options[-1]  # "none"
         else:  # does the sentence convey key point n?
             answers[question.id] = not noise
     return answers

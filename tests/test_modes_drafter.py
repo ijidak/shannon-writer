@@ -155,7 +155,7 @@ def test_the_prompts_can_be_replaced_from_a_folder(tmp_path):
     drafter.draft(outline(), brief())
     drafter.redraft(outline().sections[1].key_points, outline().sections[1], "Text.", brief())
     assert writer.calls[0].system == "Custom draft prompt."
-    assert "no longer conveyed" in writer.calls[1].system  # the built-in redraft prompt
+    assert "not conveyed by any sentence" in writer.calls[1].system  # the built-in redraft prompt
 
 
 # ---------------------------------------------------------------------- redraft
@@ -176,6 +176,24 @@ def test_redraft_writes_new_paragraphs_for_the_named_key_points():
     assert "Fresh bread is cheaper" in message
     assert "<surrounding_text>" in message and "three days" in message
     assert HEADINGS[0] in message
+
+
+def test_the_redraft_prompt_asks_for_the_fewest_sentences_and_no_announcing():
+    """ADR 0016: the first live run's redrafts each added two paragraphs that restated the
+    opening and promised what the piece would cover."""
+    writer = FakeWriter(["A home loaf costs less."])
+    section = outline().sections[1]
+    ModelDrafter(writer).redraft(section.key_points, section, "", brief())
+    prompt = " ".join(writer.calls[0].system.split())
+    for rule in (
+        "the fewest sentences",
+        "one short paragraph, normally one to three sentences",
+        "Give each key point one sentence that states the whole of it",
+        "Do not announce what the piece or the section will cover",
+        "do not address the reader about reading on",
+        "do not restate anything the surrounding text already says",
+    ):
+        assert rule in prompt
 
 
 def test_redraft_drops_heading_lines():

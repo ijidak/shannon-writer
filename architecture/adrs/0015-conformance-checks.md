@@ -95,6 +95,11 @@ is about. Several requirements in a row also cannot be fully seen in the record.
    A key point the draft never covered passes DR-1 only when the run is Partial and the last
    measurement still lists it missing, which is the behaviour Table 5 asks for.
 
+   (Changed by ADR 0016: a run with a key point still missing, or whose redraft gave no text,
+   no longer stops there. It carries on and reshuffles, so its RS checks apply; the stopping
+   check expects `run.json` to list those passes under `carried_on` and the outcome to be
+   Partial; and DR-1 also accepts a key point that `carried_on` names.)
+
 7. **Finding the most recent run.** With no folder, the newest folder under
    `.shannon/runs/` of the project in the current folder is checked (`Project.runs_dir`, ADR
    0003). Folder names are `<date>_<time>` with `-2`, `-3` ... for runs started in the same
