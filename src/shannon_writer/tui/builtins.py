@@ -1,4 +1,6 @@
-"""Handlers for the slash commands that work already: /help, /status, /clear and /quit."""
+"""Handlers for /help, /status, /clear and /quit. The commands that work on the piece are in
+:mod:`shannon_writer.tui.writing`, and /config and /model in
+:mod:`shannon_writer.tui.settings_commands`."""
 
 from __future__ import annotations
 
@@ -29,6 +31,7 @@ def status_command(session: Session, args: str) -> None:
             ("Secondary writer", models.secondary_label),
             ("Scorer", models.scorer_label),
             ("State", session.state.value),
+            *session.writing.status_rows(),
         ],
         title="Status",
     )

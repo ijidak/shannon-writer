@@ -1,7 +1,7 @@
 """Command-line entry point: the ``shannon`` program.
 
-``setup``, ``doctor``, ``config`` and ``check`` work. Each other command prints "Not built yet."
-and exits with code 2 until the task that builds it replaces its stub. ``shannon`` with no
+``setup``, ``doctor``, ``config``, ``run`` and ``check`` work. A command added to the list
+before its code exists prints "Not built yet." and exits with code 2. ``shannon`` with no
 command opens the interactive harness, after running setup first if nothing is configured yet.
 """
 
@@ -66,6 +66,10 @@ def build_parser() -> argparse.ArgumentParser:
             setup_commands.configure_doctor_parser(command_parser)
         elif name == "check":
             check_commands.configure_parser(command_parser)
+        elif name == "run":
+            from shannon_writer.tui import run_command
+
+            run_command.configure_run_parser(command_parser)
     return parser
 
 
@@ -81,6 +85,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return setup_commands.run_doctor_command(args)
     if args.command == "check":
         return check_commands.run(args)
+    if args.command == "run":
+        from shannon_writer.tui import run_command
+
+        return run_command.run(args)
     if args.command is None:
         from shannon_writer.tui.app import is_interactive, start
 

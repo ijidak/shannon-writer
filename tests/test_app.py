@@ -9,9 +9,11 @@ from prompt_toolkit.input import create_pipe_input
 from prompt_toolkit.output import DummyOutput
 from rich.console import Console
 
+import e2e_fakes as fakes
 from shannon_writer.tui.app import EXIT_HINT, Harness, ProjectHistory
 from shannon_writer.tui.output import RecordingOutput, RichOutput
-from shannon_writer.tui.session import PLANNING_NOT_BUILT, Session
+from shannon_writer.tui.session import BUSY, STOPPING, Session
+from shannon_writer.tui.writing import APPROVE_QUESTION, INTERVIEW_INTRO
 
 UP = "\x1b[A"
 CTRL_C = "\x03"
@@ -56,9 +58,106 @@ def test_help_then_quit(session):
     assert writes(session)[2] == "Describe what you want written, or type /help"
 
 
-def test_plain_text_goes_to_the_text_handler(session):
+def test_plain_text_starts_the_interview(session):
     drive(session, "an essay about tides\r/quit\r")
-    assert PLANNING_NOT_BUILT in writes(session)
+    assert INTERVIEW_INTRO in writes(session)
+    assert any(line.startswith("Question 1 of 7") for line in writes(session))
+    assert session.finished
+
+
+def test_the_prompt_changes_while_a_question_waits(session):
+    assert session.prompt_label == "> "
+    session.ask("Really?", lambda s, text: None)
+    assert session.prompt_label == "? "
+
+
+def test_an_empty_line_answers_a_waiting_question(session):
+    got = []
+    session.registry.attach("plan", lambda s, args: s.ask("Go on?", lambda _s, t: got.append(t)))
+    drive(session, "/plan\r\r/quit\r")
+    assert got == [""]
+
+
+def test_long_work_runs_off_the_input_thread_and_the_screen_waits(tmp_path):
+    session = Session(tmp_path, output=RecordingOutput(), threaded=True)
+    threads = []
+
+    def work():
+        threads.append(threading.current_thread())
+        time.sleep(0.3)
+        session.output.write("work done")
+
+    session.registry.attach("run", lambda s, args: s.start_work(work))
+    drive(session, "/run\r/quit\r")
+    assert threads and threads[0] is not threading.main_thread()
+    assert writes(session)[-1] == "work done"  # /quit was read only after the work ended
+    assert session.finished
+
+
+def test_a_whole_piece_through_the_screen(tmp_path):
+    """Keystrokes in, final.md out: the run works in another thread and the screen waits."""
+    fakes.full_brief().save_toml(tmp_path / "brief.toml")
+    session = Session(
+        tmp_path, output=RecordingOutput(), threaded=True, components_factory=fakes.factory()
+    )
+    assert drive(session, "/run\r", "yes\r", "/status\r/quit\r") == 0
+    lines = writes(session)
+    assert APPROVE_QUESTION in lines
+    assert any(line.startswith("Converged: ") for line in lines)
+    assert (tmp_path / "final.md").read_text(encoding="utf-8").startswith("# Keeping basil alive")
+    assert (tmp_path / "report.md").exists()
+    assert dict(session.output.tables()[-1][3])["Final text"] == "final.md, converged"
+    assert session.writing.components is None  # closed when the screen exited
+
+
+def test_ctrl_c_while_work_runs_asks_it_to_stop_and_the_screen_keeps_waiting(tmp_path):
+    session = Session(tmp_path, output=RecordingOutput(), threaded=True)
+
+    def work():
+        assert session.cancel_requested.wait(10)  # runs until it is asked to stop
+        session.output.write("stopped cleanly")
+
+    session.registry.attach("run", lambda s, args: s.start_work(work))
+    wait, interrupted = session.wait, []
+
+    def wait_with_one_ctrl_c(timeout=None):
+        if not interrupted:
+            interrupted.append(True)
+            raise KeyboardInterrupt  # what Ctrl-C does to the thread that is waiting
+        return wait(timeout)
+
+    session.wait = wait_with_one_ctrl_c
+    assert drive(session, "/run\r/quit\r") == 0
+    assert writes(session)[-2:] == [STOPPING, "stopped cleanly"]
+    assert session.finished
+
+
+def test_input_while_work_runs_is_refused_and_cancel_asks_it_to_stop(tmp_path):
+    session = Session(tmp_path, output=RecordingOutput(), threaded=True)
+    release = threading.Event()
+    session.start_work(release.wait)
+    assert session.busy
+    session.handle("/status")
+    assert writes(session) == [BUSY]
+    session.cancel()
+    session.cancel()  # said once
+    assert writes(session) == [BUSY, STOPPING]
+    assert session.cancel_requested.is_set()
+    release.set()
+    assert session.wait(5)
+    assert not session.busy
+
+
+def test_a_bug_in_threaded_work_is_reported_not_lost(tmp_path):
+    session = Session(tmp_path, output=RecordingOutput(), threaded=True)
+
+    def broken():
+        raise RuntimeError("boom")
+
+    session.start_work(broken)
+    assert session.wait(5)
+    assert "Something went wrong" in writes(session)[-1]
+    assert "RuntimeError: boom" in writes(session)[-1]
 
 
 def test_up_arrow_recalls_history(session):

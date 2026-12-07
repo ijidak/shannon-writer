@@ -4,6 +4,10 @@ prompt_toolkit reads the input (history on the up arrow, multi-line paste, compl
 commands, a status line at the bottom) and rich draws the output. All the logic is in the
 :class:`~shannon_writer.tui.session.Session`; this module only moves lines in and out.
 
+Long work (planning, drafting, the edit loop, the final draft) runs in another thread. While it
+runs the screen does not read input: it shows what the work writes, and waits. Ctrl-C then asks
+the work to stop after its current step, and what was done so far is kept.
+
 Ctrl-C clears a line that has text in it and cancels a command that is running. Pressed twice on
 an empty prompt, it exits, as do /quit and Ctrl-D.
 """
@@ -26,7 +30,7 @@ from shannon_writer.tui.project import Project
 from shannon_writer.tui.session import Session
 
 EXIT_HINT = "Press Ctrl-C again to exit."
-PROMPT = "> "
+WAIT_STEP = 0.1  # seconds between looks at whether the work has finished
 
 
 class _Interrupted:
@@ -87,7 +91,7 @@ class Harness:
     ) -> None:
         self.session = session
         self.prompt = PromptSession(
-            message=PROMPT,
+            message=lambda: session.prompt_label,
             history=history if history is not None else InMemoryHistory(),
             completer=SlashCommandCompleter(session),
             complete_while_typing=True,
@@ -120,7 +124,17 @@ class Harness:
                 self.session.handle(line)
             except KeyboardInterrupt:
                 self.session.cancel()
+            self._wait_for_work()
+        self.session.close()
         return 0
+
+    def _wait_for_work(self) -> None:
+        """Wait while work runs in another thread. Ctrl-C asks it to stop after its step."""
+        while self.session.busy:
+            try:
+                self.session.wait(WAIT_STEP)
+            except KeyboardInterrupt:
+                self.session.cancel()
 
 
 def load_models(session: Session) -> None:
@@ -149,6 +163,6 @@ def start(
             print_help()
         return 0
     project = Project.at(folder or Path.cwd())
-    session = Session(project, output=output or RichOutput())
+    session = Session(project, output=output or RichOutput(), threaded=True)
     load_models(session)
     return Harness(session, history=ProjectHistory(str(project.history_path))).run()

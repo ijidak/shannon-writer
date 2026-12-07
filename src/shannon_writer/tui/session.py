@@ -1,8 +1,19 @@
 """The Session: the state of one harness session and everything it can do.
 
 The screen (:mod:`shannon_writer.tui.app`) only reads lines, hands them to
-:meth:`Session.handle` and shows what the Session sends to its :class:`Output`. Tests, and later
-the non-interactive ``shannon run``, drive the same Session without a terminal.
+:meth:`Session.handle` and shows what the Session sends to its :class:`Output`. Tests and the
+non-interactive ``shannon run`` drive the same Session without a terminal.
+
+Two things a handler can do besides writing to the Output:
+
+- **Ask a follow-up question** with :meth:`Session.ask`. Nothing blocks: the question is shown
+  and remembered, and the next line of input that is not a slash command goes to the question's
+  handler instead of the text handler. An empty line is an answer too (it skips a question of
+  the interview). A test answers by calling ``handle`` again.
+- **Do long work** with :meth:`Session.start_work`. With ``threaded=True`` (the screen and
+  ``shannon run``) the work runs in another thread, so the thread that reads input stays free
+  to notice Ctrl-C; it waits with :meth:`Session.wait`. Without it the work runs at once, in
+  the caller's thread, which is what tests want.
 """
 
 from __future__ import annotations
@@ -12,18 +23,28 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 from shannon_writer import __version__
+from shannon_writer.models.errors import redact
 from shannon_writer.tui.commands import NOT_BUILT, CommandRegistry, default_registry
 from shannon_writer.tui.output import Output, RecordingOutput
 from shannon_writer.tui.project import Project
 
+if TYPE_CHECKING:
+    from shannon_writer.tui.writing import Writing
+
 NOT_SET = "not set"
 HINT = "Describe what you want written, or type /help"
-PLANNING_NOT_BUILT = "Planning isn't built yet."
+BUSY = "Still working. Press Ctrl-C to stop it."
+STOPPING = "Stopping after the current step. What was done so far is kept."
+PROMPT = "> "
+QUESTION_PROMPT = "? "
 
 # Gets the Session and the line the user typed (the whole line, which may span several lines).
 TextHandler = Callable[["Session", str], None]
+# Gets the Session and the answer to a question, as typed (it may be empty).
+AnswerHandler = Callable[["Session", str], None]
 
 
 class RunState(Enum):
@@ -66,12 +87,31 @@ class ModelNames:
         return self.primary_label
 
 
-def _planning_not_built(session: Session, text: str) -> None:
-    session.output.write(PLANNING_NOT_BUILT)
+@dataclass(frozen=True)
+class Question:
+    """A follow-up question waiting for its answer."""
+
+    prompt: str
+    on_answer: AnswerHandler
+
+
+def _describe_piece(session: Session, text: str) -> None:
+    session.writing.describe(text)
 
 
 class Session:
-    """One harness session in one project folder."""
+    """One harness session in one project folder.
+
+    - ``threaded``: run long work in another thread (see the module docstring).
+    - ``assume_yes``: approve the outline, and the answers the Planner worked out, without
+      asking (``shannon run --yes``).
+    - ``interactive``: whether the user can type slash commands, so that a message may suggest
+      one. ``shannon run`` passes False.
+    - ``components_factory``: ``(settings, cache_path) -> Components``. The default builds the
+      real components from the settings; tests pass one built on the fake clients.
+    - ``editor``: ``(path) -> bool``, opens a file for the user to edit and says whether it did.
+      The default uses ``$VISUAL`` or ``$EDITOR``.
+    """
 
     def __init__(
         self,
@@ -81,16 +121,31 @@ class Session:
         models: ModelNames | None = None,
         registry: CommandRegistry | None = None,
         text_handler: TextHandler | None = None,
+        threaded: bool = False,
+        assume_yes: bool = False,
+        interactive: bool = True,
+        components_factory: Callable[[Any, Path], Any] | None = None,
+        editor: Callable[[Path], bool] | None = None,
     ) -> None:
+        from shannon_writer.tui.writing import Writing  # it imports this module
+
         self.project = project if isinstance(project, Project) else Project.at(project)
         self.output: Output = output if output is not None else RecordingOutput()
         self.models = models or ModelNames()
         self.registry = registry or default_registry()
-        self.text_handler: TextHandler = text_handler or _planning_not_built
+        self.text_handler: TextHandler = text_handler or _describe_piece
+        self.threaded = threaded
+        self.assume_yes = assume_yes
+        self.interactive = interactive
+        self.components_factory = components_factory
+        self.editor = editor
         self.state = RunState.READY
         self.finished = False
         # Set by cancel(); long-running work checks it and stops. Cleared before each input.
         self.cancel_requested = threading.Event()
+        self.question: Question | None = None
+        self._worker: threading.Thread | None = None
+        self.writing: Writing = Writing(self)
 
     # What the screen shows -----------------------------------------------------------------
 
@@ -114,16 +169,33 @@ class Session:
 
     # What the screen calls -----------------------------------------------------------------
 
+    @property
+    def prompt_label(self) -> str:
+        """What the screen shows before the input: different while a question is waiting."""
+        return QUESTION_PROMPT if self.question is not None else PROMPT
+
     def handle(self, line: str) -> None:
-        """Act on one line of input: a slash command, or text for the text handler."""
+        """Act on one line of input.
+
+        A slash command runs. Anything else answers the question that is waiting, if there is
+        one (an empty line too), and otherwise goes to the text handler. While work is running
+        in another thread, input is refused with a line saying so.
+        """
+        if self.busy:
+            self.output.write(BUSY)
+            return
         self.cancel_requested.clear()
         text = line.strip()
-        if not text:
-            return
+        question = self.question
         if text.startswith("/"):
             name, _, args = text[1:].partition(" ")
             self.run_command(name.strip().lower(), args.strip())
-        else:
+            if self.question is question and question is not None and not self.finished:
+                self.output.write(question.prompt)  # it is still waiting for its answer
+        elif question is not None:
+            self.question = None
+            question.on_answer(self, line)
+        elif text:
             self.text_handler(self, line)
 
     def run_command(self, name: str, args: str = "") -> None:
@@ -136,9 +208,66 @@ class Session:
             command.handler(self, args)
 
     def cancel(self) -> None:
-        """Stop whatever is running. Called by the screen on Ctrl-C."""
+        """Stop whatever is running. Called by the screen on Ctrl-C.
+
+        Work in another thread stops between steps (it checks ``cancel_requested``), and what
+        it has written stays in place.
+        """
+        first = not self.cancel_requested.is_set()
         self.cancel_requested.set()
-        self.output.write("Cancelled.")
+        if not self.busy:
+            self.output.write("Cancelled.")
+        elif first:
+            self.output.write(STOPPING)
 
     def set_state(self, state: RunState) -> None:
         self.state = state
+
+    # Follow-up questions ---------------------------------------------------------------------
+
+    def ask(self, prompt: str, on_answer: AnswerHandler) -> None:
+        """Show ``prompt`` and give the next line of input to ``on_answer(session, text)``.
+
+        It does not wait. One question can be waiting at a time; asking replaces it.
+        """
+        self.question = Question(prompt, on_answer)
+        self.output.write(prompt)
+
+    # Long work -------------------------------------------------------------------------------
+
+    @property
+    def busy(self) -> bool:
+        """Whether work started with ``start_work`` is still running in another thread."""
+        worker = self._worker
+        return worker is not None and worker.is_alive()
+
+    def start_work(self, work: Callable[[], None]) -> None:
+        """Run ``work``: in another thread when the session is threaded, otherwise right now."""
+        if not self.threaded:
+            work()
+            return
+        self._worker = threading.Thread(
+            target=self._guarded, args=(work,), name="shannon-work", daemon=True
+        )
+        self._worker.start()
+
+    def _guarded(self, work: Callable[[], None]) -> None:
+        try:
+            work()
+        except Exception as error:  # a bug: say so, instead of a thread dying without a word
+            self.state = RunState.READY
+            self.output.write(
+                f"Something went wrong and the work stopped ({type(error).__name__}: "
+                f"{redact(str(error))}). What was written so far is kept."
+            )
+
+    def wait(self, timeout: float | None = None) -> bool:
+        """Wait for work in another thread. Returns whether it has finished."""
+        worker = self._worker
+        if worker is not None:
+            worker.join(timeout)
+        return not self.busy
+
+    def close(self) -> None:
+        """Release what the session holds (the model clients). Safe to call more than once."""
+        self.writing.close()

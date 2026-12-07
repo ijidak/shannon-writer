@@ -1,8 +1,8 @@
 """The registry of slash commands.
 
 Every slash command the harness knows is listed here once, with a one-line description. A
-command without a handler answers "Not built yet.". Later work gives a command its behaviour
-with :meth:`CommandRegistry.attach`; nothing else has to change.
+command without a handler answers "Not built yet."; :meth:`CommandRegistry.attach` gives a
+command its behaviour, or replaces the one it has. All the built-in commands have one.
 """
 
 from __future__ import annotations
@@ -86,12 +86,13 @@ class CommandRegistry:
 
 
 def default_registry() -> CommandRegistry:
-    """The built-in commands, with the handlers that exist so far."""
-    from shannon_writer.tui import builtins, settings_commands
+    """The built-in commands with their handlers."""
+    from shannon_writer.tui import builtins, settings_commands, writing
 
     registry = CommandRegistry()
     for name, summary in BUILTIN_COMMANDS:
         registry.add(name, summary, builtins.HANDLERS.get(name))
-    for name, handler in settings_commands.HANDLERS.items():
-        registry.attach(name, handler)
+    for handlers in (settings_commands.HANDLERS, writing.HANDLERS):
+        for name, handler in handlers.items():
+            registry.attach(name, handler)
     return registry
