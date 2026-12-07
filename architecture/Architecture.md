@@ -73,15 +73,41 @@ through a prompt_toolkit pipe input.
 
 Other packages get models, keys and tuning values only from `load_settings()`. See ADR 0004.
 
+## The writing-model clients (`shannon_writer.models`)
+
+Every generating component reaches a language model through one interface, `Writer`
+(`models/writer.py`): a system prompt and messages in, text out, whole (`write`) or streamed
+(`stream`), with an optional temperature, output-token limit and JSON schema. Replies carry input
+and output token counts, and the parsed value for a JSON request. Calls block, and one Writer can be
+shared by many threads (the scorer's thread pool).
+
+| Module | Holds |
+|---|---|
+| `writer.py` | `Writer`, `Message`, `WriterReply`, `WriterStream`, JSON-reply parsing |
+| `errors.py` | The typed errors: `AuthenticationError`, `InsufficientCreditError`, `UnknownModelError`, `RateLimitError`, `NetworkError` (`UnavailableError`), `RequestError`, `InvalidJSONError` |
+| `_http.py` | What the adapters share: httpx client, retry with a growing delay, server-sent events, error mapping, logging without text or keys |
+| `openai_compat.py` | The OpenAI-style chat-completions protocol |
+| `openrouter.py` | `OpenRouterWriter` (optional `providers=["cerebras"]` routing) and `list_openrouter_models()` |
+| `anthropic.py` | `AnthropicWriter` (Messages API) |
+| `gemini.py` | `GeminiWriter` (`generateContent`) |
+| `cerebras.py` | `CerebrasWriter` |
+| `factory.py` | `build_writer(provider, model, api_key, ...)` and `PROVIDERS` |
+| `fake.py` | `FakeWriter`, the scripted Writer for tests |
+
+The clients hold no model names and do not read settings; `shannon_writer.config` passes the
+provider, model and key to `build_writer`. ADR 0005 records the choices (httpx rather than
+provider SDKs, Gemini's `generateContent`, how JSON and temperature are handled).
+
 ## Status
 
 Built: the package layout, the `shannon` command surface, the interactive harness screen with
 its command registry (`/help`, `/status`, `/clear`, `/quit` work; the other commands and the
-plain-text handler are stubs), settings and credentials with `shannon config`, tests and CI. The
-other subcommands still print "Not built yet." and exit with code 2.
+plain-text handler are stubs), settings and credentials with `shannon config`, the
+writing-model clients, tests and CI. The other subcommands still print "Not built yet." and exit
+with code 2.
 
 ## Decisions
 
 See `architecture/adrs/`. 0001 records the Python stack. 0003 records how the harness screen is
 split from the Session and where a project keeps its files. 0004 records settings and
-credentials.
+credentials. 0005 records the writing-model clients.

@@ -258,3 +258,46 @@ key = settings.key_for(settings.scorer)      # KeyLookup: .found, .where, .value
 
 The tests set `SHANNON_CONFIG_DIR` to a temporary folder and use made-up keys, so they never touch
 the real settings folder.
+
+## Writing models
+
+Everything that asks a language model to write goes through one interface, `Writer`, in
+`shannon_writer.models`. Four providers sit behind it: **OpenRouter** (recommended: one key reaches
+Claude models, Gemini models and open models hosted by Cerebras), **Anthropic**, **Google Gemini**
+and **Cerebras**, each called directly over HTTP. No provider SDK is needed.
+
+```python
+from shannon_writer.models import build_writer
+
+writer = build_writer("openrouter", "anthropic/claude-haiku-5.5", api_key)  # provider, model, key
+reply = writer.write("You are a careful editor.", "Shorten: The meeting was held on Monday.",
+                     temperature=0.2, max_tokens=200)
+print(reply.text, reply.input_tokens, reply.output_tokens)
+
+for piece in writer.stream("You are a poet.", "Four lines about rain."):   # streamed
+    print(piece, end="")
+
+schema = {"type": "object", "properties": {"score": {"type": "integer"}},
+          "required": ["score"], "additionalProperties": False}
+value = writer.write_json("Rate the sentence 0-4.", "Rain is wet.", schema)  # {"score": 0}
+```
+
+- Providers are `openrouter`, `anthropic`, `google` (or `gemini`) and `cerebras`. The model is
+  always given by the caller; the clients have no default model names.
+- On OpenRouter, `providers=["cerebras"]` sends requests only to Cerebras-hosted endpoints of that
+  model, with no fallback.
+- Failures raise typed errors: `AuthenticationError`, `InsufficientCreditError`,
+  `UnknownModelError`, `RateLimitError`, `NetworkError`, plus `RequestError` and
+  `InvalidJSONError`. Rate limits and network failures are retried with a growing delay, up to
+  `max_attempts` tries (default 3).
+- `list_openrouter_models()` returns OpenRouter's catalogue for a setup screen.
+- In tests, use `FakeWriter(["scripted reply", {"score": 3}, RateLimitError("slow")])`.
+- Logs never contain the prompt, the reply or a key.
+
+Live tests make three tiny requests per provider whose key is set. They are off by default:
+
+```bash
+SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_writer_live.py -v -rs
+# choose a model: SHANNON_LIVE_ANTHROPIC_MODEL, SHANNON_LIVE_GOOGLE_MODEL,
+#                 SHANNON_LIVE_CEREBRAS_MODEL, SHANNON_LIVE_OPENROUTER_MODEL
+```
