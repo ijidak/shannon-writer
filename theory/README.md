@@ -4,7 +4,7 @@ The theory behind Shannon-Writer, written up as a paper.
 
 ## The paper
 
-**An Information-Theoretic Theory of Pleasantness in Art: Predictable Style, Sustained Novelty**
+**An Information-Theoretic Theory of Pleasantness in Art**
 by Ayo Ijidakinro, StockZoomAi (December 5, 2026; revised December 6, 2026). 15 pages.
 
 It defines the "pleasantness" measure that the main [README](../README.md) refers to. A work is

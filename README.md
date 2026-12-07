@@ -37,5 +37,5 @@ To accomplish this, I do the following:
 
 ## What Is In This Repo
 
-- [`theory/`](theory/README.md): the paper version of the pleasantness theory, ["An Information-Theoretic Theory of Pleasantness in Art: Predictable Style, Sustained Novelty"](theory/information-theoretic-pleasantness.pdf), with its LaTeX source and a script that recomputes its numbers.
+- [`theory/`](theory/README.md): the paper version of the pleasantness theory, ["An Information-Theoretic Theory of Pleasantness in Art"](theory/information-theoretic-pleasantness.pdf), with its LaTeX source and a script that recomputes its numbers.
 - [`system-design/`](system-design/README.md): the design of the Shannon Ghostwriter as an implementation-independent specification, ["A Structured Pipeline for LLM-Based Writing"](system-design/shannon-ghostwriter-design-spec.pdf). It applies the theory to a writing pipeline with a planning mode, an initial draft mode and an editing loop, followed by a final draft.
