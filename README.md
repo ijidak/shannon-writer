@@ -259,6 +259,90 @@ key = settings.key_for(settings.scorer)      # KeyLookup: .found, .where, .value
 The tests set `SHANNON_CONFIG_DIR` to a temporary folder and use made-up keys, so they never touch
 the real settings folder.
 
+## The brief and the data model
+
+Everything the program passes between its parts is defined in `shannon_writer.core`: the brief,
+the outline, the work being edited, its measurement and the record of a run. Each type saves to
+JSON and loads back unchanged, and each component (planner, scorers, restructurer and so on) is
+written against one interface in `shannon_writer/core/interfaces.py`.
+[`architecture/Architecture.md`](architecture/Architecture.md) lists the modules.
+
+### `brief.toml`
+
+The brief says what a piece is for. It lives in `brief.toml` in the project folder, and you can
+write or edit it by hand. Leave an answer empty and the Planner works it out.
+
+```toml
+title = "Stop paying to pay your suppliers"
+form = "advertorial"                 # article, advertorial, white paper, sales letter, email...
+target_length = 400                  # words
+overall_thought = "The service pays for itself by ending late fees and manual entry."
+reader_goal = "Learn how the service would save their business money."
+reader = "The owner of a small business."
+reader_knows = "What an invoice is, and that suppliers charge late fees."
+reader_wants = "How much they lose today, what the service costs, when it pays back."
+source_material = """
+Late fees average 1.5% a month.
+Entering one invoice by hand takes 12 minutes.
+"""
+
+# Answers the Planner worked out. Every answer not listed here is yours.
+derived = ["reader_goal"]
+
+[[headings]]
+text = "Where the money goes"
+key_points = [
+  "The cost of late fees",
+  { statement = "The cost of rework after errors", origin = "derived" },
+]
+
+[[headings]]
+text = "What it costs to fix"
+key_points = ["The price", "The payback period"]
+```
+
+| Key | Meaning |
+|---|---|
+| `overall_thought` | The one overall thought the piece conveys |
+| `reader_goal` | What the reader wants to get from reading it. Sentences are scored against this |
+| `form` | The kind of piece |
+| `target_length` | About how many words |
+| `title`, `reader`, `source_material` | Optional: the title, who the reader is, and notes to draw on |
+| `reader_knows` | What the reader already knows. A sentence that tells them this again is scored as noise, with the reason "known" |
+| `reader_wants` | What the reader wants to know as they read |
+| `[[headings]]` | The main headings in order, each with the `key_points` it must cover. Your headings keep their wording and order |
+| `derived` | The names of the answers above that the Planner filled in. If you rewrite one, take its name off the list |
+
+A heading or key point the Planner added is marked `origin = "derived"`. Anything without that
+mark is yours. A misspelt key is reported, not ignored. `reader_knows`, `reader_wants` and the
+"known" reason are additions to the specification; ADR
+[0002](architecture/adrs/0002-reader-knowledge-in-the-brief.md) records why.
+
+### Using the data model from code
+
+```python
+from shannon_writer.core import Brief, Structure
+
+brief = Brief.load_toml("brief.toml")      # the file above
+brief.missing_answers()                    # () - nothing left for the Planner to work out
+brief.origin_of("reader_goal")             # Origin.DERIVED
+brief.save_json("brief.json")              # every type has save_json / load_json
+
+work = Structure.from_texts([              # the Segmenter builds this from a draft
+    ("title", ["Stop paying to pay your suppliers"]),
+    ("heading", ["Where the money goes"]),
+    ("body", ["Late fees cost the average firm 1.5% a month.", "Most never notice."]),
+    ("body", ["Entering an invoice by hand takes 12 minutes."]),
+])
+edited = work.move_paragraph("p3", 0)      # also remove_sentence, split_paragraph, merge_paragraphs
+work.check_invariants()                    # [] - Invariants 1 to 5 of the specification hold
+edited.same_as(work)                       # False; edited.stable_hash() is what the edit loop compares
+
+# Once a Measurer has attached scores:
+#   measurement = Measurement.of(scored, outline, Parameters())
+#   measurement.signal_smoothness, measurement.noise_count, measurement.missing_key_points
+```
+
 ## Writing models
 
 Everything that asks a language model to write goes through one interface, `Writer`, in
