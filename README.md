@@ -596,3 +596,55 @@ SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_planner_live.py -v -rs
 ```
 
 ADR [0009](architecture/adrs/0009-planner-and-brief-interview.md) records the choices.
+
+## Measuring a draft (Stage 1 of the edit loop)
+
+`shannon_writer.modes.measure` scores a draft so the edit loop knows what to keep, cut and move.
+Every sentence gets a **utility**: how far it moves the reader toward their goal, given everything
+before it, less the attention it costs. Every paragraph gets a **disjointedness**: how little the
+paragraph before it prepared the reader for it, from 0 (fully expected) to 1 (nothing prepared
+the reader).
+
+```python
+from shannon_writer.models import build_scoring_model
+from shannon_writer.modes.measure import ModelMeasurer, utility_scale
+
+with build_scoring_model(settings, "run/scores.jsonl") as scorer:
+    measurer = ModelMeasurer.from_scoring_model(scorer, settings.parameters)
+    measurement = measurer.measure(structure, brief, outline)   # the structure is not changed
+    for s in measurement.structure.body_sentences:
+        print(s.id, s.utility, s.reason, s.repeats, s.key_points)
+    measurement.noise_count, measurement.missing_key_points, measurement.mean_disjointedness
+    table = measurer.pair_table(measurement.structure, brief)   # every link the reorder may make
+```
+
+How a sentence is scored. One request per sentence, all sent at once, asks the scoring model:
+
+| Question | Answer | Used |
+|---|---|---|
+| Gain | 0 nothing new, 1 almost nothing (filler), 2 sets up a point, 3 one new fact, step or reason, 4 a major new point | Always. Utility is gain - 1, so -1 to 3 |
+| Reason | `irrelevant` (off the subject), `repeats` (an earlier sentence), `known` (the brief says the reader knows it) | Only when utility is 0 or less: the sentence is noise |
+| Repeated sentence | the number of an earlier sentence, or `none` | Only for `repeats`; `none` turns the reason into `irrelevant` |
+| Key points | yes or no for each key point of the sentence's section | Only for signal sentences |
+
+The request carries the form, the reader, the reader's goal, the metric, what the reader already
+knows and wants to know, the section's key points, all the text before the sentence (earlier
+sentences numbered) and the sentence. Titles and headings are not sent: they are fixed by the
+outline, never edited, and left out of every statistic, so each gets utility 1 without a request.
+
+How a paragraph is scored. One request per pair of paragraphs, with the form, the goal, the title
+and the two paragraphs; a rating from 0 to 4, divided by 4. The title always gets 1, and a
+paragraph that repeats the one before it word for word gets 0 without a request.
+
+Every word sent is in `src/shannon_writer/modes/prompts/measure.toml`; tune the wording there.
+Every answer is checked before it is used, and a failure raises `ScoringFault` naming the
+sentence or pair. A Planner should use `utility_scale()` as its metric's scale. ADR
+[0010](architecture/adrs/0010-measure-stage.md) records the choices.
+
+The live test measures a made-up three-paragraph sample that hides an off-topic sentence, a
+repeated sentence and one the reader already knows, and passes only if each is caught with the
+right reason (run with `-s` to see every score):
+
+```bash
+SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_measure_live.py -v -rs -s
+```

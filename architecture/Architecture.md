@@ -169,15 +169,31 @@ Every model reply is JSON, checked by the planner itself and asked for again up 
 The headings always come from the brief, never from the model's reply. ADR 0009 records the
 choices.
 
+## The measure stage (`shannon_writer.modes.measure`)
+
+Stage 1 of the edit loop (specification Section 5.3, Algorithm 2).
+
+| Name | Holds |
+|---|---|
+| `ModelUtilityScorer` | The `UtilityScorer`: one request per body sentence, sent as one `ask_many` batch, asking the gain (0 to 4), the noise reason, the repeated sentence and one yes/no per key point of the section. Utility is gain - 1. Titles and headings get `ANCHOR_SCORE` without a request |
+| `ModelDisjointednessScorer` | The `DisjointednessScorer`: one request per distinct pair (form, goal, title and the two texts), a rating 0 to 4 divided by 4. A word-for-word repeat is 0 without a request |
+| `ModelMeasurer` | The `Measurer`: `measure` scores every sentence and every paragraph link, checks each score (GL-3, IF-1), attaches them to a copy of the structure and returns `Measurement.of(...)`; `pair_table` scores `PairTable.required_pairs` as one batch |
+| `MeasurePrompts`, `prompts/measure.toml` | Every word the two scorers send: instructions, context templates, questions and scale steps |
+| `utility_scale()` | The utility scale (-1 to 3) as `ScalePoint`s, for the Planner's metric |
+
+The brief and the text go only in the request's context, never in the instructions (IF-6). The
+measurement and the pair table send identical requests for the same link, so the scoring model's
+cache answers the second. ADR 0010 records the scale, the anchors and the other choices.
+
 ## Status
 
 Built: the package layout, the `shannon` command surface, the interactive harness screen with
 its command registry (`/help`, `/status`, `/clear`, `/quit` work; the other commands and the
 plain-text handler are stubs), settings and credentials with `shannon config`, the
 writing-model clients, the scoring-model client, the shared data model and component interfaces
-in `core`, the Segmenter, the Restructurer, the brief interview and the Planner in `modes`,
-tests and CI. The other subcommands still print "Not
-built yet." and exit with code 2.
+in `core`, the Segmenter, the Restructurer, the brief interview, the Planner and the measure
+stage (both scorers and the Measurer) in `modes`, tests and CI. The other subcommands still
+print "Not built yet." and exit with code 2.
 
 ## Decisions
 
@@ -188,4 +204,5 @@ credentials. 0005 records the writing-model clients. 0006 records the scoring-mo
 records how the Segmenter splits paragraphs and sentences, and where that departs from
 Definition 1. 0008 records how the Restructurer breaks ties, searches large sections, handles a
 zero median signal and reports what it declined to do. 0009 records the Planner and the brief
-interview.
+interview. 0010 records the measure stage: the utility scale, how titles and headings are
+scored, and how the scorers ask.
