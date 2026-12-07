@@ -22,7 +22,12 @@ to 4; the *reason* it would be noise (irrelevant, repeats or known); which earli
 utility is the gain minus 1, the cost of the reader's attention, so it runs from -1 to 3. Above
 zero is signal; at zero or below the sentence is noise and takes its reason from the second
 question. The reason is chosen from the score, so the two never contradict each other (ME-3).
-The title and the headings are scored without a request; see ``ANCHOR_SCORE``.
+The title and the headings are scored without a request; see ``ANCHOR_SCORE``. The utility
+scale is ``UTILITY_SCALE`` in ``shannon_writer.core.outline``, which the Planner also records as
+the metric's scale.
+
+How a pair of paragraphs is scored. One request per pair asks for a rating on the scale in the
+prompt file (0 to 10 as shipped); the score is the rating divided by the top step, so 0 to 1.
 
     measurer = ModelMeasurer.from_scoring_model(scoring_model, parameters)
     measurement = measurer.measure(structure, brief, outline)   # Measurement
@@ -45,7 +50,7 @@ from typing import Any
 from shannon_writer.core.brief import Brief
 from shannon_writer.core.errors import ScoringFault
 from shannon_writer.core.measurement import Measurement, PairTable
-from shannon_writer.core.outline import Outline, ScalePoint
+from shannon_writer.core.outline import UTILITY_SCALE, Outline
 from shannon_writer.core.parameters import Parameters
 from shannon_writer.core.structure import (
     Paragraph,
@@ -60,27 +65,29 @@ from shannon_writer.models.scoring import Answers, Question, ScoringModel, Scori
 __all__ = [
     "ANCHOR_SCORE",
     "ATTENTION_COST",
-    "DISJOINTEDNESS_STEPS",
+    "MIN_DISJOINTEDNESS_STEPS",
     "GAIN_STEPS",
     "UTILITY_VALUES",
     "MeasurePrompts",
     "ModelDisjointednessScorer",
     "ModelMeasurer",
     "ModelUtilityScorer",
-    "utility_scale",
 ]
-
-GAIN_STEPS = 5
-"""The gain is a whole number from 0 to ``GAIN_STEPS - 1``."""
 
 ATTENTION_COST = 1
 """What reading one sentence costs the reader: utility is gain minus this (Section 2.2)."""
 
-UTILITY_VALUES: tuple[int, ...] = tuple(g - ATTENTION_COST for g in range(GAIN_STEPS))
-"""Every utility the Utility Scorer can give: -1, 0, 1, 2, 3."""
+UTILITY_VALUES: tuple[int, ...] = tuple(int(point.value) for point in UTILITY_SCALE)
+"""Every utility the Utility Scorer can give: -1, 0, 1, 2, 3 (``core.outline.UTILITY_SCALE``)."""
 
-DISJOINTEDNESS_STEPS = 5
-"""The disjointedness rating is a whole number from 0 to 4, divided by 4 to give [0, 1]."""
+GAIN_STEPS = len(UTILITY_VALUES)
+"""The gain is a whole number from 0 to ``GAIN_STEPS - 1``; utility is gain minus 1."""
+
+if UTILITY_VALUES != tuple(g - ATTENTION_COST for g in range(GAIN_STEPS)):  # pragma: no cover
+    raise ImportError("UTILITY_SCALE must be the whole numbers from -1 up, one per gain step")
+
+MIN_DISJOINTEDNESS_STEPS = 3
+"""The prompt file's disjointedness scale needs at least this many steps (0, middle, top)."""
 
 ANCHOR_SCORE = UtilityScore(1, Reason.SIGNAL)
 """The score of a title or heading, given without asking the model.
@@ -111,8 +118,9 @@ class MeasurePrompts:
     """Every word the two scorers send, read from ``prompts/measure.toml``.
 
     ``MeasurePrompts.load()`` reads the file shipped with the package; ``MeasurePrompts(text)``
-    reads wording from a string, for tuning and tests. A file that lacks a field, or whose step
-    lists do not have five lines, raises ``ValueError``.
+    reads wording from a string, for tuning and tests. A file that lacks a field, whose gain
+    scale does not have one line per utility value, or whose disjointedness scale has fewer than
+    ``MIN_DISJOINTEDNESS_STEPS`` lines, raises ``ValueError``.
     """
 
     text: str
@@ -141,17 +149,18 @@ class MeasurePrompts:
         ):
             if not isinstance(self._get(path), str) or not self._get(path).strip():
                 raise ValueError(f"the measure prompt file lacks '{path}'")
-        for path, count in (
-            ("utility.gain.steps", GAIN_STEPS),
-            ("disjointedness.rating.steps", DISJOINTEDNESS_STEPS),
+        for path, count, exact in (
+            ("utility.gain.steps", GAIN_STEPS, True),
+            ("disjointedness.rating.steps", MIN_DISJOINTEDNESS_STEPS, False),
         ):
             steps = self._get(path)
             if (
                 not isinstance(steps, list)
-                or len(steps) != count
+                or (len(steps) != count if exact else len(steps) < count)
                 or not all(isinstance(s, str) and s.strip() for s in steps)
             ):
-                raise ValueError(f"'{path}' in the measure prompt file needs {count} lines")
+                need = f"{count}" if exact else f"at least {count}"
+                raise ValueError(f"'{path}' in the measure prompt file needs {need} lines")
         none = self._get("utility.repeats.none")
         if none != none.strip() or none.isdigit():
             raise ValueError("'utility.repeats.none' must be a word with no space at either end")
@@ -181,20 +190,6 @@ class MeasurePrompts:
 def _shipped_prompts() -> MeasurePrompts:
     path = resources.files("shannon_writer.modes").joinpath("prompts/measure.toml")
     return MeasurePrompts(path.read_text(encoding="utf-8"))
-
-
-def utility_scale(prompts: MeasurePrompts | None = None) -> tuple[ScalePoint, ...]:
-    """The utility scale the Utility Scorer scores on, as the metric's ``ScalePoint``s.
-
-    One point per gain step: the value is the gain minus the cost of attention, and the meaning
-    is the step's description. A Planner records this as its metric's scale, so the metric in
-    the run record is the scale the scores were given on (ADR 0010).
-    """
-    prompts = prompts or MeasurePrompts.load()
-    return tuple(
-        ScalePoint(gain - ATTENTION_COST, description)
-        for gain, description in enumerate(prompts["utility.gain.steps"])
-    )
 
 
 def _answer(text: str, not_given: str) -> str:
@@ -377,7 +372,8 @@ class ModelUtilityScorer:
         where = f"utility of sentence {plan.sentence_id}"
         gain = answers.get(_QUESTION_GAIN)
         if isinstance(gain, bool) or not isinstance(gain, int) or not 0 <= gain < GAIN_STEPS:
-            raise ScoringFault(f"{where}: the gain is not a whole number from 0 to 4")
+            top = GAIN_STEPS - 1
+            raise ScoringFault(f"{where}: the gain is not a whole number from 0 to {top}")
         utility = gain - ATTENTION_COST
         repeats: str | None = None
         key_points: tuple[str, ...] = ()
@@ -481,13 +477,17 @@ class ModelDisjointednessScorer:
         )
         return ScoringRequest(prompts["disjointedness.instructions"], context, [question])
 
-    @staticmethod
-    def read(answers: Answers | Mapping[str, Any]) -> float:
-        """The score from one answer: the rating divided by 4, checked to be in [0, 1] (GL-3)."""
+    @property
+    def steps(self) -> int:
+        """The number of steps of the disjointedness scale, from the prompt file."""
+        return len(self.prompts["disjointedness.rating.steps"])
+
+    def read(self, answers: Answers | Mapping[str, Any]) -> float:
+        """The score from one answer: the rating over the top step, checked to be in [0, 1]."""
         rating = answers.get(_QUESTION_DISJOINTEDNESS)
-        top = DISJOINTEDNESS_STEPS - 1
+        top = self.steps - 1
         if isinstance(rating, bool) or not isinstance(rating, int) or not 0 <= rating <= top:
-            raise ScoringFault("disjointedness: the rating is not a whole number from 0 to 4")
+            raise ScoringFault(f"disjointedness: the rating is not a whole number from 0 to {top}")
         return rating / top
 
 

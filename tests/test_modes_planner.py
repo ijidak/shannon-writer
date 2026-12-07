@@ -20,13 +20,15 @@ from shannon_writer.core import (
 )
 from shannon_writer.core.interfaces import Planner
 from shannon_writer.core.outline import (
-    ILLUSTRATIVE_SCALE,
+    UTILITY_SCALE,
     KeyPoint,
     Metric,
     Outline,
     OutlineSection,
 )
+from shannon_writer.core.structure import Reason, UtilityScore
 from shannon_writer.models import FakeWriter, RateLimitError
+from shannon_writer.modes.measure import UTILITY_VALUES
 from shannon_writer.modes.planner import (
     COMPLETE_BRIEF_SCHEMA,
     OUTLINE_SCHEMA,
@@ -180,7 +182,7 @@ def test_metric_says_what_counts_and_is_fixed_for_the_brief():
     brief = full_brief()
     metric = metric_for(brief)
     assert metric.problems() == []
-    assert metric.scale == ILLUSTRATIVE_SCALE
+    assert metric.scale == UTILITY_SCALE
     assert "Learn how the service would save their business money" in metric.statement
     assert "already knows does not count: What an invoice is." in metric.statement
     assert "wants to know as they read is what counts: How much they lose" in metric.statement
@@ -188,6 +190,14 @@ def test_metric_says_what_counts_and_is_fixed_for_the_brief():
     assert metric_for(full_brief()) == metric  # same brief, same metric and version
     other = metric_for(full_brief(reader_goal="Something else."))
     assert other.version != metric.version
+
+
+def test_every_utility_the_measurer_gives_is_on_the_metric_scale():
+    metric = metric_for(full_brief())
+    for value in UTILITY_VALUES:
+        reason = Reason.SIGNAL if value > 0 else Reason.IRRELEVANT
+        assert UtilityScore(value, reason).problems(metric=metric) == [], value
+    assert set(metric.values) == set(UTILITY_VALUES)
 
 
 def test_metric_without_reader_knowledge_still_states_the_rule():

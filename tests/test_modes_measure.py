@@ -7,6 +7,7 @@ from importlib import resources
 import pytest
 
 from shannon_writer.core import (
+    UTILITY_SCALE,
     Brief,
     DisjointednessScorer,
     KeyPoint,
@@ -31,7 +32,6 @@ from shannon_writer.modes.measure import (
     ModelDisjointednessScorer,
     ModelMeasurer,
     ModelUtilityScorer,
-    utility_scale,
 )
 
 BRIEF = Brief(
@@ -60,7 +60,7 @@ def make_structure() -> Structure:
 
 def make_outline() -> Outline:
     return Outline(
-        Metric("Advice the reader can act on.", utility_scale(), "m1"),
+        Metric("Advice the reader can act on.", UTILITY_SCALE, "m1"),
         (
             OutlineSection("Keeping basil alive", "Basil is easy.", (), 10),
             OutlineSection(
@@ -106,7 +106,7 @@ def utility_responder(answers_by_sentence, default=None):
     return respond
 
 
-def disjointedness_responder(rating_by_pair=None, default=2):
+def disjointedness_responder(rating_by_pair=None, default=5):
     """Answer each disjointedness request: the rating for the (first, second) texts, by position."""
     rating_by_pair = rating_by_pair or {}
 
@@ -163,21 +163,44 @@ def test_prompt_file_ships_with_the_package_and_loads():
     assert path.is_file()
     prompts = MeasurePrompts.load()
     assert len(prompts["utility.gain.steps"]) == 5
-    assert len(prompts["disjointedness.rating.steps"]) == 5
+    assert len(prompts["disjointedness.rating.steps"]) == 11  # 0 to 10
+    assert ModelDisjointednessScorer(FakeScoringModel(), prompts).steps == 11
 
 
-def test_prompt_file_needs_five_steps_and_every_field():
-    text = resources.files("shannon_writer.modes").joinpath("prompts/measure.toml").read_text()
-    with pytest.raises(ValueError, match="five|5 lines"):
+def shipped_text() -> str:
+    return resources.files("shannon_writer.modes").joinpath("prompts/measure.toml").read_text()
+
+
+def with_disjointedness_steps(steps: list[str]) -> str:
+    """The shipped prompt file with its disjointedness steps replaced."""
+    text = shipped_text()
+    head, rest = text.split("[disjointedness.rating]", 1)
+    question = rest.split("steps = [", 1)[0]
+    lines = "".join(f'  "{step}",\n' for step in steps)
+    return f"{head}[disjointedness.rating]{question}steps = [\n{lines}]\n"
+
+
+def test_prompt_file_needs_five_gain_steps_and_every_field():
+    text = shipped_text()
+    with pytest.raises(ValueError, match="needs 5 lines"):
         MeasurePrompts(text.replace('  "one new fact, step or reason', '  # "'))
     with pytest.raises(ValueError, match="not_given"):
         MeasurePrompts(text.replace("not_given =", "not_given_x ="))
+    with pytest.raises(ValueError, match="at least 3 lines"):
+        MeasurePrompts(with_disjointedness_steps(["expected", "unexpected"]))
+
+
+def test_the_disjointedness_scale_comes_from_the_prompt_file():
+    prompts = MeasurePrompts(with_disjointedness_steps(["expected", "half", "unexpected"]))
+    model = FakeScoringModel([{"disjointedness": 1}, {"disjointedness": 2}], max_concurrency=1)
+    scorer = ModelDisjointednessScorer(model, prompts)
+    assert scorer.score([("a", "b"), ("b", "c")], BRIEF) == [0.5, 1.0]
+    assert model.calls[0].questions[0].values == (0, 1, 2)
 
 
 def test_utility_scale_is_gain_minus_the_cost_of_attention():
-    scale = utility_scale()
-    assert tuple(point.value for point in scale) == UTILITY_VALUES == (-1, 0, 1, 2, 3)
-    assert Metric("m", scale, "v").problems() == []
+    assert tuple(point.value for point in UTILITY_SCALE) == UTILITY_VALUES == (-1, 0, 1, 2, 3)
+    assert Metric("m", UTILITY_SCALE, "v").problems() == []
 
 
 def test_components_satisfy_their_interfaces():
@@ -344,14 +367,14 @@ def test_a_structure_with_more_sections_than_the_outline_is_a_fault():
 
 def test_disjointedness_is_the_rating_divided_by_four():
     model = FakeScoringModel(
-        [{"disjointedness": 0}, {"disjointedness": 3}, {"disjointedness": 4}], max_concurrency=1
+        [{"disjointedness": 0}, {"disjointedness": 3}, {"disjointedness": 10}], max_concurrency=1
     )
     scores = ModelDisjointednessScorer(model).score([("a", "b"), ("b", "c"), ("c", "d")], BRIEF)
-    assert scores == [0.0, 0.75, 1.0]
+    assert scores == [0.0, 0.3, 1.0]
 
 
 def test_a_verbatim_repeat_scores_zero_without_a_request():
-    model = FakeScoringModel([{"disjointedness": 2}])
+    model = FakeScoringModel([{"disjointedness": 5}])
     scores = ModelDisjointednessScorer(model).score(
         [("Same words here.", "Same  words\nhere."), ("one", "two")], BRIEF
     )
@@ -362,7 +385,7 @@ def test_a_verbatim_repeat_scores_zero_without_a_request():
 def test_equal_pairs_are_asked_once_and_position_never_enters_the_request():
     model = CountingFake(default={"disjointedness": 1})
     scorer = ModelDisjointednessScorer(model)
-    assert scorer.score([("a", "b"), ("c", "d"), ("a", "b")], BRIEF) == [0.25, 0.25, 0.25]
+    assert scorer.score([("a", "b"), ("c", "d"), ("a", "b")], BRIEF) == [0.1, 0.1, 0.1]
     assert len(model.calls) == 2 and model.batches == [2]
     assert scorer.request("a", "b", BRIEF) == scorer.request("a", "b", BRIEF)
 
@@ -407,7 +430,7 @@ def test_measure_scores_everything_and_leaves_the_structure_unchanged():
                     "Water when the soil is dry.": 3,
                 }
             ),
-            disjointedness_responder({("Water", "Water when the soil is dry."): 1}),
+            disjointedness_responder({("Water", "Water when the soil is dry."): 2}),
         )
     )
     measurer = ModelMeasurer.from_scoring_model(model, Parameters())
@@ -418,7 +441,7 @@ def test_measure_scores_everything_and_leaves_the_structure_unchanged():
     scored = measurement.structure
     assert scored.is_measured and scored.same_as(structure)
     assert scored.paragraph("p0").disjointedness == 1.0  # ME-5: the title gets 1
-    assert scored.paragraph("p5").disjointedness == 0.25
+    assert scored.paragraph("p5").disjointedness == 0.2
     assert scored.paragraph("p2").disjointedness == 0.5
     assert [s.utility for s in scored.body_sentences] == [3, 1, 2, -1, 2]
     assert measurement.noise_count == 1
@@ -533,12 +556,12 @@ def test_pair_table_scores_ordered_pairs_directionally():
                     (
                         "Basil wants six hours of sun. A south window is best.",
                         "Turn the pot every week. The Eiffel Tower is tall.",
-                    ): 1
+                    ): 2
                 },
-                default=3,
+                default=8,
             )
         )
     )
     table = ModelMeasurer.from_scoring_model(model).pair_table(structure, BRIEF)
-    assert table.link("p2", "p3") == 0.25
-    assert table.link("p3", "p2") == 0.75
+    assert table.link("p2", "p3") == 0.2
+    assert table.link("p3", "p2") == 0.8

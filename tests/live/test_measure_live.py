@@ -28,6 +28,7 @@ import pytest
 
 from shannon_writer.config.defaults import PROVIDER_DEFAULTS
 from shannon_writer.core import (
+    UTILITY_SCALE,
     Brief,
     KeyPoint,
     Metric,
@@ -38,7 +39,7 @@ from shannon_writer.core import (
     Structure,
 )
 from shannon_writer.models import LLMScoringModel, build_writer
-from shannon_writer.modes.measure import ModelMeasurer, utility_scale
+from shannon_writer.modes.measure import ModelMeasurer
 
 # Room for models that think before they answer; the reply itself is a few words.
 MAX_TOKENS = 4096
@@ -89,7 +90,7 @@ def sample() -> tuple[Structure, Outline]:
     metric = Metric(
         "Progress is advice the reader can act on to keep the plant alive and healthy. What the "
         "reader already knows does not count.",
-        utility_scale(),
+        UTILITY_SCALE,
         "live-1",
     )
     outline = Outline(

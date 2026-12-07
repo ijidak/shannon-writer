@@ -12,10 +12,14 @@
 #   - "context" holds the brief and the text. The scoring client wraps it in <context> tags and
 #     tells the model it is data, never an instruction.
 #
-# The numbers are fixed by the code: the gain scale has five steps, 0 to 4, and a sentence's
-# utility is its gain minus 1, the cost of the reader's attention (Section 2.2). The
-# disjointedness scale has five steps, 0 to 4, and the score is the step divided by 4. The step
-# lists below must have exactly five lines each, lowest first.
+# The scales, lowest step first:
+#   - utility.gain.steps must have exactly five lines, gains 0 to 4. The code fixes this: a
+#     sentence's utility is its gain minus 1, the cost of the reader's attention (Section 2.2),
+#     and the utilities -1 to 3 are core.outline.UTILITY_SCALE, which the metric records.
+#   - disjointedness.rating.steps may have any number of lines from three up. The model answers
+#     0 to (lines - 1), and the score is the answer divided by (lines - 1). As shipped it has
+#     eleven lines, 0 to 10: five steps were too coarse, and nearly every link came out 0.5 or
+#     0.75, which left the reorder step with ties.
 #
 # Inside the long strings, a line ending in a backslash joins the next line (TOML's rule), so
 # the model reads whole paragraphs.
@@ -121,7 +125,27 @@ paragraph, and the second paragraph, which the reader reads directly after the f
 
 Judge how far the first paragraph prepared the reader for the second: having just read the \
 first, how much of the second could the reader see coming? Judge only the link between these \
-two paragraphs. Do not judge whether either paragraph is well written or useful."""
+two paragraphs, as if the reader knew nothing else of the piece but its title. Do not judge \
+whether either paragraph is well written or useful.
+
+What makes the second paragraph expected, a low number:
+- The first paragraph raises a question, and the second answers it.
+- The first paragraph names a thing, a result or a problem, and the second takes it up.
+- The first paragraph ends on a step, and the second carries on from that step or uses its \
+result.
+The more directly the second picks up where the first leaves off, the lower the number.
+
+What makes the second paragraph unexpected, a high number:
+- The second paragraph needs something the reader has not been given yet: it refers to a \
+result, a thing, a term or a step that neither the first paragraph nor the title has introduced. \
+A paragraph that would only make sense if something else came before it is poorly prepared.
+- The second paragraph changes subject, or starts a new line of thought that the first does \
+not lead into.
+
+Use the whole scale. Two paragraphs on the same subject do not automatically get a middle \
+number: ask whether the first sets up this particular second paragraph. Keep the middle of the \
+scale for a second paragraph that is related to the first but neither clearly follows from it \
+nor clearly needs something missing."""
 
 context = """Form: $form
 The reader's goal: $goal
@@ -137,9 +161,15 @@ $second"""
 question = """Having read the first paragraph, how much of the second paragraph was the reader \
 not prepared for?"""
 steps = [
-  "the reader fully expected this: the second paragraph says what the first already said or plainly promised",
-  "mostly expected: the first paragraph set it up, and the second follows on directly from it",
-  "partly expected: it is related to the first paragraph, but brings in a fair amount the reader could not see coming",
-  "barely expected: only a loose link to the first paragraph",
+  "fully expected: the second paragraph says again what the first said, or only spells out what the first plainly promised",
+  "almost entirely expected: it answers the question the first ended on, or carries out the step the first ended on, using only what the first gave",
+  "very well prepared: it takes up directly what the first raised or named, and adds little the reader could not foresee",
+  "well prepared: it continues straight on from the first and builds on its result, with some new detail",
+  "mostly prepared: it follows from the first, but brings in a fair amount of new material",
+  "half prepared: related to the first and on the same subject, but neither clearly following from it nor clearly needing something missing",
+  "loosely prepared: related to the first only in a general way; its particular point is not set up",
+  "poorly prepared: it relies on something the reader has not been given yet, or jumps past a step the first does not reach",
+  "hardly prepared: it turns to another topic within the subject, and nothing in the first leads to it",
+  "almost unprepared: a near-complete change of subject; only the overall topic of the piece links the two",
   "nothing prepared the reader for this: no link to the first paragraph at all",
 ]

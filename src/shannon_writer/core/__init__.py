@@ -47,6 +47,7 @@ from shannon_writer.core.jsonio import JsonRecord
 from shannon_writer.core.measurement import Measurement, PairTable
 from shannon_writer.core.outline import (
     ILLUSTRATIVE_SCALE,
+    UTILITY_SCALE,
     KeyPoint,
     Metric,
     Outline,
@@ -69,6 +70,7 @@ from shannon_writer.core.structure import (
 
 __all__ = [
     "ILLUSTRATIVE_SCALE",
+    "UTILITY_SCALE",
     "Brief",
     "BriefHeading",
     "BriefKeyPoint",

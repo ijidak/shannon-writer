@@ -607,7 +607,7 @@ the reader).
 
 ```python
 from shannon_writer.models import build_scoring_model
-from shannon_writer.modes.measure import ModelMeasurer, utility_scale
+from shannon_writer.modes.measure import ModelMeasurer
 
 with build_scoring_model(settings, "run/scores.jsonl") as scorer:
     measurer = ModelMeasurer.from_scoring_model(scorer, settings.parameters)
@@ -633,12 +633,15 @@ sentences numbered) and the sentence. Titles and headings are not sent: they are
 outline, never edited, and left out of every statistic, so each gets utility 1 without a request.
 
 How a paragraph is scored. One request per pair of paragraphs, with the form, the goal, the title
-and the two paragraphs; a rating from 0 to 4, divided by 4. The title always gets 1, and a
+and the two paragraphs; a rating from 0 (fully expected) through 5 (related, but neither clearly
+following nor clearly needing something missing) to 10 (nothing prepared the reader), divided by
+10. The number of steps comes from the prompt file, so it can be changed there. The title always gets 1, and a
 paragraph that repeats the one before it word for word gets 0 without a request.
 
 Every word sent is in `src/shannon_writer/modes/prompts/measure.toml`; tune the wording there.
 Every answer is checked before it is used, and a failure raises `ScoringFault` naming the
-sentence or pair. A Planner should use `utility_scale()` as its metric's scale. ADR
+sentence or pair. The utility scale, -1 to 3, is `UTILITY_SCALE` in `shannon_writer.core`, and
+the Planner records it as the metric's scale. ADR
 [0010](architecture/adrs/0010-measure-stage.md) records the choices.
 
 The live test measures a made-up three-paragraph sample that hides an off-topic sentence, a
@@ -647,4 +650,13 @@ right reason (run with `-s` to see every score):
 
 ```bash
 SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_measure_live.py -v -rs -s
+```
+
+A second live test checks that the disjointedness scores can put paragraphs in order. It
+shuffles five paragraphs that each build on the one before (the steps of making pasta), gets the
+pair table, and passes if the natural order costs less than the shuffled one. It also prints the
+pair table and whether the Restructurer's best order is the natural one:
+
+```bash
+SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_order_recovery_live.py -v -rs -s
 ```

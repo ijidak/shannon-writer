@@ -28,14 +28,16 @@ Utility = gain - 1 (Section 2.2, `u = g - c` with `c = 1`). The top four rows ar
 specification's illustrative scale (-1, 1, 2, 3); the extra step at 0 gives the model a place for
 "a little, but not worth reading", which is noise.
 
-**2. The utility scale is the scorer's, and the metric should record it.** The specification
+**2. One utility scale, `UTILITY_SCALE`, shared by the scorer and the metric.** The specification
 says the Utility response is a "score on the metric's scale", and `UtilityScore.problems(metric)`
-can check that. But the Planner writes the metric, and the illustrative scale has no 0, so a
-gain of 1 would fail that check. The Measurer therefore checks every utility against its own
-scale, `UTILITY_VALUES` (-1 to 3), and `utility_scale()` returns that scale as `ScalePoint`s.
-**The Planner should record `utility_scale()` as the metric's scale**, so the metric in the run
-record is the scale the scores were given on. The metric's *statement* is what goes to the
-model, in every utility request.
+checks that. The illustrative scale has no 0, so a gain of 1 would fail that check if the metric
+used it. The scale therefore lives in `shannon_writer.core.outline` as `UTILITY_SCALE` (-1 to 3,
+with a meaning for each value), where both the Measurer and the Planner can import it. The
+Measurer derives its `UTILITY_VALUES` and the number of gain steps from it, and the Planner's
+`metric_for` records it as the metric's scale, so `UtilityScore.problems(metric)` accepts every
+utility the Measurer can give, 0 included (a test checks this). The Measurer also checks every
+utility against `UTILITY_VALUES` itself. The metric's *statement* is what goes to the model, in
+every utility request; the step descriptions the model reads are in the prompt file.
 
 **3. The score decides signal or noise; the reason is asked for anyway.** The same request asks
 for the reason the sentence would be noise (`irrelevant`, `repeats` or `known`, ADR 0002), which
@@ -61,9 +63,18 @@ without asking the model. The worked example in the tests does the same. This is
 ME-2 ("every sentence must receive a utility score") that saves one request per anchor and per
 pass; the score is fixed rather than conditional on the text before it.
 
-**5. Disjointedness is a rating from 0 to 4, divided by 4.** Steps: 0 the reader fully expected
-it, 1 mostly expected, 2 partly expected, 3 barely expected, 4 nothing prepared the reader for
-it. The request holds the form, the reader's goal, the title, the first paragraph and the second
+**5. Disjointedness is a rating on a scale from the prompt file, 0 to 10 as shipped.** The number
+of steps comes from `disjointedness.rating.steps` in `modes/prompts/measure.toml` (at least
+three); the score is the rating divided by the top step. The first version had five steps, 0 to
+4, and on the live sample nearly every link came out 0.5 or 0.75, so the reorder step would
+mostly have seen ties and kept the current order. The shipped scale has eleven steps with a
+description for each: 0 "fully expected", 5 "half prepared" (related, but neither clearly
+following nor clearly needing something missing) and 10 "nothing prepared the reader for this"
+are the anchors, and the steps between are described relative to them. The instructions tell the
+model what pulls a score down (the first paragraph raises a question, names a thing, or ends on
+a step that the second takes up) and what pushes it up (the second needs something the reader
+has not been given yet, or changes subject), and to use the whole scale. The utility scale stays
+at five steps. The request holds the form, the reader's goal, the title, the first paragraph and the second
 (the c0 of Section 4.4, plus the two windows), and nothing about position, so equal pairs are
 equal requests and the scoring model's cache answers repeats (ME-6, IF-3). Two cases are fixed
 without a request: the title gets 1 (ME-5), and a second paragraph whose words are the first's
@@ -94,13 +105,14 @@ sentence that precedes, key points that exist, a disjointedness in [0, 1].
 
 ## Consequences
 
-- The Planner (`modes/planner.py`, built separately) should use `utility_scale()` from
-  `shannon_writer.modes.measure` for `Metric.scale`. As merged, `metric_for` uses
-  `ILLUSTRATIVE_SCALE`. That still works with the Measurer, which never checks against the
-  metric's scale, but a checker that calls `UtilityScore.problems(metric)` would reject every
-  utility of 0. Switching `metric_for` is a one-line follow-up, left out of this change to keep it
-  to its task.
+- `metric_for` in `modes/planner.py` now records `UTILITY_SCALE` instead of the illustrative
+  scale (ADR 0009 described the illustrative one). Every metric version hash changed with it.
 - A run record shows every title and heading with utility 1 and reason signal. These were not
   judged by a model.
-- The live test (`tests/live/test_measure_live.py`) measures a made-up sample with planted
-  irrelevant, repeated and already-known sentences against each provider whose key is set.
+- Two live tests run against each provider whose key is set.
+  `tests/live/test_measure_live.py` measures a made-up sample with planted irrelevant, repeated
+  and already-known sentences. `tests/live/test_order_recovery_live.py` builds one section of
+  five process steps in a shuffled order, gets the pair table, and passes if the natural order
+  costs less than the shuffled one; it also reports whether the Restructurer's `best_order`
+  finds the natural order. On 2026-12-07 Claude Haiku, Gemini Flash-Lite and gpt-oss-120b all
+  passed, and all three recovered the natural order exactly.
