@@ -26,6 +26,11 @@ from the approved plan. ``/edit`` is a run whose final draft is put off, and ``/
 piece again with the Measurer's and Drafter's answers remembered, so the loop repeats itself
 exactly and only the final draft is new (ADR 0014).
 
+With review on (ADR 0017) the second writer reviews the outline before it is shown for
+approval, so the user approves the revised outline having seen what the reviewer said; then the
+first draft, before the edit loop; and, if asked, the final text, for the report. What it said
+is saved as ``review/`` in the run's record folder.
+
 Long work goes through ``Session.start_work``, and questions through ``Session.ask``, so
 nothing here blocks on input and nothing here prints.
 """
@@ -38,7 +43,7 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -477,6 +482,7 @@ class Writing:
             return
         self.session.set_state(RunState.PLANNING)
         components.forget_problems()
+        components.forget_reviews("outline", "draft", "final")
         self._working("Building the outline")
         try:
             plan = components.planner.plan(piece.brief, feedback)
@@ -588,6 +594,7 @@ class Writing:
         plan = piece.plan
         self.session.set_state(RunState.DRAFTING)
         components.forget_problems()
+        components.forget_reviews("draft", "final")
         feedback: tuple[str, ...] = ()
         text = None
         tries = components.parameters.r_max + 1
@@ -648,6 +655,7 @@ class Writing:
         repeat = final_draft and piece.edited is not None
         controller = components.controller(final_draft=final_draft, repeat=repeat)
         components.forget_problems()
+        components.forget_reviews("final", *(("draft",) if piece.draft is None else ()))
         self._quiet, self._deferred = repeat, not final_draft
         self._drafts = 1 if piece.draft is not None else 0
         if final_draft:
@@ -667,6 +675,7 @@ class Writing:
             )
         finally:
             self._settle()
+        components.save_review(result.record_dir)
         if final_draft:
             self._deliver(result, show_chart=not repeat)
         else:
@@ -703,6 +712,14 @@ class Writing:
             self._settle()
             self._stream = self.out.open_stream()
         self._stream.write(piece)
+
+    def _on_review(self, kind: str, text: str) -> None:
+        """A review has started (``working``) or has something to show (``line``)."""
+        if kind == "working":
+            self._working(text)
+        else:
+            self._settle()
+            self.out.write(text)
 
     def _edited(self, result: RunResult) -> None:
         """The edit loop ran on its own (``/edit``): show what it did and wait for ``/final``."""
@@ -748,6 +765,8 @@ class Writing:
             usage,
             parameters=parameters,
             final_path=project.final_path if result.text is not None else None,
+            review=components.review_log if components is not None else None,
+            review_requested=components.review_requested if components is not None else False,
         )
         project.report_path.write_text(report, encoding="utf-8")
         if result.text is not None:
@@ -798,6 +817,10 @@ class Writing:
             self.exit_code = 2
             self.out.write(f"The settings do not load: {problem} Run `shannon config show`.")
             return None
+        if self.session.review is not None:  # shannon run --review / --no-review
+            settings = replace(
+                settings, review=replace(settings.review, enabled=self.session.review)
+            )
         mark = (
             settings.writers,
             settings.scorer,
@@ -821,6 +844,7 @@ class Writing:
             self._drop_empty_run_dir()
             return None
         components.stream_to(self._on_text)
+        components.review_to(self._on_review)
         for note in components.notes:
             self.out.write(note)
         self.components, self._settings_mark = components, mark

@@ -126,6 +126,7 @@ class Session:
         interactive: bool = True,
         components_factory: Callable[[Any, Path], Any] | None = None,
         editor: Callable[[Path], bool] | None = None,
+        review: bool | None = None,
     ) -> None:
         from shannon_writer.tui.writing import Writing  # it imports this module
 
@@ -139,6 +140,9 @@ class Session:
         self.interactive = interactive
         self.components_factory = components_factory
         self.editor = editor
+        self.review = review
+        """``True`` or ``False`` overrides ``review.enabled`` (``shannon run --review`` and
+        ``--no-review``); ``None`` keeps the setting."""
         self.state = RunState.READY
         self.finished = False
         # Set by cancel(); long-running work checks it and stops. Cleared before each input.

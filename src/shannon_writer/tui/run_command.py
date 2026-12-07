@@ -6,6 +6,7 @@ terminal or sent to a file::
 
     shannon run                       # brief.toml in the current folder
     shannon run --brief notes/brief.toml --yes
+    shannon run --review              # have the second writer review this run (ADR 0017)
 
 The outline is shown and the program asks "Approve this outline? (yes / edit / re-plan)" on
 standard input; ``--yes`` approves it, and the answers the Planner worked out, without asking.
@@ -29,7 +30,7 @@ from pathlib import Path
 from shannon_writer.tui.output import Output, PlainOutput
 from shannon_writer.tui.project import Project
 from shannon_writer.tui.session import Session
-from shannon_writer.tui.settings_commands import refresh_models
+from shannon_writer.tui.settings_commands import refresh_models, review_status
 
 NO_RUN_EXIT_CODE = 2
 INTERRUPTED_EXIT_CODE = 130
@@ -56,6 +57,21 @@ def configure_run_parser(parser: argparse.ArgumentParser) -> None:
         "--yes",
         action="store_true",
         help="approve the outline, and the answers the planner worked out, without asking",
+    )
+    review = parser.add_mutually_exclusive_group()
+    review.add_argument(
+        "--review",
+        dest="review",
+        action="store_true",
+        default=None,
+        help="have the second writer review the outline and the draft (the stages review.stages "
+        "names) for this run, whatever review.enabled says. Needs writers.secondary",
+    )
+    review.add_argument(
+        "--no-review",
+        dest="review",
+        action="store_false",
+        help="run without review, whatever review.enabled says",
     )
     parser.epilog = (
         "Exit code: 0 for Converged or Bounded, 1 for Partial, 2 for Rejected or when no run "
@@ -88,14 +104,22 @@ def run(
         return NO_RUN_EXIT_CODE
 
     session = Session(
-        project, output=out, threaded=True, assume_yes=args.yes, interactive=False
+        project,
+        output=out,
+        threaded=True,
+        assume_yes=args.yes,
+        interactive=False,
+        review=getattr(args, "review", None),
     )
     try:
-        if refresh_models(session) is None:  # the settings do not load; it has said why
+        settings = refresh_models(session)
+        if settings is None:  # the settings do not load; it has said why
             return NO_RUN_EXIT_CODE
         models = session.models
         out.write(f"Brief: {project.brief_path}")
         out.write(f"Writers: {models.writers_label}. Scoring model: {models.scorer_label}.")
+        if settings.writers.secondary is not None or settings.review.enabled or session.review:
+            out.write(review_status(settings, session.review))
         session.handle("/run")
         while True:
             if not _wait(session):

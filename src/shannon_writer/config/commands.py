@@ -207,7 +207,7 @@ def _set(args: argparse.Namespace, environ: Mapping[str, str]) -> int:
 
     # Make sure the whole result still loads (a change can conflict with another setting).
     if args.project:
-        load_settings(
+        loaded = load_settings(
             project_file=target,
             file_texts={target: updated},
             environ=environ,
@@ -215,7 +215,7 @@ def _set(args: argparse.Namespace, environ: Mapping[str, str]) -> int:
             user_file=paths.user_file(environ),
         )
     else:
-        load_settings(
+        loaded = load_settings(
             user_file=target, file_texts={target: updated}, environ=environ, use_environment=False
         )
 
@@ -224,6 +224,9 @@ def _set(args: argparse.Namespace, environ: Mapping[str, str]) -> int:
     temporary.write_text(updated, encoding="utf-8")
     os.replace(temporary, target)
     print(f"Set {spec.name} = {format_value(value)} in {target}")
+    for warning in loaded.warnings:
+        if warning.startswith(f"{spec.name} "):  # such as review on with no second writer
+            print(f"Warning: {warning}", file=sys.stderr)
     if environ.get(spec.env_var, "").strip():
         print(
             f"Note: environment variable {spec.env_var} is set, so it overrides this value.",

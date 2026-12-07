@@ -31,6 +31,13 @@ from shannon_writer.config.schema import (
 
 BUILT_IN = "built-in default"
 
+NO_REVIEWER_WARNING = (
+    "review.enabled is true ({source}), but no second writer is configured to do the "
+    "reviewing, so runs go on without review. Set writers.secondary.provider (and a model), "
+    "or turn review off."
+)
+"""Said when review is asked for but there is nobody to review with (ADR 0017)."""
+
 
 @dataclass(frozen=True)
 class ModelSetting:
@@ -322,13 +329,10 @@ def _build(layers: list[_Layer], file_paths: SettingsPaths, environ: Mapping[str
         stages=pick("review.stages", d.DEFAULT_REVIEW_STAGES),
         rounds=pick("review.rounds", d.DEFAULT_REVIEW_ROUNDS),
     )
+    warnings = []
     if review.enabled and secondary is None:
-        raise _problem(
-            sources["review.enabled"],
-            "review.enabled",
-            "is true, but no second writer is configured to do the reviewing. Set "
-            "writers.secondary.provider (and a model), or turn review off",
-        )
+        # Not an error (ADR 0017): a run goes on without review and says so plainly.
+        warnings.append(NO_REVIEWER_WARNING.format(source=sources["review.enabled"]))
 
     parameters = Parameters(
         **{k: pick(f"parameters.{k}", v) for k, v in d.DEFAULT_PARAMETERS.items()}
@@ -348,7 +352,6 @@ def _build(layers: list[_Layer], file_paths: SettingsPaths, environ: Mapping[str
         sources,
     )
 
-    warnings = []
     caution = permission_warning(file_paths.credentials_file)
     if caution:
         warnings.append(caution)

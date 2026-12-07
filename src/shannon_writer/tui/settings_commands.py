@@ -1,8 +1,9 @@
 """/config and /model: the settings seen from inside the harness.
 
 /config shows every setting, its value and where the value came from, then whether each key was
-found. /model shows the three model slots; ``/model <slot> [<provider>] <model>`` changes one in
-the user's config.toml. Both read the settings fresh each time, from the project's folder.
+found. /model shows the three model slots and the reviewer; ``/model <slot> [<provider>]
+<model>`` changes one in the user's config.toml. Both read the settings fresh each time, from the
+project's folder.
 """
 
 from __future__ import annotations
@@ -139,10 +140,38 @@ def model_command(session: Session, args: str) -> None:
     _warn_overrides(session, settings, slot)
 
 
+def review_status(settings: Settings, enabled: bool | None = None) -> str:
+    """One line on review by the second writer (ADR 0017): who reviews, where, or why not.
+
+    ``enabled`` overrides ``review.enabled`` (``shannon run --review`` / ``--no-review``).
+    """
+    on = settings.review.enabled if enabled is None else enabled
+    secondary = settings.writers.secondary
+    if secondary is None:
+        if on:
+            return (
+                "Reviewer: none. Review is on, but no second writer is configured, so runs go "
+                "on without review. Add one with /model secondary <provider> <model>."
+            )
+        return "Reviewer: none (review needs a second writer: /model secondary <provider> <model>)."
+    slot = settings.roles.reviewer
+    model = getattr(settings.writers, slot) or secondary
+    who = f"the {SLOTS.get(slot, slot)}, {model.model} ({model.provider})"
+    if not on:
+        return (
+            f"Reviewer: {who}. Review is off; turn it on with "
+            "'shannon config set review.enabled true' or 'shannon run --review'."
+        )
+    stages = ", ".join(settings.review.stages) or "no stage"
+    rounds = settings.review.rounds
+    return f"Reviewer: {who}. Review is on at {stages}, {rounds} round(s) per stage."
+
+
 def _show_slots(session: Session, settings: Settings) -> None:
     session.output.table(
         ["Slot", "Provider", "Model", "Key (never shown)"], _slot_rows(settings), title="Models"
     )
+    session.output.write(review_status(settings, session.review))
     session.output.write("Change one with /model <slot> [<provider>] <model>.")
 
 
