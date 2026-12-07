@@ -11,3 +11,21 @@ __pycache__/
 *.out
 *.synctex.gz
 *.toc
+
+# Python
+.venv
+__pycache__/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Secrets and per-user state
+.env
+.shannon/
+credentials
+credentials.*
+*.credentials
+credentials.toml
+credentials.json

@@ -1,0 +1,68 @@
+"""Command-line entry point: the ``shannon`` program.
+
+Only the command surface exists so far. Each command prints "Not built yet." and exits with
+code 2 until the task that builds it replaces its stub.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from collections.abc import Sequence
+
+from shannon_writer import __version__
+
+NOT_BUILT_EXIT_CODE = 2
+
+# (name, one-line help). The order here is the order shown by ``shannon --help``.
+COMMANDS: tuple[tuple[str, str], ...] = (
+    ("setup", "choose the writing and scoring models and store their keys"),
+    ("doctor", "check the installation, the settings and the model connections"),
+    ("config", "show or change settings"),
+    ("run", "write a piece from a brief without the interactive screen"),
+    ("check", "verify a finished run against the specification"),
+)
+
+
+def _epilog() -> str:
+    width = max(len(name) for name, _ in COMMANDS)
+    lines = ["commands:", f"  {'(none)':<{width + 2}}start the interactive harness"]
+    lines += [f"  {name:<{width + 2}}{summary}" for name, summary in COMMANDS]
+    lines += ["", "Run 'shannon <command> --help' for the options of one command."]
+    return "\n".join(lines)
+
+
+def not_built_yet() -> int:
+    """Report that a command has no implementation yet."""
+    print("Not built yet.")
+    return NOT_BUILT_EXIT_CODE
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="shannon",
+        usage="shannon [-h] [--version] [<command>] [options]",
+        description="The Shannon Ghostwriter: a harness for LLM-based writing.",
+        epilog=_epilog(),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument("--version", action="version", version=f"shannon {__version__}")
+    subparsers = parser.add_subparsers(dest="command", metavar="<command>", help=argparse.SUPPRESS)
+    for name, summary in COMMANDS:
+        subparsers.add_parser(
+            name,
+            prog=f"shannon {name}",
+            description=summary[0].upper() + summary[1:] + ".",
+        )
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run the program and return its exit code."""
+    build_parser().parse_args(argv)
+    # Every command, and the bare interactive harness, is still a stub.
+    return not_built_yet()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

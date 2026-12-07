@@ -1,0 +1,41 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "shannon-writer"
+version = "0.1.0"
+description = "The Shannon Ghostwriter: a harness for LLM-based writing."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "rich",
+    "prompt_toolkit",
+    "platformdirs",
+    "httpx",
+]
+
+[project.scripts]
+shannon = "shannon_writer.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "ruff",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/shannon_writer"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+# The two papers carry stand-alone scripts that recompute their numbers; they are not the program.
+extend-exclude = ["system-design", "theory"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

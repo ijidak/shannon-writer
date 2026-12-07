@@ -39,3 +39,26 @@ To accomplish this, I do the following:
 
 - [`theory/`](theory/README.md): the paper version of the pleasantness theory, ["An Information-Theoretic Theory of Pleasantness in Art"](theory/information-theoretic-pleasantness.pdf), with its LaTeX source and a script that recomputes its numbers.
 - [`system-design/`](system-design/README.md): the design of the Shannon Ghostwriter as an implementation-independent specification, ["A Harness for LLM-Based Writing"](system-design/shannon-ghostwriter-design-spec.pdf). It applies the theory to a writing harness with a planning mode, an initial draft mode and an editing loop, followed by a final draft.
+
+## The shannon program
+
+**Under construction.** The Python program that implements the specification is being built in `src/shannon_writer/`, and you start it by typing `shannon`. So far only the command surface exists: `shannon --help` lists the commands (none for the interactive harness, `setup`, `doctor`, `config`, `run`, `check`), `shannon --version` prints the version, and every command prints "Not built yet." and exits with code 2. See [`architecture/Architecture.md`](architecture/Architecture.md) for where each component of the specification will live, and [`AGENTS.md`](AGENTS.md) for the rules of the repo.
+
+Install it for development (needs [uv](https://docs.astral.sh/uv/) and Python 3.11 or newer):
+
+```bash
+git clone https://github.com/ijidak/shannon-writer.git
+cd shannon-writer
+uv sync                 # creates .venv and installs the program and its dev tools
+uv run shannon --help
+uv run shannon --version
+```
+
+Run the tests and the linter:
+
+```bash
+uv run pytest
+uv run ruff check
+```
+
+The tests never call a real model or the network.
