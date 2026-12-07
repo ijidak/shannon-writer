@@ -6,10 +6,12 @@ the order RS-6 requires:
 1. **Reorder** (RS-1). Each section's body paragraphs are put in the order with the lowest cost
    (Equation 3): the disjointedness of the link from the section's anchor to its first
    paragraph, between neighbours, and from its last paragraph to the next anchor when there is
-   one. Every link value comes from the pair table. A new order is adopted only if it costs
-   less than the current one. A section of at most ``r_exact`` paragraphs gets the true best
-   order (Held-Karp); a larger one gets a local search that starts from the current order and
-   so never costs more.
+   one. Every link value comes from the pair table. A new order is adopted only if its cost is
+   lower than the current one's by more than ``eps_r``, the reorder margin (ADR 0019; with
+   ``eps_r = 0`` that is the specification's "costs less"). A section of at most ``r_exact``
+   paragraphs gets the true best order (Held-Karp); a larger one gets a local search that starts
+   from the current order and so never costs more. An order the margin holds back is not an
+   operation; the notes say what it would have cost.
 2. **Prune** (RS-2). Every body sentence with a utility of zero or less is removed, except a
    sentence scored as repeating another whose original no longer comes before it. A paragraph
    left with no sentences goes with its last sentence.
@@ -62,7 +64,8 @@ class ReshuffleResult:
     """Everything a reshuffle produced.
 
     ``structure`` and ``operations`` are what ``Restructurer.reshuffle`` returns. ``notes``
-    says, one line each, what the pass declined or deferred: a removal kept back under RS-2, a
+    says, one line each, what the pass declined or deferred: a reorder the margin ``eps_r`` held
+    back (with the cost it would have reached), a removal kept back under RS-2, a
     paragraph too short to divide, a split or merge the thresholds ruled out, the split and
     merge steps skipped. They are meant for ``PassRecord.notes``. ``signal_band`` is
     ``(tau_lo, tau_hi)`` as computed after pruning, or ``None`` when steps 3 and 4 were skipped.
@@ -343,6 +346,15 @@ class _Pass:
                 order = improved_order(start, links, end)
             after = order_cost(order, start, links, end)
             if not after < before - TOLERANCE:
+                continue
+            margin = self.parameters.eps_r
+            if not before - after > margin + TOLERANCE:
+                self.notes.append(
+                    f"Section {section}: kept its order; reordering to "
+                    f"{', '.join(body[i] for i in order)} would lower its cost only from "
+                    f"{before:g} to {after:g}, by {before - after:.6g}, not more than the reorder "
+                    f"margin eps_r = {margin:g}."
+                )
                 continue
             scores = {"section": float(section), "cost_before": before, "cost_after": after}
             for position, index in enumerate(order):

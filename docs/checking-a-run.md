@@ -30,7 +30,7 @@ The exit code is 0 when no check failed, 1 when one did, and 2 when there was no
 | PL-3, RS-5 | Every structure has the brief's headings, in order; every sentence is one the draft or a redraft wrote, with the same text, in its own section |
 | PL-5, PL-6 | Each section's share of planned utility is within `eps_plan` of its share of length; the opening holds at most `rho_open`; every section states its part of the thought |
 | ME-2, ME-3 | Every score of zero or less has a reason; a repeat names a sentence that came before it |
-| RS-1 | Recomputed from the pair table, reordering never raised a section's cost, and a section of at most `r_exact` paragraphs got its cheapest order |
+| RS-1 | Recomputed from the pair table, reordering never raised a section's cost, a section was reordered only when its cost fell by more than `eps_r` (ADR 0019), and a section of at most `r_exact` paragraphs that was reordered got its cheapest order |
 | RS-2 | After pruning no noise sentence is left, except a repeat whose original now comes after it |
 | RS-3, RS-4 | The median and thresholds recomputed; each split at the balancing boundary, each merge with the neighbour of the lower link, and no others |
 | LP-1 to LP-3 | Algorithm 1 walked again over the recorded scores: where it should stop, after how many reshuffles, and with which outcome; all match the record. A pass with a key point still missing and no redraft left must be listed in `run.json` under `carried_on`, must go on to the stability test and the reshuffle, and makes the outcome Partial (ADR 0016) |

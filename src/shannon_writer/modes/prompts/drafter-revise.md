@@ -24,7 +24,10 @@ Rules for the draft:
    establishes the part of the overall thought its entry names.
 5. Keep each section near its length budget in words.
 6. Write in the form the brief names and for the reader it describes.
-7. Separate paragraphs with a blank line. Use lists only where the form calls for them.
+7. Separate paragraphs with a blank line. Write the body as plain paragraphs of sentences. Do
+   not open a paragraph with a bold or italic run-in label (such as "**Clean and dry.**") or
+   with a number ("1.", "2)"); where order matters, say it in words ("First", "Then"). Use a
+   Markdown list only where the form calls for one.
 8. Use facts from the source material where they help. Do not invent statistics or quotations.
 
 Reply with the draft only: no preface, no notes about the changes, no code fences.

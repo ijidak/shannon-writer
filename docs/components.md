@@ -8,7 +8,7 @@ and each part has an architecture decision record (ADR) in [`architecture/adrs/`
 
 ## The Restructurer, from Python
 
-Stage 2 of the edit loop is a library function that the Controller calls in every pass; you can also call it yourself. Given a measured structure, its measurement and the pair table, it reorders each section's paragraphs to the cheapest order, removes noise sentences, divides overloaded paragraphs and joins thin ones, and returns the new structure and the operations it applied. It calls no model and never changes a sentence's text.
+Stage 2 of the edit loop is a library function that the Controller calls in every pass; you can also call it yourself. Given a measured structure, its measurement and the pair table, it reorders each section's paragraphs to the cheapest order (when that lowers the section's cost by more than `eps_r`, ADR 0019), removes noise sentences, divides overloaded paragraphs and joins thin ones, and returns the new structure and the operations it applied. It calls no model and never changes a sentence's text.
 
 ```python
 from shannon_writer.core import Measurement, Parameters

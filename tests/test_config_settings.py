@@ -24,6 +24,7 @@ TABLE_2 = {
     "r_max": 2,
     "t_max": 2,
     "r_exact": 8,
+    "eps_r": 0.3,
     "eps_f": 0.05,
 }
 
@@ -124,6 +125,17 @@ def test_full_order_for_one_setting(write_user_file, write_project_file, monkeyp
     monkeypatch.setenv("SHANNON_PARAM_K_MAX", "8")
     values.append(load_settings().parameters.k_max)
     assert values == [5, 6, 7, 8]
+
+
+def test_the_reorder_margin_is_set_like_any_other_parameter(write_user_file, monkeypatch):
+    """eps_r (ADR 0019): a file sets it, the environment overrides it, and 0 is allowed."""
+    assert load_settings().parameters.eps_r == 0.3
+    write_user_file("[parameters]\neps_r = 0.5\n")
+    assert load_settings().parameters.eps_r == 0.5
+    monkeypatch.setenv("SHANNON_PARAM_EPS_R", "0")
+    settings = load_settings()
+    assert settings.parameters.eps_r == 0
+    assert settings.sources["parameters.eps_r"] == "environment variable SHANNON_PARAM_EPS_R"
 
 
 def test_sources_name_the_file_that_set_each_value(write_user_file, write_project_file):
@@ -514,6 +526,7 @@ def test_a_table_that_is_not_a_table(write_user_file):
             "parameters.r_exact",
             "must be a whole number of 1 or more",
         ),
+        ("[parameters]\neps_r = -0.1\n", "parameters.eps_r", "must be a number of 0 or more"),
         (
             "[parameters]\nwindows = []\n",
             "parameters.windows",

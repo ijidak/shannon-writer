@@ -98,6 +98,7 @@ class Parameters:
     r_max: int
     t_max: int
     r_exact: int
+    eps_r: float
     eps_f: float
 
 

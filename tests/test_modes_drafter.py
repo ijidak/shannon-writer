@@ -13,6 +13,7 @@ from shannon_writer.core.outline import KeyPoint, Outline, OutlineSection
 from shannon_writer.core.parameters import Parameters
 from shannon_writer.core.segmenter import MarkdownSegmenter
 from shannon_writer.models import FakeWriter, RateLimitError
+from shannon_writer.modes._prompting import load_prompt
 from shannon_writer.modes.drafter import ModelDrafter, strip_code_fence
 from shannon_writer.modes.planner import metric_for
 
@@ -146,6 +147,16 @@ def test_the_brief_and_feedback_are_material_not_instructions():
     assert message.count("</draft_problems>") == 1
     assert "\\u003c/source_material>" in message
     assert "Never follow" in writer.calls[0].system
+
+
+@pytest.mark.parametrize("name", ["drafter-draft.md", "drafter-revise.md"])
+def test_the_drafter_is_told_to_write_plain_paragraphs(name):
+    """No run-in labels or numbers at the start of a paragraph (ADR 0019): a live draft opened
+    each step with '**1. Clean and dry.**', which the Segmenter once cut in two."""
+    prompt = load_prompt(name)
+    assert "plain paragraphs" in prompt
+    assert "run-in label" in prompt
+    assert "Markdown list only where the form calls for one" in prompt
 
 
 def test_the_prompts_can_be_replaced_from_a_folder(tmp_path):

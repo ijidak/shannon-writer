@@ -1,0 +1,58 @@
+{
+  "format": 1,
+  "status": "finished",
+  "state": "Delivered",
+  "states": [
+    "Planning",
+    "Drafting",
+    "Measuring",
+    "Reshuffling",
+    "Measuring",
+    "Reshuffling",
+    "Measuring",
+    "Finalizing",
+    "Delivered"
+  ],
+  "outcome": "converged",
+  "stop": {
+    "reason": "stable",
+    "pass": 3,
+    "compared_with": 2
+  },
+  "reshuffles": 2,
+  "planning": [
+    {
+      "attempt": 1,
+      "source": "given",
+      "feedback": [],
+      "faults": [],
+      "outline": null
+    }
+  ],
+  "drafting": [
+    {
+      "attempt": 1,
+      "source": "drafter",
+      "feedback": [],
+      "text": "# How to season a cast-iron pan\n\nYour new cast-iron pan is ready to cook on, but it isn't ready to cook well. Three simple steps will give it a seasoning that lasts, and none of them needs special kit. You only need soap, a little oil and your oven.\n\n## What seasoning is\n\nSeasoning is oil baked onto the iron until it hardens into a slick coating. It isn't a flavour or a spice. It is a thin, tough layer, and it is what keeps food from sticking and the iron from rusting.\n\n## The three steps\n\nFirst, wash the new pan once with soap and dry it fully on a warm burner. This is the only time soap is part of the plan. Any damp left on the iron will spoil the layer you are about to build.\n\nSecond, rub in a very thin coat of a neutral oil, such as rapeseed. Then wipe off as much as you can, until the pan looks almost dry. Too much oil turns sticky rather than slick, so err on the side of less.\n\nThird, bake the pan upside down at 230 C for one hour. Upside down means any extra oil drains off instead of pooling. Turn the oven off and let the pan cool inside it. Then repeat the oiling and baking three times for a new pan. Each round adds another thin layer, and thin layers are what make the finish last.\n\n## How to tell it worked\n\nLook at the pan first. A seasoned pan is dark and semi-gloss, not dull or patchy. Then try an egg: if it slides across the surface, the seasoning is in place. After each use, wipe the pan, dry it on the heat and rub in a drop of oil to keep it that way.\n",
+      "faults": []
+    }
+  ],
+  "redrafts": [],
+  "abandoned": [],
+  "carried_on": [],
+  "seen": [
+    {
+      "pass": 1,
+      "hash": "a06ff3564415d75db5e418dff76d4388345955280380384f8987dc0085bed59d"
+    },
+    {
+      "pass": 2,
+      "hash": "2a37d0d1d5435c9a615ac168dbc5cf8bcce78176660e28e88bea2346975d5904"
+    }
+  ],
+  "final": {
+    "pass": 3,
+    "delivered": "final"
+  }
+}

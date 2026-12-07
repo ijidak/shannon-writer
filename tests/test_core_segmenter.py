@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -440,3 +441,180 @@ def test_the_same_structure_in_another_process_with_another_hash_seed(tmp_path):
         )
         outputs.add(result.stdout)
     assert outputs == {SEG.segment(DRAFT, outline()).to_json()}
+
+
+# ------------------------------------------------------------------------ Markdown emphasis
+# ADR 0019: a sentence never ends inside paired emphasis or code, an enumerator does not end a
+# sentence, a run-in label stays with the sentence it introduces, and an unpaired marker is text.
+
+EMPHASIS_CASES = [
+    # bold, italic and code spans that hold a full stop
+    pytest.param(
+        "Use **one coat. Not two** of oil. Then bake it.",
+        ["Use **one coat. Not two** of oil.", "Then bake it."],
+        id="bold-stars",
+    ),
+    pytest.param(
+        "Use __one coat. Not two__ of oil. Then bake it.",
+        ["Use __one coat. Not two__ of oil.", "Then bake it."],
+        id="bold-underscores",
+    ),
+    pytest.param(
+        "Wipe it *until it looks dry. Really dry* and stop. Then bake it.",
+        ["Wipe it *until it looks dry. Really dry* and stop.", "Then bake it."],
+        id="italic-star",
+    ),
+    pytest.param(
+        "Wipe it _until it looks dry. Really dry_ and stop. Then bake it.",
+        ["Wipe it _until it looks dry. Really dry_ and stop.", "Then bake it."],
+        id="italic-underscore",
+    ),
+    pytest.param(
+        "Type `oven.set(230). Then wait` and leave it. Next, cool it.",
+        ["Type `oven.set(230). Then wait` and leave it.", "Next, cool it."],
+        id="code",
+    ),
+    pytest.param(
+        "It was *done.* Then it cooled.",
+        ["It was *done.*", "Then it cooled."],
+        id="emphasis-closing-a-sentence",
+    ),
+    pytest.param(
+        "Ask *Dr.* Smith. She knows.",
+        ["Ask *Dr.* Smith.", "She knows."],
+        id="abbreviation-in-emphasis",
+    ),
+    pytest.param(
+        "Keep max_value low. Then raise min_value. Done.",
+        ["Keep max_value low.", "Then raise min_value.", "Done."],
+        id="underscores-inside-words",
+    ),
+    # enumerators
+    pytest.param(
+        "1. Wash the pan. 2. Dry it. 3) Oil it.",
+        ["1. Wash the pan.", "2. Dry it.", "3) Oil it."],
+        id="enumerator-alone",
+    ),
+    pytest.param(
+        "a. Wash the pan. b) Dry it.",
+        ["a. Wash the pan.", "b) Dry it."],
+        id="letter-enumerator",
+    ),
+    pytest.param(
+        "**1.** Wash the pan. **2.** Dry it.",
+        ["**1.** Wash the pan.", "**2.** Dry it."],
+        id="enumerator-in-bold",
+    ),
+    # run-in labels
+    pytest.param(
+        "**Clean and dry.** Wash the new pan once.",
+        ["**Clean and dry.** Wash the new pan once."],
+        id="run-in-label",
+    ),
+    pytest.param(
+        "**1. Clean and dry.** Wash the new pan once.",
+        ["**1. Clean and dry.** Wash the new pan once."],
+        id="numbered-run-in-label",
+    ),
+    pytest.param(
+        "1. **Clean and dry.** Wash the new pan once. Then dry it.",
+        ["1. **Clean and dry.** Wash the new pan once.", "Then dry it."],
+        id="enumerator-then-run-in-label",
+    ),
+    pytest.param(
+        "*Oil thinly.* Rub in a thin coat. Wipe off the rest.",
+        ["*Oil thinly.* Rub in a thin coat.", "Wipe off the rest."],
+        id="italic-run-in-label",
+    ),
+    # unpaired markers are ordinary text and swallow nothing
+    pytest.param(
+        "**Clean and dry. Wash the pan. Dry it.",
+        ["**Clean and dry.", "Wash the pan.", "Dry it."],
+        id="unclosed-bold",
+    ),
+    pytest.param(
+        "Wipe it *until dry. Then bake. Then cool.",
+        ["Wipe it *until dry.", "Then bake.", "Then cool."],
+        id="unclosed-italic",
+    ),
+    pytest.param(
+        "Type `oven.set. Then wait. Then cool.",
+        ["Type `oven.set.", "Then wait.", "Then cool."],
+        id="unclosed-code",
+    ),
+    pytest.param(
+        "Clean and dry.** Wash the pan. Then dry it.",
+        ["Clean and dry.** Wash the pan.", "Then dry it."],
+        id="stray-closing-bold",
+    ),
+    pytest.param(
+        r"Rated 4\* by cooks. Then *rated. Again* by more.",
+        [r"Rated 4\* by cooks.", "Then *rated. Again* by more."],
+        id="escaped-marker",
+    ),
+]
+
+
+@pytest.mark.parametrize(("text", "expected"), EMPHASIS_CASES)
+def test_split_sentences_respects_markdown_emphasis(text, expected):
+    assert split_sentences(text) == expected
+
+
+@pytest.mark.parametrize(("text", "expected"), EMPHASIS_CASES)
+def test_emphasis_survives_the_round_trip_through_render(text, expected):
+    """The text follows a first sentence, so a leading "1." is prose, not a list item."""
+    draft = f"# {TITLE}\n\n## {HEADINGS[0]}\n\nStart here. {text}\n\n## {HEADINGS[1]}\n\nThe end.\n"
+    structure = SEG.segment(draft, outline())
+    assert [s.text for s in structure.sentences_of("p2")] == ["Start here.", *expected]
+    rendered = SEG.render(structure)
+    assert SEG.segment(rendered, outline()) == structure
+    assert SEG.render(SEG.segment(rendered, outline())) == rendered
+
+
+def test_a_pruned_run_in_label_goes_with_its_sentence():
+    draft = (
+        f"# {TITLE}\n\n## {HEADINGS[0]}\n\n"
+        "**1. Clean and dry.** Wash the new pan once. Then dry it.\n\n"
+        f"## {HEADINGS[1]}\n\nThe end.\n"
+    )
+    structure = SEG.segment(draft, outline())
+    first = structure.sentences_of("p2")[0]
+    pruned = structure.remove_sentence(first.id)
+    assert SEG.render(pruned).count("*") == 0
+    assert [s.text for s in SEG.segment(SEG.render(pruned), outline()).sentences_of("p2")] == [
+        "Then dry it."
+    ]
+
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+
+
+def _unpaired_edge(sentence: str) -> bool:
+    """True when the sentence starts or ends with an emphasis marker that has no partner in it."""
+    bold = sentence.count("**") + sentence.count("__")
+    single = sentence.replace("**", "").replace("__", "")
+    italic = single.count("*") + single.count("_")
+    starts = sentence[:1] in "*_"
+    ends = sentence.rstrip(".!?")[-1:] in "*_"
+    return (starts or ends) and (bold % 2 == 1 or italic % 2 == 1)
+
+
+def test_a_real_draft_with_numbered_run_in_labels_has_no_split_emphasis():
+    """A live run's draft (made-up text): '**1. Clean and dry.**' was cut after '**1.'."""
+    draft = (FIXTURES / "emphasis-run-in-labels-draft.md").read_text(encoding="utf-8")
+    headings = ("What seasoning is", "The three steps", "How to tell it worked")
+    structure = SEG.segment(draft, outline("How to season a cast-iron pan", headings))
+    texts = [s.text for s in structure.sentences]
+    assert not [t for t in texts if _unpaired_edge(t)]
+    assert (
+        "**1. Clean and dry.** Wash the new pan once with soap and water to remove any "
+        "factory residue." in texts
+    )
+    assert (
+        "**3. Bake and repeat.** Put the pan upside down in the oven at 230 C for one "
+        "hour." in texts
+    )
+    assert (
+        SEG.segment(SEG.render(structure), outline("How to season a cast-iron pan", headings))
+        == structure
+    )

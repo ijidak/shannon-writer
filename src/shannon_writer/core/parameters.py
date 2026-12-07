@@ -2,6 +2,8 @@
 
 The field names are fixed. The settings file uses the same names, so ``Parameters.from_dict``
 can read its ``parameters`` section directly.
+
+One value is not in Table 2: ``eps_r``, the reorder margin, an addition recorded in ADR 0019.
 """
 
 from __future__ import annotations
@@ -45,6 +47,9 @@ class Parameters(JsonRecord):
     """Largest number of retries of a failed request (IF-4)."""
     r_exact: int = 8
     """Largest section for which the best paragraph order is required (RS-1)."""
+    eps_r: float = 0.3
+    """Reorder margin: a section takes a new order only if its cost falls by more than this
+    (RS-1). Not in Table 2 (ADR 0019); 0 gives the specification's rule exactly."""
     eps_f: float = 0.05
     """Tolerance of the final check (FD-4)."""
 
@@ -54,7 +59,7 @@ class Parameters(JsonRecord):
     def problems(self) -> list[str]:
         """Return one line per value that is out of range; an empty list means all are usable."""
         found: list[str] = []
-        for name in ("eps_plan", "eps_d", "eps_gamma", "eps_f"):
+        for name in ("eps_plan", "eps_d", "eps_gamma", "eps_f", "eps_r"):
             if getattr(self, name) < 0:
                 found.append(f"{name} must not be negative")
         if not 0 < self.rho_open <= 1:
@@ -82,3 +87,14 @@ class Parameters(JsonRecord):
         """Build parameters from a mapping. Missing keys take the default; unknown keys raise."""
         reject_unknown_keys(data, tuple(f.name for f in fields(cls)), "parameters")
         return cls(**data)
+
+    @classmethod
+    def from_record(cls, data: Mapping[str, Any]) -> Self:
+        """Build the parameters a run record was made with (its ``parameters.json``).
+
+        As ``from_dict``, except that a record written before the reorder margin existed has no
+        ``eps_r`` and was made without one, so its ``eps_r`` is 0, not the default (ADR 0019).
+        """
+        if "eps_r" not in data:
+            data = {**data, "eps_r": 0.0}
+        return cls.from_dict(data)

@@ -260,6 +260,15 @@ SPECS: tuple[SettingSpec, ...] = (
         minimum=1,
     ),
     SettingSpec(
+        "parameters.eps_r",
+        FLOAT,
+        "Reorder margin: a section is reordered only if its total disjointedness falls by more "
+        "than this (epsilon_R; not in the specification's Table 2, see ADR 0019). 0 reorders on "
+        "any fall, as the specification says.",
+        "0.3",
+        0,
+    ),
+    SettingSpec(
         "parameters.eps_f",
         FLOAT,
         "Tolerance of the final check (epsilon_F).",

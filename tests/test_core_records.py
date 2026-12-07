@@ -132,13 +132,24 @@ def test_parameters_have_the_names_and_defaults_of_table_2():
         "r_max": 2,
         "t_max": 2,
         "r_exact": 8,
+        "eps_r": 0.3,
         "eps_f": 0.05,
     }
     assert [f.name for f in fields(Parameters)] == [
         "eps_plan", "rho_open", "theta_lo", "theta_hi", "delta_lo", "delta_hi", "windows",
-        "eps_d", "eps_gamma", "nu_max", "k_max", "r_max", "t_max", "r_exact", "eps_f",
+        "eps_d", "eps_gamma", "nu_max", "k_max", "r_max", "t_max", "r_exact", "eps_r", "eps_f",
     ]  # fmt: skip
     assert Parameters().problems() == []
+
+
+def test_the_reorder_margin_is_an_addition_to_table_2():
+    """eps_r is not in Table 2 (ADR 0019): 0.3 by default, 0 for a record made before it."""
+    assert Parameters().eps_r == 0.3
+    assert Parameters(eps_r=-0.1).problems() == ["eps_r must not be negative"]
+    older = {k: v for k, v in Parameters().to_dict().items() if k != "eps_r"}
+    assert Parameters.from_record(older).eps_r == 0
+    assert Parameters.from_record({**older, "eps_r": 0.5}).eps_r == 0.5
+    assert Parameters.from_dict(older).eps_r == 0.3
 
 
 def test_parameters_from_a_settings_section():

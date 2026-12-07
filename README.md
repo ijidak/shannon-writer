@@ -300,7 +300,7 @@ The settings you are most likely to want:
 | `parameters.k_max` | `SHANNON_PARAM_K_MAX` | The most reshuffles in the edit loop (default 5) |
 | `SHANNON_CONFIG_DIR` | | Use this folder for `config.toml` and `credentials.toml` |
 
-A settings file holds only the name of the environment variable that holds a key, never the key. Keys are looked up in the environment first, then in `credentials.toml` (`chmod 600`; `shannon setup` makes it that way). The full reference, with all 33 settings and their environment variables, the other tuning values of the specification's Table 2, and an example file, is in [`docs/settings.md`](docs/settings.md).
+A settings file holds only the name of the environment variable that holds a key, never the key. Keys are looked up in the environment first, then in `credentials.toml` (`chmod 600`; `shannon setup` makes it that way). The full reference, with all 34 settings and their environment variables, the other tuning values of the specification's Table 2, and an example file, is in [`docs/settings.md`](docs/settings.md).
 
 ## Providers
 

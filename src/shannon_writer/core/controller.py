@@ -1421,7 +1421,7 @@ class RunRecord:
             folder=folder,
             journal=journal,
             brief=Brief.from_dict(read(BRIEF_FILE)),
-            parameters=Parameters.from_dict(read(PARAMETERS_FILE)),
+            parameters=Parameters.from_record(read(PARAMETERS_FILE)),
             outline=None if outline is None else Outline.from_dict(outline),
             passes=tuple(PassRecord.load_json(path) for path in paths),
             report=None if report is None else Report.from_dict(report),

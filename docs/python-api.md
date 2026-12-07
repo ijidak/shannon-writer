@@ -62,7 +62,9 @@ print(segmenter.render(work))              # Markdown; segmenting it again gives
 - A paragraph is a block of lines between blank lines; wrapped lines are joined with a space.
   `#` lines are the title and headings. A list, or indented text, continues the paragraph above.
 - A list item is one sentence, marker included. Other text is split at `.`, `!` and `?` with
-  rules for abbreviations, decimals, initials, quotes, ellipses and web addresses.
+  rules for abbreviations, decimals, initials, quotes, ellipses and web addresses. A sentence
+  never ends inside `**bold**`, `*italic*` or `` `code` ``, and a run-in label such as
+  "**1. Clean and dry.** Wash the pan." stays with its sentence (ADR 0019).
 - If the title or the headings are not the outline's, in its order, `segment` raises
   `HeadingFault`; its `faults` name every problem ("the heading 'X' is missing; it comes after
   'Y'"). ADR [0007](../architecture/adrs/0007-segmenter-paragraphs-and-sentences.md) has the rules.

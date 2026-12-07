@@ -1,0 +1,381 @@
+{
+  "pass": 3,
+  "delivered": "final",
+  "text": "# How to season a cast-iron pan\n\nYour new cast-iron pan is ready to cook on, but it isn't ready to cook well. Three simple steps will give it a seasoning that lasts, and none of them needs special kit. You only need soap, a little oil and your oven.\n\n## What seasoning is\n\nSeasoning is oil baked onto the iron until it hardens into a slick coating. It is a thin, tough layer, and it is what keeps food from sticking and the iron from rusting.\n\n## The three steps\n\nFirst, wash the new pan once with soap and dry it fully on a warm burner. Any damp left on the iron will spoil the layer you are about to build.\n\nSecond, rub in a very thin coat of a neutral oil, such as rapeseed. Then wipe off as much as you can, until the pan looks almost dry.\n\nAfter the hour, turn the oven off and let the pan cool inside it. Then repeat the oiling and baking three times for a new pan. Each round adds another thin layer, and thin layers are what make the finish last.\n\nThird, bake the pan upside down at 230 C for one hour. Upside down means any extra oil drains off instead of pooling.\n\n## How to tell it worked\n\nA seasoned pan is dark and semi-gloss, not dull or patchy. To test it, try an egg: if it slides across the surface, the seasoning is in place.\n",
+  "measurement": {
+    "structure": {
+      "sentences": [
+        {
+          "id": "s1",
+          "text": "How to season a cast-iron pan",
+          "score": {
+            "utility": 1,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": []
+          }
+        },
+        {
+          "id": "s2",
+          "text": "Your new cast-iron pan is ready to cook on, but it isn't ready to cook well.",
+          "score": {
+            "utility": 1,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": []
+          }
+        },
+        {
+          "id": "s3",
+          "text": "Three simple steps will give it a seasoning that lasts, and none of them needs special kit.",
+          "score": {
+            "utility": 3,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": [
+              "k0.1"
+            ]
+          }
+        },
+        {
+          "id": "s4",
+          "text": "You only need soap, a little oil and your oven.",
+          "score": {
+            "utility": 2,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": []
+          }
+        },
+        {
+          "id": "s5",
+          "text": "What seasoning is",
+          "score": {
+            "utility": 1,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": []
+          }
+        },
+        {
+          "id": "s6",
+          "text": "Seasoning is oil baked onto the iron until it hardens into a slick coating.",
+          "score": {
+            "utility": 3,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": [
+              "k1.1"
+            ]
+          }
+        },
+        {
+          "id": "s7",
+          "text": "It is a thin, tough layer, and it is what keeps food from sticking and the iron from rusting.",
+          "score": {
+            "utility": 2,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": []
+          }
+        },
+        {
+          "id": "s8",
+          "text": "The three steps",
+          "score": {
+            "utility": 1,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": []
+          }
+        },
+        {
+          "id": "s9",
+          "text": "First, wash the new pan once with soap and dry it fully on a warm burner.",
+          "score": {
+            "utility": 3,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": [
+              "k2.1"
+            ]
+          }
+        },
+        {
+          "id": "s10",
+          "text": "Any damp left on the iron will spoil the layer you are about to build.",
+          "score": {
+            "utility": 2,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": []
+          }
+        },
+        {
+          "id": "s11",
+          "text": "Second, rub in a very thin coat of a neutral oil, such as rapeseed.",
+          "score": {
+            "utility": 3,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": []
+          }
+        },
+        {
+          "id": "s12",
+          "text": "Then wipe off as much as you can, until the pan looks almost dry.",
+          "score": {
+            "utility": 2,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": [
+              "k2.2"
+            ]
+          }
+        },
+        {
+          "id": "s13",
+          "text": "After the hour, turn the oven off and let the pan cool inside it.",
+          "score": {
+            "utility": 2,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": []
+          }
+        },
+        {
+          "id": "s14",
+          "text": "Then repeat the oiling and baking three times for a new pan.",
+          "score": {
+            "utility": 2,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": []
+          }
+        },
+        {
+          "id": "s15",
+          "text": "Each round adds another thin layer, and thin layers are what make the finish last.",
+          "score": {
+            "utility": 2,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": []
+          }
+        },
+        {
+          "id": "s16",
+          "text": "Third, bake the pan upside down at 230 C for one hour.",
+          "score": {
+            "utility": 3,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": [
+              "k2.3"
+            ]
+          }
+        },
+        {
+          "id": "s17",
+          "text": "Upside down means any extra oil drains off instead of pooling.",
+          "score": {
+            "utility": 2,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": []
+          }
+        },
+        {
+          "id": "s18",
+          "text": "How to tell it worked",
+          "score": {
+            "utility": 1,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": []
+          }
+        },
+        {
+          "id": "s19",
+          "text": "A seasoned pan is dark and semi-gloss, not dull or patchy.",
+          "score": {
+            "utility": 2,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": [
+              "k3.1"
+            ]
+          }
+        },
+        {
+          "id": "s20",
+          "text": "To test it, try an egg: if it slides across the surface, the seasoning is in place.",
+          "score": {
+            "utility": 2,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": []
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "p0",
+          "kind": "title",
+          "section": 0,
+          "start": 0,
+          "stop": 1,
+          "disjointedness": 1.0
+        },
+        {
+          "id": "p1",
+          "kind": "body",
+          "section": 0,
+          "start": 1,
+          "stop": 4,
+          "disjointedness": 0.5
+        },
+        {
+          "id": "p2",
+          "kind": "heading",
+          "section": 1,
+          "start": 4,
+          "stop": 5,
+          "disjointedness": 0.2
+        },
+        {
+          "id": "p3",
+          "kind": "body",
+          "section": 1,
+          "start": 5,
+          "stop": 7,
+          "disjointedness": 0.1
+        },
+        {
+          "id": "p4",
+          "kind": "heading",
+          "section": 2,
+          "start": 7,
+          "stop": 8,
+          "disjointedness": 0.6
+        },
+        {
+          "id": "p5",
+          "kind": "body",
+          "section": 2,
+          "start": 8,
+          "stop": 10,
+          "disjointedness": 0.4
+        },
+        {
+          "id": "p6",
+          "kind": "body",
+          "section": 2,
+          "start": 10,
+          "stop": 12,
+          "disjointedness": 0.3
+        },
+        {
+          "id": "p7",
+          "kind": "body",
+          "section": 2,
+          "start": 12,
+          "stop": 15,
+          "disjointedness": 0.7
+        },
+        {
+          "id": "p8",
+          "kind": "body",
+          "section": 2,
+          "start": 15,
+          "stop": 17,
+          "disjointedness": 0.3
+        },
+        {
+          "id": "p9",
+          "kind": "heading",
+          "section": 3,
+          "start": 17,
+          "stop": 18,
+          "disjointedness": 0.3
+        },
+        {
+          "id": "p10",
+          "kind": "body",
+          "section": 3,
+          "start": 18,
+          "stop": 20,
+          "disjointedness": 0.1
+        }
+      ]
+    },
+    "paragraph_signal": {
+      "p1": 6.0,
+      "p3": 5.0,
+      "p5": 5.0,
+      "p6": 5.0,
+      "p7": 6.0,
+      "p8": 5.0,
+      "p10": 4.0
+    },
+    "total_signal": 36.0,
+    "total_disjointedness": 4.5,
+    "mean_disjointedness": 0.4090909090909091,
+    "noise_count": 0,
+    "signal_smoothness": 0.12422599874998831,
+    "windowed_signal": {
+      "3": [
+        2.0,
+        2.6666666666666665,
+        2.3333333333333335,
+        2.6666666666666665,
+        2.3333333333333335,
+        2.6666666666666665,
+        2.3333333333333335,
+        2.3333333333333335,
+        2.0,
+        2.0,
+        2.3333333333333335,
+        2.3333333333333335,
+        2.3333333333333335,
+        2.0
+      ],
+      "9": [
+        2.3333333333333335,
+        2.4444444444444446,
+        2.3333333333333335,
+        2.3333333333333335,
+        2.3333333333333335,
+        2.3333333333333335,
+        2.2222222222222223,
+        2.2222222222222223
+      ]
+    },
+    "cumulative_utility": [
+      1.0,
+      4.0,
+      6.0,
+      9.0,
+      11.0,
+      14.0,
+      16.0,
+      19.0,
+      21.0,
+      23.0,
+      25.0,
+      27.0,
+      30.0,
+      32.0,
+      34.0,
+      36.0
+    ],
+    "missing_key_points": [],
+    "signal_band": [
+      2.5,
+      10.0
+    ],
+    "outside_signal_band": [],
+    "outside_disjointedness_band": []
+  },
+  "notes": []
+}

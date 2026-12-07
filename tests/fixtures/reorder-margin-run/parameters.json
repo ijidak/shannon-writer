@@ -1,0 +1,20 @@
+{
+  "eps_plan": 0.1,
+  "rho_open": 0.2,
+  "theta_lo": 0.5,
+  "theta_hi": 2.0,
+  "delta_lo": 0.1,
+  "delta_hi": 0.7,
+  "windows": [
+    3,
+    9
+  ],
+  "eps_d": 0.02,
+  "eps_gamma": 0.05,
+  "nu_max": 0,
+  "k_max": 5,
+  "r_max": 2,
+  "t_max": 2,
+  "r_exact": 8,
+  "eps_f": 0.05
+}

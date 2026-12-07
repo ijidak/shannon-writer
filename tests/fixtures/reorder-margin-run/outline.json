@@ -1,0 +1,88 @@
+{
+  "metric": {
+    "statement": "Progress means moving this reader toward their goal: Be able to season a new cast-iron pan correctly the first time. A sentence counts only for information that is new to this reader and advances that goal, weighed against the attention it costs to read. What the reader wants to know as they read is what counts: What seasoning actually is, exactly what to do, and how to tell it worked. Information the reader already knows does not count: What a cast-iron pan is, and that people say it must be seasoned. Nor does a sentence that is off the subject or repeats an earlier sentence of the work.",
+    "scale": [
+      {
+        "value": -1,
+        "meaning": "nothing new toward the goal: off the subject, a repeat, or already known"
+      },
+      {
+        "value": 0,
+        "meaning": "almost nothing new: a vague, generic or filler remark"
+      },
+      {
+        "value": 1,
+        "meaning": "sets up or supports a goal-relevant point"
+      },
+      {
+        "value": 2,
+        "meaning": "one new goal-relevant fact, step or reason"
+      },
+      {
+        "value": 3,
+        "meaning": "a major new point toward the goal, such as a key point of the outline"
+      }
+    ],
+    "version": "metric-007b798e853e"
+  },
+  "sections": [
+    {
+      "heading": "How to season a cast-iron pan",
+      "thought_part": "The promise: three simple steps will give a new pan a lasting seasoning.",
+      "key_points": [
+        {
+          "id": "k0.1",
+          "statement": "Three simple steps will give your new cast-iron pan a seasoning that lasts.",
+          "weight": 1.0
+        }
+      ],
+      "length_budget": 30
+    },
+    {
+      "heading": "What seasoning is",
+      "thought_part": "Seasoning is a thin layer of baked-on oil that hardens into a slick coating, which tells the reader what they are building.",
+      "key_points": [
+        {
+          "id": "k1.1",
+          "statement": "Seasoning is oil baked onto the iron until it hardens into a slick coating",
+          "weight": 3.0
+        }
+      ],
+      "length_budget": 55
+    },
+    {
+      "heading": "The three steps",
+      "thought_part": "Three simple steps build the layer: clean and dry, oil thinly, then bake and repeat.",
+      "key_points": [
+        {
+          "id": "k2.1",
+          "statement": "Wash the new pan once and dry it fully on a warm burner",
+          "weight": 2.0
+        },
+        {
+          "id": "k2.2",
+          "statement": "Rub in a very thin coat of oil and wipe off the excess, because too much turns sticky",
+          "weight": 3.0
+        },
+        {
+          "id": "k2.3",
+          "statement": "Bake upside down at 230 C for an hour, cool in the oven, and repeat three times",
+          "weight": 4.0
+        }
+      ],
+      "length_budget": 160
+    },
+    {
+      "heading": "How to tell it worked",
+      "thought_part": "The result is checked by sight and by an egg test, which confirms the lasting seasoning is in place.",
+      "key_points": [
+        {
+          "id": "k3.1",
+          "statement": "A seasoned pan looks dark and semi-gloss, and an egg slides on it",
+          "weight": 3.0
+        }
+      ],
+      "length_budget": 55
+    }
+  ]
+}

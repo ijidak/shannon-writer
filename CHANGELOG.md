@@ -4,6 +4,20 @@ All notable changes to Shannon Writer are listed here, newest first. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). To upgrade, see
 [Upgrade and uninstall](README.md#upgrade-and-uninstall) in the README.
 
+## Unreleased
+
+### Changed
+
+- Bold, italic and code text is no longer cut in the middle of a sentence. A step that opens
+  with a bold label ("**1. Clean and dry.** Wash the pan.") stays one sentence, so a pruned
+  sentence no longer leaves a stray `**` in the final text. The Drafter is also asked to write
+  plain paragraphs, without bold labels or numbers at their start.
+- A new setting, `parameters.eps_r` (default 0.3): the edit loop reorders a section's paragraphs
+  only when that lowers the section's disjointedness by more than this, so a difference within
+  the scoring model's own variation no longer moves the text. Set it to 0 for the
+  specification's rule. `shannon check` uses the value recorded with each run, and 0 for older
+  runs.
+
 ## 0.1.0 - 2026-12-07
 
 The first version: a program that implements the design specification
