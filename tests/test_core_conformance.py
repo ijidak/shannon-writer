@@ -8,6 +8,7 @@ applicable", not a failure. Nothing here calls a model.
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -24,8 +25,8 @@ from shannon_writer.core import (
     WritingFault,
 )
 from shannon_writer.core.conformance import CHECKS, Status, check_record
-from shannon_writer.core.controller import FinalDraft
-from shannon_writer.core.restructurer import reshuffle
+from shannon_writer.core.controller import FinalDraft, RunRecord
+from shannon_writer.core.restructurer import reshuffle, reshuffle_in_detail
 from test_core_controller import CLEAN, PADDED, CancelAfter, flipping_links, one_filler_at_a_time
 
 NAMES = [check.name for check in CHECKS]
@@ -245,7 +246,7 @@ def test_a_worse_order_is_caught_by_the_reorder_check(worked):
     assert {"reorder", "replay"} <= failed(worked)
     (reorder,) = [c for c in check_record(worked).checks if c.name == "reorder"]
     assert "expected the lowest cost, 1.9" in reorder.findings[0].line()
-    assert "found 3" in reorder.findings[0].line()
+    assert "found the order kept at 3" in reorder.findings[0].line()
 
 
 def test_a_noise_sentence_left_in_is_caught_by_the_prune_check(worked):
@@ -441,6 +442,7 @@ def _cycle(second_pass_link):
             folder,
             drafter=fakes.ScriptedDrafter([CLEAN]),
             measurer=fakes.ScriptedMeasurer(link=flipping_links(second_pass_link)),
+            parameters=Parameters(eps_r=0),
         )
 
     return make
@@ -576,6 +578,77 @@ def test_a_large_section_is_held_only_to_no_rise(tmp_path):
     folder = tmp_path / "run"
     runs.worked_run(folder, parameters=parameters, measurer=runs.WorkedMeasurer(parameters))
     assert failed(folder) == set(), describe_failures(folder)
+
+
+# ========================================================== the reorder margin (ADR 0019)
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+
+
+def test_a_section_held_back_by_the_margin_passes_rs_1(tmp_path):
+    # The worked example's section 1 falls from 3.0 to 1.9. With a margin of 1.2 it keeps its
+    # order, which the reorder check accepts because the best order is within eps_r.
+    parameters = Parameters(eps_r=1.2)
+    folder = tmp_path / "run"
+    runs.worked_run(folder, parameters=parameters, measurer=runs.WorkedMeasurer(parameters))
+    assert failed(folder) == set(), describe_failures(folder)
+    assert runs.read(folder, "parameters.json")["eps_r"] == 1.2
+    (reorder,) = [c for c in check_record(folder).checks if c.name == "reorder"]
+    assert "Held back by the margin: pass 1, section 1 kept its order at 3" in reorder.summary
+    first = runs.read(folder, "passes/pass-001.json")
+    assert not [o for o in first["operations"] if o["kind"] == "move"]
+    assert any("kept its order" in note and "1.9" in note for note in first["notes"])
+
+
+def test_a_reorder_on_a_fall_within_the_recorded_margin_fails_rs_1(worked):
+    # The worked example reordered section 1 (3.0 -> 1.9). Recorded as made with a margin of
+    # 1.2, that move is one the margin forbids.
+    runs.edit(worked, "parameters.json", lambda data: {**data, "eps_r": 1.2})
+    assert {"reorder", "replay"} <= failed(worked)
+    (reorder,) = [c for c in check_record(worked).checks if c.name == "reorder"]
+    assert reorder.findings[0].where == "pass 1, section 1"
+    assert "eps_r = 1.2 less than 3" in reorder.findings[0].expected
+
+
+def test_a_real_run_that_reordered_on_a_fall_of_0_1(tmp_path):
+    """A live run (made-up text, record copied into tests/fixtures): in pass 2 the reorder step
+    swapped the halves of a divided paragraph because section 2's cost fell from 1.8 to 1.7.
+
+    The record was made before the margin existed, so it has no eps_r and is checked with a
+    margin of 0: it conforms. Recorded with the default margin, RS-1 rejects that move.
+    """
+    source = FIXTURES / "reorder-margin-run"
+    folder = tmp_path / "run"
+    shutil.copytree(source, folder)
+    assert "eps_r" not in runs.read(folder, "parameters.json")
+
+    as_recorded = check_record(folder)
+    assert as_recorded.conforms, describe_failures(folder)
+    (reorder,) = [c for c in as_recorded.checks if c.name == "reorder"]
+    assert reorder.status is Status.PASS
+    assert "eps_r = 0 " in reorder.summary
+    second = runs.read(folder, "passes/pass-002.json")
+    (move,) = second["operations"]
+    assert move["scores"] == {"section": 2.0, "cost_before": 1.8, "cost_after": 1.7}
+
+    # Under the new rule, with the default margin of 0.3, the Restructurer keeps the order...
+    record = RunRecord.load(folder)
+    entry = next(p for p in record.passes if p.number == 2)
+    result = reshuffle_in_detail(entry.structure, entry.measurement, entry.pair_table, Parameters())
+    assert not [o for o in result.operations if o.kind.value == "move"]
+    assert any(
+        note.startswith("Section 2: kept its order") and "1.7" in note for note in result.notes
+    )
+
+    # ...and RS-1 says the recorded move breaks it.
+    runs.edit(folder, "parameters.json", lambda data: {**data, "eps_r": Parameters().eps_r})
+    checks = {c.name: c for c in check_record(folder).checks}
+    assert checks["reorder"].status is Status.FAIL
+    assert [f.where for f in checks["reorder"].findings] == ["pass 2, section 2"]
+    finding = checks["reorder"].findings[0]
+    assert "eps_r = 0.3 less than 1.8" in finding.expected
+    assert finding.found == "a new order costing 1.7"
+    assert checks["replay"].status is Status.FAIL  # GL-2: the Restructurer now keeps the order
 
 
 def test_missing_scores_are_reported_not_raised(worked):

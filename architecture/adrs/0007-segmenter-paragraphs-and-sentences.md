@@ -70,3 +70,12 @@ item stays a list item when the structure is written back, and how sentences are
   given any special treatment.
 - Changing the rules changes how existing drafts split. Any change must keep the tests passing
   and should be recorded here.
+
+## Changed by ADR 0019
+
+The sentence rules of point 4 now read Markdown emphasis and code. A sentence never ends inside
+a pair of `**`, `__`, `*`, `_` or backticks; a closing marker may follow the end punctuation, as
+a closing quote may; an enumerator at the start of a sentence ("1.", "2)", "a.", "**1.**") does
+not end it; and a run-in label ("**1. Clean and dry.** Wash the pan.") stays with the sentence
+it introduces. An unpaired marker is ordinary text. A live draft whose steps opened with
+"**1. Clean and dry.**" had been cut after "**1.", and the pruned text kept a stray "**".

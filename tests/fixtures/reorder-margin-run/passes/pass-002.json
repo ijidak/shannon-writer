@@ -1,0 +1,525 @@
+{
+  "number": 2,
+  "measurement": {
+    "structure": {
+      "sentences": [
+        {
+          "id": "s1",
+          "text": "How to season a cast-iron pan",
+          "score": {
+            "utility": 1,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": []
+          }
+        },
+        {
+          "id": "s2",
+          "text": "Your new cast-iron pan is ready to cook on, but it isn't ready to cook well.",
+          "score": {
+            "utility": 1,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": []
+          }
+        },
+        {
+          "id": "s3",
+          "text": "Three simple steps will give it a seasoning that lasts, and none of them needs special kit.",
+          "score": {
+            "utility": 3,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": [
+              "k0.1"
+            ]
+          }
+        },
+        {
+          "id": "s4",
+          "text": "You only need soap, a little oil and your oven.",
+          "score": {
+            "utility": 2,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": []
+          }
+        },
+        {
+          "id": "s5",
+          "text": "What seasoning is",
+          "score": {
+            "utility": 1,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": []
+          }
+        },
+        {
+          "id": "s6",
+          "text": "Seasoning is oil baked onto the iron until it hardens into a slick coating.",
+          "score": {
+            "utility": 3,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": [
+              "k1.1"
+            ]
+          }
+        },
+        {
+          "id": "s8",
+          "text": "It is a thin, tough layer, and it is what keeps food from sticking and the iron from rusting.",
+          "score": {
+            "utility": 2,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": []
+          }
+        },
+        {
+          "id": "s9",
+          "text": "The three steps",
+          "score": {
+            "utility": 1,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": []
+          }
+        },
+        {
+          "id": "s10",
+          "text": "First, wash the new pan once with soap and dry it fully on a warm burner.",
+          "score": {
+            "utility": 3,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": [
+              "k2.1"
+            ]
+          }
+        },
+        {
+          "id": "s12",
+          "text": "Any damp left on the iron will spoil the layer you are about to build.",
+          "score": {
+            "utility": 2,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": []
+          }
+        },
+        {
+          "id": "s13",
+          "text": "Second, rub in a very thin coat of a neutral oil, such as rapeseed.",
+          "score": {
+            "utility": 3,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": []
+          }
+        },
+        {
+          "id": "s14",
+          "text": "Then wipe off as much as you can, until the pan looks almost dry.",
+          "score": {
+            "utility": 2,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": [
+              "k2.2"
+            ]
+          }
+        },
+        {
+          "id": "s16",
+          "text": "Third, bake the pan upside down at 230 C for one hour.",
+          "score": {
+            "utility": 2,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": [
+              "k2.3"
+            ]
+          }
+        },
+        {
+          "id": "s17",
+          "text": "Upside down means any extra oil drains off instead of pooling.",
+          "score": {
+            "utility": 2,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": []
+          }
+        },
+        {
+          "id": "s18",
+          "text": "Turn the oven off and let the pan cool inside it.",
+          "score": {
+            "utility": 2,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": []
+          }
+        },
+        {
+          "id": "s19",
+          "text": "Then repeat the oiling and baking three times for a new pan.",
+          "score": {
+            "utility": 2,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": []
+          }
+        },
+        {
+          "id": "s20",
+          "text": "Each round adds another thin layer, and thin layers are what make the finish last.",
+          "score": {
+            "utility": 1,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": []
+          }
+        },
+        {
+          "id": "s21",
+          "text": "How to tell it worked",
+          "score": {
+            "utility": 1,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": []
+          }
+        },
+        {
+          "id": "s23",
+          "text": "A seasoned pan is dark and semi-gloss, not dull or patchy.",
+          "score": {
+            "utility": 2,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": [
+              "k3.1"
+            ]
+          }
+        },
+        {
+          "id": "s24",
+          "text": "Then try an egg: if it slides across the surface, the seasoning is in place.",
+          "score": {
+            "utility": 2,
+            "reason": "signal",
+            "repeats": null,
+            "key_points": []
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "p0",
+          "kind": "title",
+          "section": 0,
+          "start": 0,
+          "stop": 1,
+          "disjointedness": 1.0
+        },
+        {
+          "id": "p1",
+          "kind": "body",
+          "section": 0,
+          "start": 1,
+          "stop": 4,
+          "disjointedness": 0.5
+        },
+        {
+          "id": "p2",
+          "kind": "heading",
+          "section": 1,
+          "start": 4,
+          "stop": 5,
+          "disjointedness": 0.2
+        },
+        {
+          "id": "p3",
+          "kind": "body",
+          "section": 1,
+          "start": 5,
+          "stop": 7,
+          "disjointedness": 0.1
+        },
+        {
+          "id": "p4",
+          "kind": "heading",
+          "section": 2,
+          "start": 7,
+          "stop": 8,
+          "disjointedness": 0.6
+        },
+        {
+          "id": "p5",
+          "kind": "body",
+          "section": 2,
+          "start": 8,
+          "stop": 10,
+          "disjointedness": 0.4
+        },
+        {
+          "id": "p6",
+          "kind": "body",
+          "section": 2,
+          "start": 10,
+          "stop": 12,
+          "disjointedness": 0.3
+        },
+        {
+          "id": "p7.1",
+          "kind": "body",
+          "section": 2,
+          "start": 12,
+          "stop": 14,
+          "disjointedness": 0.2
+        },
+        {
+          "id": "p7.2",
+          "kind": "body",
+          "section": 2,
+          "start": 14,
+          "stop": 17,
+          "disjointedness": 0.3
+        },
+        {
+          "id": "p8",
+          "kind": "heading",
+          "section": 3,
+          "start": 17,
+          "stop": 18,
+          "disjointedness": 0.6
+        },
+        {
+          "id": "p9",
+          "kind": "body",
+          "section": 3,
+          "start": 18,
+          "stop": 20,
+          "disjointedness": 0.1
+        }
+      ]
+    },
+    "paragraph_signal": {
+      "p1": 6.0,
+      "p3": 5.0,
+      "p5": 5.0,
+      "p6": 5.0,
+      "p7.1": 4.0,
+      "p7.2": 5.0,
+      "p9": 4.0
+    },
+    "total_signal": 34.0,
+    "total_disjointedness": 4.3,
+    "mean_disjointedness": 0.3909090909090909,
+    "noise_count": 0,
+    "signal_smoothness": 0.13153341044116412,
+    "windowed_signal": {
+      "3": [
+        2.0,
+        2.6666666666666665,
+        2.3333333333333335,
+        2.6666666666666665,
+        2.3333333333333335,
+        2.6666666666666665,
+        2.3333333333333335,
+        2.3333333333333335,
+        2.0,
+        2.0,
+        2.0,
+        1.6666666666666667,
+        1.6666666666666667,
+        1.6666666666666667
+      ],
+      "9": [
+        2.3333333333333335,
+        2.4444444444444446,
+        2.3333333333333335,
+        2.3333333333333335,
+        2.2222222222222223,
+        2.111111111111111,
+        2.0,
+        2.0
+      ]
+    },
+    "cumulative_utility": [
+      1.0,
+      4.0,
+      6.0,
+      9.0,
+      11.0,
+      14.0,
+      16.0,
+      19.0,
+      21.0,
+      23.0,
+      25.0,
+      27.0,
+      29.0,
+      30.0,
+      32.0,
+      34.0
+    ],
+    "missing_key_points": [],
+    "signal_band": [
+      2.5,
+      10.0
+    ],
+    "outside_signal_band": [],
+    "outside_disjointedness_band": []
+  },
+  "pair_table": {
+    "pairs": [
+      {
+        "first": "p0",
+        "second": "p1",
+        "disjointedness": 0.5
+      },
+      {
+        "first": "p1",
+        "second": "p2",
+        "disjointedness": 0.2
+      },
+      {
+        "first": "p2",
+        "second": "p3",
+        "disjointedness": 0.1
+      },
+      {
+        "first": "p3",
+        "second": "p4",
+        "disjointedness": 0.6
+      },
+      {
+        "first": "p4",
+        "second": "p5",
+        "disjointedness": 0.4
+      },
+      {
+        "first": "p4",
+        "second": "p6",
+        "disjointedness": 0.2
+      },
+      {
+        "first": "p4",
+        "second": "p7.1",
+        "disjointedness": 0.5
+      },
+      {
+        "first": "p4",
+        "second": "p7.2",
+        "disjointedness": 0.7
+      },
+      {
+        "first": "p5",
+        "second": "p6",
+        "disjointedness": 0.3
+      },
+      {
+        "first": "p5",
+        "second": "p7.1",
+        "disjointedness": 0.7
+      },
+      {
+        "first": "p5",
+        "second": "p7.2",
+        "disjointedness": 0.7
+      },
+      {
+        "first": "p6",
+        "second": "p5",
+        "disjointedness": 0.7
+      },
+      {
+        "first": "p6",
+        "second": "p7.1",
+        "disjointedness": 0.2
+      },
+      {
+        "first": "p6",
+        "second": "p7.2",
+        "disjointedness": 0.4
+      },
+      {
+        "first": "p7.1",
+        "second": "p5",
+        "disjointedness": 0.7
+      },
+      {
+        "first": "p7.1",
+        "second": "p6",
+        "disjointedness": 0.7
+      },
+      {
+        "first": "p7.1",
+        "second": "p7.2",
+        "disjointedness": 0.3
+      },
+      {
+        "first": "p7.2",
+        "second": "p5",
+        "disjointedness": 0.7
+      },
+      {
+        "first": "p7.2",
+        "second": "p6",
+        "disjointedness": 0.3
+      },
+      {
+        "first": "p7.2",
+        "second": "p7.1",
+        "disjointedness": 0.3
+      },
+      {
+        "first": "p5",
+        "second": "p8",
+        "disjointedness": 0.7
+      },
+      {
+        "first": "p6",
+        "second": "p8",
+        "disjointedness": 0.4
+      },
+      {
+        "first": "p7.1",
+        "second": "p8",
+        "disjointedness": 0.3
+      },
+      {
+        "first": "p7.2",
+        "second": "p8",
+        "disjointedness": 0.6
+      },
+      {
+        "first": "p8",
+        "second": "p9",
+        "disjointedness": 0.1
+      }
+    ]
+  },
+  "operations": [
+    {
+      "kind": "move",
+      "ids": [
+        "p7.2"
+      ],
+      "scores": {
+        "section": 2.0,
+        "cost_before": 1.8,
+        "cost_after": 1.7
+      },
+      "created": [],
+      "position": 2
+    }
+  ],
+  "notes": [
+    "Section 2: reordered to p5, p6, p7.2, p7.1; cost 1.8 -> 1.7."
+  ]
+}

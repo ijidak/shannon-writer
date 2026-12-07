@@ -231,6 +231,9 @@ def test_the_worked_example_writes_the_whole_record(tmp_path):
     assert record.passes == result.report.passes
     assert record.outline == worked_example.outline()
     assert record.parameters == worked_example.parameters()
+    # The reorder margin (ADR 0019) is recorded with the rest, so a check uses the run's own.
+    recorded = json.loads((folder / "parameters.json").read_text(encoding="utf-8"))
+    assert recorded["eps_r"] == worked_example.parameters().eps_r
     assert record.brief == result.brief
     assert record.final_text == result.text
     assert record.final_measurement == result.final_measurement == result.report.final
@@ -339,7 +342,11 @@ def test_bounded_after_k_max_reshuffles_with_the_current_structure(tmp_path):
 
 
 def flipping_links(second_pass_link: float):
-    """Pass 1 prefers Gamma before Beta; pass 2 has changed its mind and prefers Beta first."""
+    """Pass 1 prefers Gamma before Beta; pass 2 has changed its mind and prefers Beta first.
+
+    With a second-pass link of 0.3, pass 2's preferred order is only 0.2 cheaper, inside the
+    default reorder margin, so the tests that want the flip set ``eps_r`` to 0 (ADR 0019).
+    """
     tables = {
         1: {("First", "Beta"): 0.4, ("Beta", "Gamma"): 0.7, ("Gamma", "Beta"): 0.1},
         2: {("First", "Gamma"): 0.4, ("Gamma", "Beta"): second_pass_link, ("Beta", "Gamma"): 0.1},
@@ -360,6 +367,7 @@ def test_bounded_on_a_repeated_structure_keeps_the_best_seen(tmp_path, second_pa
         tmp_path,
         drafter=fakes.ScriptedDrafter([CLEAN]),
         measurer=fakes.ScriptedMeasurer(link=flipping_links(second_pass_link)),
+        parameters=Parameters(eps_r=0),
     )
     assert (result.outcome, result.stop) == (Outcome.BOUNDED, StopReason.CYCLE)
     first, second = result.report.passes

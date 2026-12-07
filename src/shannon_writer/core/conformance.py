@@ -23,7 +23,9 @@ Each check has one of three results:
 The program departs from the letter of the specification in recorded places, and the checks
 follow the program as built, not the letter: ties and thresholds use the Restructurer's 1e-9
 tolerance, a zero median skips split and merge, a repeat is judged after reordering, large
-sections only promise not to get worse (ADR 0008); the stability test has a 1e-9 slack, records
+sections only promise not to get worse (ADR 0008); a section is reordered only when its cost
+falls by more than the reorder margin ``eps_r``, which is 0 for a record made before it
+(ADR 0019); the stability test has a 1e-9 slack, records
 which pass it compared with, and a first measurement that cannot be made is Rejected (ADR 0012);
 titles and headings carry fixed scores (ADR 0010); paragraphs are blocks between blank lines
 (ADR 0007); a final check that fails delivers the stitched or rendered text with a note
@@ -1069,13 +1071,16 @@ def _section_path(structure: Structure, section: int, order: Sequence[str]) -> l
 
 
 def _check_reorder(c: _Context) -> _Verdict:
-    """Step 1 never raised the cost of a section, and found the cheapest order for a section of
-    at most r_exact body paragraphs; it ran first (RS-6)."""
+    """Step 1 never raised the cost of a section, reordered one only when its cost fell by more
+    than the margin eps_r (ADR 0019), and gave a section of at most r_exact body paragraphs the
+    cheapest order unless that order was cheaper by eps_r or less; it ran first (RS-6)."""
     passes = c.reshuffled()
     if not passes:
         return _na(f"No reshuffle was made ({c.outcome_note()}).")
     findings: list[Finding] = []
     totals: list[str] = []
+    margin = c.parameters.eps_r
+    held_back: list[str] = []
     for entry in passes:
         where = f"pass {entry.number}"
         table = entry.pair_table
@@ -1118,11 +1123,12 @@ def _check_reorder(c: _Context) -> _Verdict:
                 findings.append(
                     Finding(label, f"a cost of at most {_num(cost_before)}", _num(cost_after))
                 )
-            elif after != current and not cost_after < cost_before - TOLERANCE:
+            elif after != current and not cost_before - cost_after > margin + TOLERANCE:
                 findings.append(
                     Finding(
                         label,
-                        f"the order kept unless a new one costs less than {_num(cost_before)}",
+                        f"the order kept unless a new one costs more than eps_r = {_num(margin)} "
+                        f"less than {_num(cost_before)}",
                         f"a new order costing {_num(cost_after)}",
                     )
                 )
@@ -1133,14 +1139,28 @@ def _check_reorder(c: _Context) -> _Verdict:
                 end = [0.0 if following is None else table.link(b, following) for b in current]
                 best = best_order(start, links, end)
                 lowest = order_cost(best, start, links, end)
-                if cost_after > lowest + TOLERANCE:
+                best_text = f"{_num(lowest)} ({', '.join(current[i] for i in best)})"
+                if after != current and cost_after > lowest + TOLERANCE:
                     findings.append(
                         Finding(
                             label,
-                            f"the lowest cost, {_num(lowest)} "
-                            f"({', '.join(current[i] for i in best)})",
+                            f"the lowest cost, {best_text}",
                             f"{_num(cost_after)} ({', '.join(after)})",
                         )
+                    )
+                elif after == current and cost_before - lowest > margin + TOLERANCE:
+                    findings.append(
+                        Finding(
+                            label,
+                            f"the lowest cost, {best_text}, which is more than eps_r = "
+                            f"{_num(margin)} below the current order's",
+                            f"the order kept at {_num(cost_before)} ({', '.join(after)})",
+                        )
+                    )
+                elif after == current and lowest < cost_before - TOLERANCE:
+                    held_back.append(
+                        f"{label} kept its order at {_num(cost_before)}; the best, {best_text}, "
+                        f"is within eps_r = {_num(margin)}"
                     )
             for operation in entry.operations:
                 if operation.kind is OperationKind.MOVE and operation.ids[0] in current:
@@ -1154,12 +1174,14 @@ def _check_reorder(c: _Context) -> _Verdict:
                         where,
                     )
         totals.append(f"pass {entry.number}: J {_num(1 + before_total)} -> {_num(1 + after_total)}")
+    held = f" Held back by the margin: {'; '.join(held_back)}." if held_back else ""
     return _Verdict(
         findings,
-        "Recomputed from the pair tables, the reorder step never raised a section's cost and "
-        f"chose the cheapest order of every section of at most {c.parameters.r_exact} "
-        f"paragraphs ({'; '.join(totals)}). Larger sections are only held to no rise "
-        "(ADR 0008).",
+        "Recomputed from the pair tables, the reorder step never raised a section's cost, "
+        f"reordered a section only when its cost fell by more than eps_r = {_num(margin)} "
+        f"(ADR 0019), and chose the cheapest order of every section of at most "
+        f"{c.parameters.r_exact} paragraphs that it reordered ({'; '.join(totals)}). Larger "
+        f"sections are only held to no rise (ADR 0008).{held}",
     )
 
 
@@ -1970,8 +1992,12 @@ CHECKS: tuple[Check, ...] = (
     Check(
         "reorder",
         ("RS-1",),
-        "Reordering never raised total disjointedness, and small sections got their best order",
-        ("ADR 0008 (1e-9 tolerance; large sections only promise no rise)",),
+        "Reordering never raised total disjointedness, and small sections got their best order "
+        "unless it was within the reorder margin",
+        (
+            "ADR 0008 (1e-9 tolerance; large sections only promise no rise)",
+            "ADR 0019 (the reorder margin eps_r; 0 for a record made before it)",
+        ),
         _check_reorder,
     ),
     Check(

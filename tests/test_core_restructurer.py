@@ -440,6 +440,91 @@ def test_r_exact_chooses_between_exact_and_heuristic_search():
     assert total_cost(reordered, table) <= total_cost(roughly, table) + TOLERANCE
 
 
+# ---------------------------------------------------------------------- the reorder margin
+# ADR 0019: a section takes a new order only if its cost falls by more than eps_r.
+
+
+def two_paragraphs(to_first: float, back_link: float) -> tuple[Structure, PairTable]:
+    """One section, H1 then p2 and p3, as the last section (no next anchor).
+
+    The current order costs 0.5 + 0.5 = 1.0. The swapped order costs ``to_first`` (H1 -> p3)
+    plus ``back_link`` (p3 -> p2).
+    """
+    structure = body_work([[2], [2]])
+    assert [p.id for p in structure.section_body(1)] == ["p2", "p3"]
+    scores = dict(flat_table(structure).scores)
+    scores[("p1", "p3")] = to_first
+    scores[("p3", "p2")] = back_link
+    return structure, PairTable(scores)
+
+
+def moves(result) -> list:
+    return [op for op in result.operations if op.kind is OperationKind.MOVE]
+
+
+def test_a_fall_of_exactly_eps_r_is_not_adopted_and_is_noted():
+    structure, table = two_paragraphs(0.3, 0.4)  # 1.0 -> 0.7: a fall of 0.3
+    result = run(structure, table)
+    assert Parameters().eps_r == 0.3
+    assert moves(result) == []
+    assert [p.id for p in result.structure.section_body(1)] == ["p2", "p3"]
+    (note,) = [n for n in result.notes if n.startswith("Section 1")]
+    assert "kept its order" in note and "p3, p2" in note
+    assert "from 1 to 0.7" in note and "by 0.3" in note and "eps_r = 0.3" in note
+
+
+def test_a_fall_larger_than_eps_r_is_adopted():
+    structure, table = two_paragraphs(0.3, 0.3)  # 1.0 -> 0.6: a fall of 0.4
+    result = run(structure, table)
+    assert [op.ids[0] for op in moves(result)] == ["p3"]
+    assert moves(result)[0].scores == pytest.approx(
+        {"section": 1.0, "cost_before": 1.0, "cost_after": 0.6}
+    )
+    assert [p.id for p in result.structure.section_body(1)] == ["p3", "p2"]
+    assert not [n for n in result.notes if "kept its order" in n]
+
+
+@pytest.mark.parametrize("r_exact", [8, 1])
+def test_the_margin_holds_for_exact_and_heuristic_search(r_exact):
+    structure, table = two_paragraphs(0.4, 0.4)  # 1.0 -> 0.8: a fall of 0.2
+    assert moves(run(structure, table, Parameters(r_exact=r_exact))) == []
+    assert moves(run(structure, table, Parameters(r_exact=r_exact, eps_r=0.1)))
+    assert not moves(run(structure, table, Parameters(r_exact=r_exact, eps_r=0.2)))
+
+
+def test_eps_r_of_zero_is_the_specifications_rule():
+    """With no margin any fall is adopted and a tie is not, as before ADR 0019."""
+    no_margin = Parameters(eps_r=0)
+    structure, table = two_paragraphs(0.4, 0.5)  # 1.0 -> 0.9: a fall of 0.1
+    assert [op.ids[0] for op in moves(run(structure, table, no_margin))] == ["p3"]
+    assert moves(run(structure, table)) == []  # the default margin holds it back
+    tie, tie_table = two_paragraphs(0.5, 0.5)
+    assert moves(run(tie, tie_table, no_margin)) == []
+    assert not [n for n in run(tie, tie_table, no_margin).notes if "kept its order" in n]
+    for seed in range(20):
+        work, pairs = random_work(random.Random(500 + seed))
+        before = run(work, pairs, no_margin)
+        for section in range(len(work.anchors)):
+            reordered = applied(work, before.operations, {OperationKind.MOVE})
+            if [p.id for p in reordered.section_body(section)] != [
+                p.id for p in work.section_body(section)
+            ]:
+                assert section_cost(reordered, pairs, section) < (
+                    section_cost(work, pairs, section) - TOLERANCE
+                )
+
+
+def test_the_worked_example_reorders_with_the_default_margin():
+    """Its fall, 3.0 to 1.9, is 1.1: well above eps_r = 0.3."""
+    draft = worked_example.structure()
+    table = worked_example.pair_table()
+    result = run(draft, table, Parameters())
+    reordered = applied(draft, result.operations, {OperationKind.MOVE})
+    assert [p.id for p in reordered.section_body(1)] == list(worked_example.BEST_ORDER)
+    assert result.structure.same_as(worked_example.after_one_pass())
+    assert section_cost(draft, table, 1) - section_cost(reordered, table, 1) == pytest.approx(1.1)
+
+
 # ---------------------------------------------------------------------- prune
 
 

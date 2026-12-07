@@ -14,8 +14,9 @@ How a text is cut up (ADR 0007 records where this differs from the specification
 - **Headings** are the ``#`` lines after the title. In plain text, a paragraph of one line whose
   words are exactly one of the outline's headings is a heading too.
 - **Sentences.** A list item is one sentence, marker included (``"- Buy milk."``), so that
-  ``render`` can write the list back. Other text is split by ``split_sentences``. A title or a
-  heading is one sentence.
+  ``render`` can write the list back. Other text is split by ``split_sentences``, which never
+  ends a sentence inside Markdown emphasis or code and keeps a run-in label ("**Step one.**")
+  with the sentence it introduces (ADR 0019). A title or a heading is one sentence.
 - **Sections and identifiers** come from ``Structure.from_texts``: sentences ``s1, s2, ...``,
   paragraphs ``p0, p1, ...``, and each body paragraph in the section of the anchor above it.
 
@@ -30,6 +31,7 @@ a space, each list item on its own line, paragraphs separated by a blank line. F
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass, field
 
 from shannon_writer.core.errors import HeadingFault
@@ -45,7 +47,112 @@ _TERMINAL = ".!?…"  # . ! ? and the ellipsis character
 _CLOSERS = "\"')]}”’»"  # straight quotes, brackets, curly closing quotes, >>
 _OPENERS = "\"'([{“‘«*_`"  # what may come before the first letter of a sentence
 
-_CANDIDATE = re.compile("([" + re.escape(_TERMINAL) + "]+)([" + re.escape(_CLOSERS) + r"]*)\s+")
+_TERMINAL_RUN = re.compile("[" + re.escape(_TERMINAL) + "]+")
+
+_ENUMERATOR = r"[*_]{0,3}(?:\d{1,9}|[A-Za-z]|[ivxlcdm]{2,6}|[IVXLCDM]{2,6})[.)][*_]{0,3}"
+_ENUMERATOR_ALONE = re.compile(_ENUMERATOR)
+"""An enumerator, with or without emphasis around it: "1.", "2)", "a.", "iv.", "**1.**"."""
+_ENUMERATOR_FIRST = re.compile(_ENUMERATOR + " ")
+
+_CODE_RUN = re.compile(r"`+")
+_EMPHASIS_RUN = re.compile(r"\*+|_+")
+
+
+def _is_punctuation(char: str) -> bool:
+    return unicodedata.category(char)[0] in "PS"
+
+
+@dataclass(frozen=True)
+class _Markup:
+    """The paired Markdown spans of a text: code (backticks) and emphasis (``*``, ``_``).
+
+    ``spans`` are ``(start, end)`` ranges, markers included. ``emphasis_starts`` maps the start of
+    each emphasis span to its end. ``closers`` maps the start of each closing marker run to its
+    end. A marker that is not paired is ordinary text and appears in none of them.
+    """
+
+    spans: tuple[tuple[int, int], ...]
+    emphasis_starts: dict[int, int]
+    closers: dict[int, int]
+
+    def inside(self, index: int) -> bool:
+        """Say whether ``index`` lies strictly inside a span, between its two markers."""
+        return any(start < index < end for start, end in self.spans)
+
+
+def _markup(text: str) -> _Markup:
+    """Find the paired code and emphasis spans of ``text``, roughly as CommonMark pairs them.
+
+    A code span is a run of backticks closed by the next run of the same length; nothing inside
+    it is markup. An emphasis marker is a run of ``*`` or ``_``. It can open when the character
+    after it is not a space (and, if that character is punctuation, the one before it is a space
+    or punctuation), and close in the mirror case; ``_`` inside a word does neither, so
+    ``snake_case`` is plain text. A closing run pairs with the nearest open run of the same
+    character and length. A marker after a backslash, or one that finds no partner, is ordinary
+    text.
+    """
+    spans: list[tuple[int, int]] = []
+    closers: dict[int, int] = {}
+    code: list[tuple[int, int]] = []
+    runs = [(m.start(), m.end()) for m in _CODE_RUN.finditer(text)]
+    index = 0
+    while index < len(runs):
+        start, end = runs[index]
+        if start > 0 and text[start - 1] == "\\":
+            index += 1
+            continue
+        length = end - start
+        partner = next(
+            (j for j in range(index + 1, len(runs)) if runs[j][1] - runs[j][0] == length), None
+        )
+        if partner is None:
+            index += 1
+            continue
+        code.append((start, runs[partner][1]))
+        closers[runs[partner][0]] = runs[partner][1]
+        index = partner + 1
+    spans += code
+
+    emphasis_starts: dict[int, int] = {}
+    stack: list[tuple[str, int, int]] = []  # (character, length, start) of each open run
+    for match in _EMPHASIS_RUN.finditer(text):
+        start, end = match.span()
+        if any(a <= start < b for a, b in code) or (start > 0 and text[start - 1] == "\\"):
+            continue
+        char, length = text[start], end - start
+        before = text[start - 1] if start > 0 else " "
+        after = text[end] if end < len(text) else " "
+        left = not after.isspace() and (
+            not _is_punctuation(after) or before.isspace() or _is_punctuation(before)
+        )
+        right = not before.isspace() and (
+            not _is_punctuation(before) or after.isspace() or _is_punctuation(after)
+        )
+        if char == "_":
+            can_open = left and (not right or _is_punctuation(before))
+            can_close = right and (not left or _is_punctuation(after))
+        else:
+            can_open, can_close = left, right
+        if can_close:
+            opener = next(
+                (
+                    i
+                    for i in range(len(stack) - 1, -1, -1)
+                    if stack[i][0] == char and stack[i][1] == length
+                ),
+                None,
+            )
+            if opener is not None:
+                opened = stack[opener][2]
+                del stack[opener:]  # runs opened inside this span and never closed are text
+                spans.append((opened, end))
+                emphasis_starts[opened] = end
+                closers[start] = end
+                continue
+        if can_open:
+            stack.append((char, length, start))
+    return _Markup(tuple(spans), emphasis_starts, closers)
+
 
 _ALWAYS_JOIN = frozenset(
     """
@@ -78,37 +185,82 @@ def _is_abbreviation(token: str, next_char: str) -> bool:
     return bool(_DOTTED_CAPITALS.fullmatch(token))  # "the U.S. Army", "J.R.R. Tolkien"
 
 
+def _is_run_in_label(text: str, start: int, end: int, markup: _Markup) -> bool:
+    """Say whether ``text[start:end]`` is an enumerator, or one emphasis span, or both.
+
+    That is the head of a sentence that must not end yet: "1.", "**1.**", "**Clean and dry.**",
+    "**1. Clean and dry.**" or "1. **Clean and dry.**". It stays with what it introduces.
+    """
+    if _ENUMERATOR_ALONE.fullmatch(text, start, end):
+        return True
+    if markup.emphasis_starts.get(start) == end:
+        return True
+    first = _ENUMERATOR_FIRST.match(text, start, end)
+    return first is not None and markup.emphasis_starts.get(first.end()) == end
+
+
 def split_sentences(text: str) -> list[str]:
     """Split prose into sentences. Whitespace runs become single spaces.
 
-    A sentence ends at ``.``, ``!``, ``?``, ``...`` or ``…``, plus any closing quotes or
-    brackets after it, when whitespace follows and the next word starts with a capital letter or
-    a digit (after any opening quote or bracket). That one rule keeps decimals and money
-    (``$4.50``), web addresses (``example.com/a.b``) and mid-sentence ellipses together, and puts a
-    ``?`` or ``!`` inside quotes at the end of its sentence (``He asked, "Why?" Then...``).
+    A sentence ends at ``.``, ``!``, ``?``, ``...`` or ``…``, plus any closing quotes, brackets
+    or Markdown closing markers after it, when whitespace follows and the next word starts with a
+    capital letter or a digit (after any opening quote, bracket or marker). That one rule keeps
+    decimals and money (``$4.50``), web addresses (``example.com/a.b``) and mid-sentence ellipses
+    together, and puts a ``?`` or ``!`` inside quotes at the end of its sentence (``He asked,
+    "Why?" Then...``).
 
     A single period is not a sentence end after an abbreviation that is never final ("Dr.",
     "e.g.", "Jan."), after "No.", "Fig.", "p." and the like when a number follows, after an
     initial ("F."), or after dotted capitals ("U.S."). The cost of the last two is that a
     sentence ending "plan B." or "the U.S." is joined to the next one.
+
+    Markdown is respected (ADR 0019). A sentence never ends inside paired emphasis (``**``,
+    ``__``, ``*``, ``_``) or a code span (backticks), so both markers of a pair are always in one
+    sentence. An enumerator at the start of a sentence ("1.", "2)", "a.", "**1.**") does not end
+    it, and neither does a run-in label: a sentence whose words so far are one emphasis span,
+    perhaps after an enumerator ("**Clean and dry.** Wash the pan." is one sentence). A marker
+    that is not paired is ordinary text.
     """
     text = " ".join(text.split())
+    markup = _markup(text)
     sentences: list[str] = []
     start = 0
-    for match in _CANDIDATE.finditer(text):
-        rest = text[match.end() :].lstrip(_OPENERS)
-        if not rest or not (rest[0].isupper() or rest[0].isdigit()):
+    for match in _TERMINAL_RUN.finditer(text):
+        if match.start() < start:
             continue
-        punctuation, closers = match.group(1), match.group(2)
-        if punctuation == "." and not closers:
+        end = match.end()
+        quoted = False
+        while end < len(text):
+            if text[end] in _CLOSERS:
+                quoted = True
+                end += 1
+            elif end in markup.closers:
+                end = markup.closers[end]
+            else:
+                break
+        if end >= len(text) or not text[end].isspace():
+            continue
+        after = end
+        while after < len(text) and text[after].isspace():
+            after += 1
+        rest = text[after:].lstrip(_OPENERS)
+        if not rest or not (
+            rest[0].isupper() or rest[0].isdigit() or _ENUMERATOR_FIRST.match(text, after)
+        ):
+            continue
+        if markup.inside(end):
+            continue
+        if match.group() == "." and not quoted:
             token_start = text.rfind(" ", start, match.start()) + 1
             token_start = max(token_start, start)
             if _is_abbreviation(text[token_start : match.start()], rest[0]):
                 continue
-        sentence = text[start : match.end()].strip()
+        if _is_run_in_label(text, start, end, markup):
+            continue
+        sentence = text[start:end].strip()
         if sentence:
             sentences.append(sentence)
-        start = match.end()
+        start = after
     last = text[start:].strip()
     if last:
         sentences.append(last)

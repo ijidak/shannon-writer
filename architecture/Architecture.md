@@ -478,4 +478,7 @@ the letter of the specification. 0017 records review by a second writer: where i
 where it is not (the edit loop), and why.
 0018 records the install flow and the user documentation: uv, pipx and `install.sh` as the supported
 ways in, why there is no package index release, how the README and `docs/` are split, and the CI
-job that installs the program each way.
+job that installs the program each way. 0019 records two fixes made after two real runs: the
+Segmenter no longer splits a sentence inside Markdown emphasis or after an enumerator, and the
+reorder margin `eps_r`, an addition to Table 2, stops a section being reordered on a fall in cost
+smaller than the scorer's own variation.

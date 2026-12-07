@@ -117,6 +117,7 @@ Notes:
 | `parameters.r_max` | `SHANNON_PARAM_R_MAX` | 2 | Largest number of re-plans or redrafts (R_max). |
 | `parameters.t_max` | `SHANNON_PARAM_T_MAX` | 2 | Largest number of retries of a failed request (T_max). |
 | `parameters.r_exact` | `SHANNON_PARAM_R_EXACT` | 8 | Largest section for which the best order is required (r_exact). |
+| `parameters.eps_r` | `SHANNON_PARAM_EPS_R` | 0.3 | Reorder margin: a section is reordered only if its total disjointedness falls by more than this (epsilon_R; not in the specification's Table 2, see [ADR 0019](../architecture/adrs/0019-markdown-emphasis-and-reorder-margin.md)). 0 reorders on any fall, as the specification says. |
 | `parameters.eps_f` | `SHANNON_PARAM_EPS_F` | 0.05 | Tolerance of the final check (epsilon_F). |
 
 ## API keys

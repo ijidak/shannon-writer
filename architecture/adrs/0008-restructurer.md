@@ -57,6 +57,12 @@ the letter would damage the work.
    between the two paragraphs and both thresholds. Moves that would leave a paragraph where it is
    are not recorded. Replaying the operations in order on the input gives the output.
 
+9. **A reorder margin** (added by ADR 0019). A section takes a new order only if its cost falls
+   by more than `eps_r` (default 0.3), not merely by more than the tolerance of point 1. With
+   `eps_r = 0` the rule is the specification's. A reorder the margin holds back is not an
+   operation; the notes say so, with the order and the cost it would have reached. This departs
+   from the letter of RS-1 for small sections; ADR 0019 records why.
+
 ## Consequences
 
 - The worked example of Section 9.2 is reproduced exactly (`tests/test_core_restructurer.py`).

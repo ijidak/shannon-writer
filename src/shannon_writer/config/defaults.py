@@ -90,7 +90,8 @@ DEFAULT_REVIEW_STAGES: tuple[str, ...] = ("outline", "draft")
 DEFAULT_REVIEW_ROUNDS = 1
 
 # The tuning values of the specification's Table 2 (Parameters). The values are the table's
-# illustrative ones. Names follow the table: eps is epsilon, rho is rho, and so on.
+# illustrative ones, plus the reorder margin eps_r, which the table does not have (ADR 0019).
+# Names follow the table: eps is epsilon, rho is rho, and so on.
 DEFAULT_PARAMETERS: dict[str, Any] = {
     "eps_plan": 0.10,  # largest gap between a section's share of planned utility and of length
     "rho_open": 0.20,  # largest share of planned utility in the opening
@@ -106,5 +107,9 @@ DEFAULT_PARAMETERS: dict[str, Any] = {
     "r_max": 2,  # largest number of re-plans or redrafts
     "t_max": 2,  # largest number of retries of a failed request
     "r_exact": 8,  # largest section for which the best order is required
+    # Not in Table 2 (ADR 0019): a section is reordered only if its cost falls by more than this.
+    # Disjointedness comes in steps of 0.1 and one link can vary by 0.1 to 0.3 between scorings,
+    # so 0.3 is three steps of the scale. 0 gives the specification's rule exactly.
+    "eps_r": 0.3,
     "eps_f": 0.05,  # tolerance of the final check
 }

@@ -1,0 +1,52 @@
+{
+  "title": "How to season a cast-iron pan",
+  "form": "short how-to article for a cooking blog",
+  "target_length": 300,
+  "overall_thought": "Seasoning is a thin layer of baked-on oil, and three simple steps build one that lasts.",
+  "reader_goal": "Be able to season a new cast-iron pan correctly the first time.",
+  "reader": "A home cook who has just bought their first cast-iron pan.",
+  "reader_knows": "What a cast-iron pan is, and that people say it must be seasoned.",
+  "reader_wants": "What seasoning actually is, exactly what to do, and how to tell it worked.",
+  "source_material": "Made-up notes. Seasoning is oil baked onto the iron until it hardens into a slick coating (it polymerises). Wash the new pan once with soap and dry it fully on a warm burner. Rub in a very thin coat of a neutral oil such as rapeseed, then wipe off as much as you can: too much oil turns sticky. Bake upside down at 230 C for one hour and let it cool in the oven. Repeat three times for a new pan. A seasoned pan looks dark and semi-gloss and an egg slides on it. After cooking, wipe it, dry it on the heat, and rub in a drop of oil.",
+  "derived": [],
+  "headings": [
+    {
+      "text": "What seasoning is",
+      "origin": "supplied",
+      "key_points": [
+        {
+          "statement": "Seasoning is oil baked onto the iron until it hardens into a slick coating",
+          "origin": "supplied"
+        }
+      ]
+    },
+    {
+      "text": "The three steps",
+      "origin": "supplied",
+      "key_points": [
+        {
+          "statement": "Wash the new pan once and dry it fully on a warm burner",
+          "origin": "supplied"
+        },
+        {
+          "statement": "Rub in a very thin coat of oil and wipe off the excess, because too much turns sticky",
+          "origin": "supplied"
+        },
+        {
+          "statement": "Bake upside down at 230 C for an hour, cool in the oven, and repeat three times",
+          "origin": "supplied"
+        }
+      ]
+    },
+    {
+      "text": "How to tell it worked",
+      "origin": "supplied",
+      "key_points": [
+        {
+          "statement": "A seasoned pan looks dark and semi-gloss, and an egg slides on it",
+          "origin": "supplied"
+        }
+      ]
+    }
+  ]
+}

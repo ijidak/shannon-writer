@@ -26,6 +26,11 @@ is about. Several requirements in a row also cannot be fully seen in the record.
    - ADR 0008: values within 1e-9 are equal; a zero median skips split and merge; a repeat is
      judged against the order after reordering; a section larger than `r_exact` is held only to
      "no rise", not to the best order; `known` sentences are always removed.
+   - ADR 0019 (added later): the RS-1 check uses the reorder margin `eps_r` recorded in
+     `parameters.json`, and 0 for a record made before the margin existed. A section that was
+     reordered must have gone to its best order (if it has at most `r_exact` paragraphs) with a
+     fall in cost of more than `eps_r`; a small section may keep its order when its best order is
+     cheaper by `eps_r` or less.
    - ADR 0012: a run whose first measurement fails is Rejected; stability (Equation 4) has a 1e-9
      slack and the pass it compared with is recorded; redrafted paragraphs enter under their own
      identifiers at the end of their section; a cancelled run, or one whose finalizer failed,
