@@ -28,6 +28,7 @@ Outside the specification's components:
 | `shannon_writer.core` | The data model (structure, brief, outline, run record) plus the deterministic components above |
 | `shannon_writer.models` | Clients for the writing models and the scoring model, and the fake clients used in tests |
 | `shannon_writer.modes` | The four modes: planner, drafter, measure, finalize |
+| `shannon_writer.runner` | Builds the real components of a run from the settings, counts what each model used, and writes `report.md` |
 | `shannon_writer.config` | Settings and credentials: defaults, the TOML files, environment overrides, key lookup, `shannon config` |
 | `shannon_writer.tui` | The interactive terminal screen (prompt_toolkit and rich) |
 | `shannon_writer.setup` | First run: the `shannon setup` wizard and `shannon doctor` |
@@ -41,7 +42,8 @@ Outside the specification's components:
 - Only the Restructurer changes the structure of the work. A model proposes text and gives
   opinions; it never edits the structure directly (specification, GL-2).
 - `core` does not import from `modes`, `models` or `tui`. `modes` use `core` and `models`.
-  `tui` and `cli` sit on top.
+  `runner` uses `core`, `models`, `modes` and `config`, and knows nothing of the screen. `tui`
+  and `cli` sit on top.
 
 ## The shared data model (`shannon_writer.core`)
 
@@ -139,23 +141,54 @@ specification. `shannon_writer.check.commands` is the command line: it finds the
 `.shannon/runs/` when no folder is given, prints one line per check or JSON, and exits 0, 1 or 2.
 ADR 0015 records how each row is read.
 
-## The interactive harness (`shannon_writer.tui`)
+## Running a piece (`shannon_writer.runner`)
 
-Typing `shannon` with no command opens the harness in the current folder (see ADR 0003).
+The layer between the settings and the Controller. It has no screen and never prints.
 
 | Module | Holds |
 |---|---|
-| `tui.session` | `Session`: the project, the model names for the status line, the run state, the command registry and the handler for plain text. `Session.handle(line)` is the only entry point. Also `RunState` (Ready plus the states of the specification's Figure 3) and `ModelNames` |
-| `tui.commands` | `CommandRegistry` and the built-in slash commands with their one-line descriptions. A command with no handler answers "Not built yet."; later work calls `registry.attach(name, handler)` |
-| `tui.builtins` | Handlers that exist so far: `/help`, `/status`, `/clear`, `/quit` |
+| `runner.assemble` | `build_components(settings, cache_path)` returns a `Components`: one Writer per configured writing model, the scoring model (`build_scoring_model`, with its answer cache at `cache_path`), the tuning values from the `parameters` section, and the Planner, Drafter, Measurer and Finalizer built over them, each on the writer its `roles` setting names. `Components.assemble(writers, scoring, parameters)` does the same wiring over given clients, which is how tests pass the fake ones. `Components.controller()` hands them to a `Controller` as ADR 0012 asks (`scoring_retries=0`, a Planner with `r_max = 0`, `outline_check=check_outline`, `usage=`). `TrackedWriter` wraps every Writer to count requests and tokens and remember failures; `explain_failure` and `Components.problems()` turn a failure into one plain sentence with what to do next. `SetupProblem` is raised, worded for a person, when a key is missing |
+| `runner.report` | `render_report(result, usage)` writes `report.md` for a person: the outcome and what it means, the final scores, the paragraphs outside the preferred bands, what each pass did, the signal chart, and the requests and tokens of each model. `signal_chart` draws the signal of each paragraph before and after as text bars (the specification's Figure 4). `outcome_line` and `exit_code` give the sentence and the `shannon run` exit code of each outcome |
+
+`/edit` and `/final` run the edit loop and the final draft as two steps, although the Controller
+runs them as one. `Components.controller(final_draft=False)` gives a Controller whose finalizer
+puts the final draft off (`DeferredFinal`) and whose Measurer and Drafter remember their answers
+(`MemoMeasurer`, `MemoDrafter`); `Components.controller(repeat=True)` then runs the piece again
+with the real Finalizer over those remembered answers, so the loop repeats exactly and only the
+final draft is new. ADR 0014 records this.
+
+## The interactive harness (`shannon_writer.tui`)
+
+Typing `shannon` with no command opens the harness in the current folder (see ADR 0003).
+`shannon run` drives the same Session without the screen (ADR 0014).
+
+| Module | Holds |
+|---|---|
+| `tui.session` | `Session`: the project, the model names for the status line, the run state, the command registry and the handler for plain text. `Session.handle(line)` is the only entry point for input. `Session.ask(prompt, on_answer)` shows a follow-up question and gives the next line of input to `on_answer` (nothing blocks, so a test answers by calling `handle` again). `Session.start_work(fn)` runs long work, in another thread when the Session is `threaded` (the screen and `shannon run`) and at once otherwise (tests); `busy`, `wait` and `cancel` go with it. Also `RunState` (Ready plus the states of the specification's Figure 3) and `ModelNames` |
+| `tui.commands` | `CommandRegistry` and the built-in slash commands with their one-line descriptions. A command with no handler answers "Not built yet."; `registry.attach(name, handler)` gives it one. All the built-in commands have one |
+| `tui.builtins` | Handlers for `/help`, `/status`, `/clear`, `/quit` |
 | `tui.settings_commands` | `/config` (every setting and where it came from, and the keys found) and `/model` (the three model slots; `/model <slot> [<provider>] <model>` changes one). Also fills the status line's model names from the settings when the harness starts |
-| `tui.output` | The `Output` protocol the Session writes to (text, streamed text, tables, an in-place progress line, clear), `RichOutput` for the terminal and `RecordingOutput` for tests and non-interactive runs |
-| `tui.project` | `Project`: `brief.toml`, `final.md`, `report.md` in the folder; everything else under `.shannon/`, each run in `.shannon/runs/<date>_<time>/` |
-| `tui.app` | `Harness`: the prompt_toolkit loop (history, paste, slash completion, status line, Ctrl-C) around a Session; `start()` is what `cli` calls |
+| `tui.writing` | `Writing`: the piece a Session is working on (`Piece`: brief, plan, approval, draft, edited work, result, run folder) and every step that moves it forward: the interview started by plain text, completing the brief, the outline table and "Approve this outline? (yes / edit / re-plan)", drafting with streamed text, the run with one line per pass and the signal chart, and writing `final.md` and `report.md`. Handlers for `/new`, `/brief`, `/plan`, `/draft`, `/edit`, `/final`, `/run` and `/report`. It builds its components through `Session.components_factory` (default `runner.assemble.build_components`) |
+| `tui.run_command` | `shannon run`: a threaded Session with a `PlainOutput`, `/run`, answers to questions read from standard input unless `--yes`, and the exit code from the outcome |
+| `tui.output` | The `Output` protocol the Session writes to (text, streamed text either iterated or pushed piece by piece, tables, an in-place progress line, clear), `RichOutput` for the terminal, `PlainOutput` for `shannon run` (plain lines) and `RecordingOutput` for tests |
+| `tui.project` | `Project`: `brief.toml`, `final.md`, `report.md` in the folder; everything else under `.shannon/`: each run in `.shannon/runs/<date>_<time>/` (the Controller's record, `scoring-cache.jsonl`, `draft.md`, `edit-loop/`) and briefs set aside by `/new` in `.shannon/briefs/` |
+| `tui.app` | `Harness`: the prompt_toolkit loop (history, paste, slash completion, status line, Ctrl-C) around a Session; after each line it waits while the Session's work runs, and Ctrl-C then asks the work to stop. `start()` is what `cli` calls |
 
 The screen never decides anything: it reads a line, calls `Session.handle`, and the Session
 writes to its `Output`. Tests drive a `Session` directly, and drive `Harness` with keystrokes
 through a prompt_toolkit pipe input.
+
+How one piece flows:
+
+```
+plain text ─► interview (modes.interview) ─► brief.toml
+/plan  ─► Planner.complete_brief ─► "Use these answers?" ─► Planner.plan ─► outline table
+                                                         ─► "Approve this outline?"
+/draft ─► Drafter.draft (streamed) ─► Segmenter check ─► draft.md in the run folder
+/edit  ─► Controller.run(plan, draft) with the final draft put off ─► pass lines, chart
+/final ─► Controller.run again over remembered answers, real Finalizer ─► final.md, report.md
+/run   ─► whatever is left of the above; from an approved outline it is one Controller.run
+```
 
 ## Settings and credentials (`shannon_writer.config`)
 
@@ -267,16 +300,15 @@ out as it stands, replaces the stitched text.
 
 ## Status
 
-Built: the package layout, the `shannon` command surface, the interactive harness screen with
-its command registry (`/help`, `/status`, `/clear`, `/quit`, `/config`, `/model` work; the other
-commands and the plain-text handler are stubs), settings and credentials with `shannon config`,
-`shannon setup` and `shannon doctor`, the
-writing-model clients, the scoring-model client, the shared data model and component interfaces
-in `core`, the Segmenter, the Restructurer, the Controller with its run record, the brief
-interview, the Planner, the measure stage (both scorers and the Measurer), the Drafter, the
-Stitcher, the Humanizer and finalization in `modes`, `shannon check` with the conformance
-checks, tests and CI. The other subcommands still
-print "Not built yet." and exit with code 2.
+Built: the package layout, the `shannon` command surface, the interactive harness with every
+slash command, `shannon run`, settings and credentials with `shannon config`, `shannon setup`
+and `shannon doctor`, the writing-model clients, the scoring-model client, the shared data model
+and component interfaces in `core`, the Segmenter, the Restructurer, the Controller with its
+run record, the brief interview, the Planner, the measure stage (both scorers and the Measurer),
+the Drafter, the Stitcher, the Humanizer and finalization in `modes`, the `runner` that wires
+them from the settings and writes the report, `shannon check` with the conformance checks, tests
+and CI. A whole piece runs end to end, from a description to `final.md` and `report.md`. Not
+built: review by the second writer (`review.enabled` has no effect yet, and a run says so).
 
 ## Decisions
 
@@ -291,5 +323,7 @@ interview. 0010 records the measure stage: the utility scale, how titles and hea
 scored, and how the scorers ask. 0011 records the setup wizard and the doctor. 0012 records the
 Controller: where retries live, what is delivered after each fault, what cancelling means, and
 the layout of the run record. 0013 records the Drafter, the Stitcher, the Humanizer and
-finalization. 0015 records how the conformance checks read Table 6 and what they report for runs
-that end early.
+finalization. 0014 records the end-to-end run: how the Session asks questions and runs work off
+the input thread, how `/edit` and `/final` split one Controller run, where the run's files go,
+and what `shannon run` does. 0015 records how the conformance checks read Table 6 and what they
+report for runs that end early.

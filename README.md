@@ -42,7 +42,7 @@ To accomplish this, I do the following:
 
 ## The shannon program
 
-**Under construction.** The Python program that implements the specification is being built in `src/shannon_writer/`, and you start it by typing `shannon`. So far the command surface and the interactive screen exist: `shannon --help` lists the commands (none for the interactive harness, `setup`, `doctor`, `config`, `run`, `check`), `shannon --version` prints the version, `shannon` alone opens the harness (see below), `shannon setup` and `shannon doctor` work (see [First run](#first-run)), `shannon config` works (see [Settings](#settings)), `shannon check` works (see [Checking a run](#checking-a-run-shannon-check)), and every other command prints "Not built yet." and exits with code 2. See [`architecture/Architecture.md`](architecture/Architecture.md) for where each component of the specification will live, and [`AGENTS.md`](AGENTS.md) for the rules of the repo.
+The Python program that implements the specification is in `src/shannon_writer/`, and you start it by typing `shannon`. Type `shannon`, describe a piece, and you get a finished text (`final.md`) and a report (`report.md`): see the [Quick start](#quick-start). `shannon --help` lists the commands (none for the interactive harness, `setup`, `doctor`, `config`, `run`, `check`) and `shannon --version` prints the version. `shannon setup` and `shannon doctor` are described under [First run](#first-run), the harness under [Using the harness](#using-the-harness), `shannon run` under [Writing without the screen](#writing-without-the-screen-shannon-run), `shannon check` under [Checking a run](#checking-a-run-shannon-check) and `shannon config` under [Settings](#settings). See [`architecture/Architecture.md`](architecture/Architecture.md) for where each component of the specification lives, and [`AGENTS.md`](AGENTS.md) for the rules of the repo.
 
 Install it for development (needs [uv](https://docs.astral.sh/uv/) and Python 3.11 or newer):
 
@@ -53,6 +53,124 @@ uv sync                 # creates .venv and installs the program and its dev too
 uv run shannon --help
 uv run shannon --version
 ```
+
+### Quick start
+
+One session, from nothing to a finished piece. It takes a few minutes and costs a few cents.
+
+**1. Set up the models once.** You need an API key of your own ([First run](#first-run) has the
+details):
+
+```bash
+uv run shannon setup     # choose the writing model and the scoring model, and give the key
+uv run shannon doctor    # one tiny request to each, to check they answer
+```
+
+**2. Make a folder for the piece and start the harness in it.** The folder is the writing
+project: the brief, the final text and the report are written there.
+
+```bash
+mkdir basil-article && cd basil-article
+shannon                  # or: uv run --project /path/to/shannon-writer shannon
+```
+
+**3. Describe what you want.** Type it in plain words. The planner then asks seven short
+questions, one at a time. Answer, or press Enter to skip one and let the planner work its answer
+out. Question 7 (the key points) is asked once for each heading you gave. At the end you can
+paste notes or facts for the piece to draw on.
+
+```text
+> A short how-to for people who keep killing supermarket basil
+A few questions first. Press Enter to skip one, and the planner will work its answer out.
+Question 1 of 7: What kind of piece is this, and about how long should it be?
+  For example: an advertorial, about 400 words.
+? a how-to article, about 300 words
+Question 2 of 7: What overall thought should the piece convey?
+?
+...
+Question 6 of 7: What are the main headings?
+  One per line, or on one line separated by semicolons.
+? Light; Water
+Question 7 of 7: What key points must be covered under each heading?
+Heading 1: Light
+  One per line, or on one line separated by semicolons.
+? Six hours of sun; Turn the pot
+...
+Paste any source material now (notes, facts, quotations), or press Enter to go on.
+?
+Saved the brief to /home/you/basil-article/brief.toml.
+```
+
+**4. Check what the planner worked out, then approve the outline.** Answers you skipped are
+shown, marked derived. Then comes the outline as a table: each section's heading, its key points
+with their weights, its length budget, and its share of the length and of the planned utility.
+Nothing is drafted until you answer yes. `edit` opens `brief.toml` in your editor (`$EDITOR`) and
+plans again from what you saved; `re-plan` asks for a different outline from the same brief.
+
+```text
+The planner worked out the answers that were not given:
+  Overall thought (derived): Basil lives all summer with enough sun and careful watering.
+  ...
+Use these answers? (yes / edit)
+? yes
+Outline: Keeping basil alive
+  Section                       Key points (weight)   Words  Share of length  Share of utility
+  Opening: Keeping basil alive  Two habits (2)        30     10%              10%
+  1. Light                      Six hours of sun (5)  135    45%              45%
+                                Turn the pot (4)
+  2. Water                      Water when dry (5)    135    45%              45%
+                                Empty the saucer (4)
+  Total                                               300    100%             100%
+Approve this outline? (yes / edit / re-plan)
+? yes
+```
+
+**5. Watch it write.** The draft appears as it is written. Then the edit loop measures every
+sentence and reshuffles: one line per pass, with the pass number, the mean disjointedness, the
+signal smoothness, the number of noise sentences and what was moved, removed, split and merged.
+After the loop, a small chart shows the signal of each paragraph before and after.
+
+```text
+# Keeping basil alive
+
+Basil dies in most kitchens within a month. Two habits keep it alive all summer.
+...
+Pass 1: mean disjointedness 0.39, signal smoothness 0.31, 1 noise sentence(s); moved 0, removed 1, split 0, merged 0
+Pass 2: mean disjointedness 0.39, signal smoothness 0.31, 0 noise sentence(s); no reshuffle
+Signal per paragraph:
+Draft
+  p1  ################################ 4
+  p3  ################################ 4
+  p4  ################ 2
+  ...
+  signal band: 2 to 8
+
+After the edit loop
+  ...
+```
+
+**6. Read the result.** The final text is in `final.md` and the report in `report.md`, both in
+the project folder. The last lines name the outcome and say what it means:
+
+```text
+Saved the final text to /home/you/basil-article/final.md (287 words) and the report to /home/you/basil-article/report.md.
+Converged: the edit loop reached stability, so another pass would not have changed the work.
+```
+
+| Outcome | What it means |
+|---|---|
+| Converged | The edit loop reached stability, so another pass would not have changed the work. |
+| Bounded | The edit loop stopped at its limit before the work was stable, and the best version it had was delivered. |
+| Partial | A fault stopped the run early, and the text delivered is built from the last version that was measured. |
+| Rejected | No text was produced. |
+
+`report.md` is written for a person: the outcome, the final scores, the paragraphs outside the
+preferred bands, what each pass did, the chart, and how many requests and tokens each model used.
+`/report` prints it, `/status` shows where the piece is, and `/new` starts another piece (the old
+brief is kept under `.shannon/briefs/`). To write from a brief without the screen, see
+[`shannon run`](#writing-without-the-screen-shannon-run). To verify that the run did what the
+specification says, type `shannon check` in the project folder (see
+[Checking a run](#checking-a-run-shannon-check)).
 
 ### First run
 
@@ -137,26 +255,28 @@ limited, could not reach the provider, the provider is unavailable, the request 
 
 Type `shannon` in the folder that holds (or will hold) your piece. That folder is the writing project. You get a banner, a prompt and a status line at the bottom showing the project, the writing models, the scoring model and the state of the run (`Ready` before anything starts, then the specification's Planning, Drafting, Measuring, Reshuffling, Finalizing, Delivered or Rejected). The model names come from the settings.
 
-Type what you want written in plain words (planning isn't built yet, so for now it says so), or a slash command. Tab completes commands, the up arrow recalls earlier input, and pasting several lines sends them as one input.
+Type what you want written in plain words, or a slash command. Plain text starts the planner's interview for a new piece (the [Quick start](#quick-start) walks through it); if the folder already has a `brief.toml`, use `/run` instead. Tab completes commands, the up arrow recalls earlier input, and pasting several lines sends them as one input. When the harness has asked you something, the prompt changes from `>` to `?` and your next line is the answer (an empty line too); a slash command still works and the question waits.
 
 | Command | What it does |
 |---|---|
 | `/help` | List the commands |
-| `/new` | Start a new piece in this project |
-| `/brief` | Show or edit the brief (brief.toml) |
-| `/plan` | Build the outline from the brief |
-| `/draft` | Write the initial draft from the outline |
-| `/edit` | Measure and reshuffle the draft until it is stable |
-| `/final` | Stitch and humanize the edited work into final.md |
-| `/run` | Plan, draft, edit and finalize in one go |
-| `/status` | Show the project, the models and the state of the run |
+| `/new` | Start a new piece in this project. The brief of the piece before moves to `.shannon/briefs/` |
+| `/brief` | Show the brief (brief.toml) and where each answer came from. `/brief edit` opens it in your editor |
+| `/plan` | Build the outline from the brief, show it, and ask "Approve this outline? (yes / edit / re-plan)" |
+| `/draft` | Write the initial draft from the approved outline, shown as it is written |
+| `/edit` | Measure and reshuffle the draft until it is stable: one line per pass, then the chart |
+| `/final` | Stitch and humanize the edited work into final.md, and write report.md |
+| `/run` | Do everything that is left: plan, draft, edit and finalize, stopping only for the outline's approval |
+| `/status` | Show the project, the models, the state of the run and where the piece is |
 | `/report` | Show the report of the last run (report.md) |
 | `/config` | Show the settings and where each one came from |
 | `/model` | Show or change the writing and scoring models |
 | `/clear` | Clear the screen |
 | `/quit` | Leave the harness |
 
-Working now: `/help`, `/status`, `/clear`, `/quit`, `/config` and `/model`. The others answer "Not built yet."
+`/plan`, `/draft`, `/edit` and `/final` run one mode each, in that order, so you can stop and look after each; `/run` does whatever is left. Each needs the step before it and says so if it is missing ("There is no outline yet. Type /plan first, or /run to do everything."). If you change `brief.toml` (with `/brief edit`, by answering `edit` at the approval, or in another window), the outline and the draft made from the old brief are dropped and planning starts again.
+
+Planning, drafting, the edit loop and the final draft run in the background. While one runs, the screen shows its progress and does not take input. Errors are plain sentences that say what to do next, such as "The scoring model rejected the key. Run `shannon doctor`."
 
 `/config` shows every setting, its value and where the value came from, then whether each API key
 was found (never the key). `/model` shows the three model slots (primary writer, secondary writer,
@@ -168,9 +288,36 @@ changes its provider too, in your user `config.toml`:
 /model secondary anthropic claude-sonnet-5-5
 ```
 
-Ctrl-C clears a half-typed line or cancels a command that is running. Ctrl-C twice on an empty prompt, Ctrl-D or `/quit` exits. If `shannon` is not running in a terminal (its input or output is piped), it prints `--help` and exits.
+Ctrl-C clears a half-typed line. While a run is working, Ctrl-C stops it between steps: the run's record is completed and kept, the text as it stood is delivered if anything had been measured (the outcome is then Partial), and the outline stays approved so `/run` can write the piece again. Ctrl-C twice on an empty prompt, Ctrl-D or `/quit` exits. If `shannon` is not running in a terminal (its input or output is piped), it prints `--help` and exits.
 
-Files in the project folder: `brief.toml`, `final.md` and `report.md` are yours to read and edit. Everything else the program writes goes under `.shannon/`: the input history (`.shannon/history`) and one folder per run, `.shannon/runs/<date>_<time>/`. Nothing is written until you type something.
+Files in the project folder: `brief.toml`, `final.md` and `report.md` are yours to read and edit. Everything else the program writes goes under `.shannon/`: the input history (`.shannon/history`), briefs that `/new` set aside (`.shannon/briefs/`) and one folder per run, `.shannon/runs/<date>_<time>/`. A run's folder holds the Controller's record (`run.json`, `brief.json`, `outline.json`, `passes/`, `final.json`, `report.json`), the scoring model's answer cache (`scoring-cache.jsonl`), the draft when `/draft` wrote one (`draft.md`) and the record of an edit loop that `/edit` ran on its own (`edit-loop/`). Nothing is written until you type something.
+
+### Writing without the screen: `shannon run`
+
+`shannon run` writes a piece from a brief and prints its progress as plain lines, so it works in a script or with its output sent to a file. It does what `/run` does:
+
+```bash
+shannon run                                  # brief.toml in the current folder
+shannon run --brief notes/brief.toml --yes   # another brief; approve the outline without asking
+shannon run --project ~/pieces/basil --yes   # another project folder
+shannon run --help
+```
+
+| Flag | What it does |
+|---|---|
+| `--brief FILE` | The brief to write from (default: `brief.toml` in the project folder). [The brief and the data model](#the-brief-and-the-data-model) shows the format. Answers the planner works out are written back to it, marked derived |
+| `--project DIR` | The project folder, where `final.md`, `report.md` and `.shannon/` go (default: the current folder) |
+| `-y`, `--yes` | Approve the outline, and the answers the planner worked out, without asking |
+
+Without `--yes` it shows the outline and reads the answer to "Approve this outline? (yes / edit / re-plan)" from standard input. If there is no answer (the input is empty), nothing is drafted.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | The run ended as Converged or Bounded |
+| 1 | The run ended as Partial |
+| 2 | The run ended as Rejected, or no run was made: no brief, settings that do not load, a missing key, or an outline that was not approved |
+
+Ctrl-C stops the run after its current step and keeps the record; Ctrl-C a second time quits at once.
 
 Run the tests and the linter:
 
@@ -179,11 +326,15 @@ uv run pytest
 uv run ruff check
 ```
 
-The tests never call a real model or the network.
+The tests never call a real model or the network. `tests/test_end_to_end.py` runs a whole piece through the harness and through `shannon run` with fake models. The live tests in `tests/live/` are skipped unless `SHANNON_LIVE_TESTS=1` and a provider key are set; `tests/live/test_end_to_end_live.py` writes one short made-up piece with real models:
+
+```bash
+SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_end_to_end_live.py -v -rs -s
+```
 
 ### The Restructurer, from Python
 
-Stage 2 of the edit loop is built as a library function, with no command yet. Given a measured structure, its measurement and the pair table, it reorders each section's paragraphs to the cheapest order, removes noise sentences, divides overloaded paragraphs and joins thin ones, and returns the new structure and the operations it applied. It calls no model and never changes a sentence's text.
+Stage 2 of the edit loop is a library function that the Controller calls in every pass; you can also call it yourself. Given a measured structure, its measurement and the pair table, it reorders each section's paragraphs to the cheapest order, removes noise sentences, divides overloaded paragraphs and joins thin ones, and returns the new structure and the operations it applied. It calls no model and never changes a sentence's text.
 
 ```python
 from shannon_writer.core import Measurement, Parameters
@@ -203,7 +354,7 @@ print(result.notes, result.signal_band)
 
 ### The Controller, from Python
 
-The Controller runs one piece from brief to final text: plan, draft, then measure and reshuffle until the work is stable, then the final draft. It is also a library class with no command yet (`shannon run` will build the real components and hand them to it). It calls no model itself. You give it the components, and it decides what to call next, checks every answer, stops when the specification says to, and writes down everything that happened.
+The Controller runs one piece from brief to final text: plan, draft, then measure and reshuffle until the work is stable, then the final draft. The harness and `shannon run` build the real components from the settings (`shannon_writer.runner.build_components`) and hand them to it; you can also use it as a library class with components of your own. It calls no model itself. You give it the components, and it decides what to call next, checks every answer, stops when the specification says to, and writes down everything that happened.
 
 ```python
 from shannon_writer.core import Parameters

@@ -40,15 +40,14 @@ def test_each_command_has_help(name, capsys):
     assert f"usage: shannon {name}" in capsys.readouterr().out
 
 
-# `config`, `setup`, `doctor` and `check` are built (see test_config_commands.py,
-# test_setup_wizard.py, test_doctor.py and test_check_command.py); the rest are still stubs.
-UNBUILT = [name for name in COMMAND_NAMES if name not in {"config", "setup", "doctor", "check"}]
+# Every command is built: see test_config_commands.py, test_setup_wizard.py, test_doctor.py,
+# test_check_command.py and test_end_to_end.py. A command listed before its code exists would
+# print "Not built yet." and exit with code 2.
+BUILT = {"config", "setup", "doctor", "check", "run"}
 
 
-@pytest.mark.parametrize("argv", [[name] for name in UNBUILT])
-def test_unbuilt_commands_exit_with_code_2(argv, capsys):
-    assert main(argv) == 2
-    assert capsys.readouterr().out.strip() == "Not built yet."
+def test_every_command_is_built():
+    assert set(COMMAND_NAMES) == BUILT
 
 
 def test_bare_shannon_prints_help_when_not_interactive(capsys):
@@ -63,7 +62,9 @@ def test_unknown_command_is_a_usage_error():
     assert exit_info.value.code == 2
 
 
-@pytest.mark.parametrize("sub", ["core", "models", "modes", "config", "tui", "check"])
+@pytest.mark.parametrize(
+    "sub", ["core", "models", "modes", "config", "tui", "check", "runner"]
+)
 def test_subpackages_import_and_have_a_docstring(sub):
     module = importlib.import_module(f"shannon_writer.{sub}")
     assert module.__doc__ and module.__doc__.strip()

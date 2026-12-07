@@ -11,15 +11,13 @@ from shannon_writer.tui.project import Project
 from shannon_writer.tui.session import (
     HINT,
     NOT_SET,
-    PLANNING_NOT_BUILT,
     ModelNames,
     RunState,
     Session,
 )
+from shannon_writer.tui.writing import INTERVIEW_INTRO
 
 ALL_COMMANDS = [name for name, _ in BUILTIN_COMMANDS]
-BUILT = {"help", "status", "clear", "quit", "config", "model"}
-STUBS = [name for name in ALL_COMMANDS if name not in BUILT]
 
 
 @pytest.fixture
@@ -62,9 +60,13 @@ def test_help_lists_every_command_with_a_description(session):
     assert all(row[1].strip() for row in rows)
 
 
-@pytest.mark.parametrize("name", STUBS)
-def test_unbuilt_commands_say_so(session, name):
-    session.handle(f"/{name}")
+def test_every_command_is_built(session):
+    assert [c.name for c in session.registry if not c.built] == []
+
+
+def test_a_command_without_a_handler_says_so(session):
+    session.registry.add("later", "Something for later")
+    session.handle("/later")
     assert session.output.text == NOT_BUILT
     assert not session.finished
 
@@ -89,9 +91,10 @@ def test_quit_finishes_the_session(session):
     assert session.finished
 
 
-def test_text_goes_to_the_text_handler(session):
+def test_text_goes_to_the_text_handler_which_starts_the_interview(session):
     session.handle("I want an essay about tides")
-    assert session.output.text == PLANNING_NOT_BUILT
+    assert session.output.text.startswith(INTERVIEW_INTRO)
+    assert session.question is not None
 
 
 def test_text_handler_can_be_replaced_and_gets_the_whole_paste(tmp_path):
