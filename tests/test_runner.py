@@ -265,9 +265,11 @@ def test_build_components_with_a_second_writer(monkeypatch, tmp_path, write_user
     try:
         primary, secondary, _scorer = made.usage()
         assert primary.jobs == ("planner", "drafter", "stitcher")
-        assert (secondary.provider, secondary.jobs) == ("google", ("humanizer",))
-        # Review by the second writer is not built: the user is told the setting does nothing.
-        assert len(made.notes) == 1 and "review.enabled has no effect" in made.notes[0]
+        assert (secondary.provider, secondary.jobs) == ("google", ("humanizer", "reviewer"))
+        # Review is on at the default stages, by the second writer (ADR 0017).
+        assert made.notes == ()
+        assert made.review_log is not None and made.review_log.stages == ("outline", "draft")
+        assert made.review_log.reviewer == f"{secondary.model} (google)"
     finally:
         made.close()
 

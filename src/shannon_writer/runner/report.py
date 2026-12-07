@@ -4,7 +4,8 @@
 ``render_report`` writes the same facts for a person, as Markdown: the outcome and what it
 means, the final scores, the paragraphs outside the preferred bands, what each pass did, the
 signal of each paragraph before and after (the specification's Figure 4, as text), and how many
-requests and tokens each model used.
+requests and tokens each model used, and, when a second writer reviewed the work, which
+stages it reviewed and what it said (ADR 0017).
 
 Everything here is a pure function of a ``RunResult`` and the usage figures. Nothing depends on
 the clock, so the same run always gives the same report.
@@ -19,7 +20,8 @@ from shannon_writer.core.controller import RunResult, operation_counts
 from shannon_writer.core.measurement import Measurement
 from shannon_writer.core.parameters import Parameters
 from shannon_writer.core.record import Outcome
-from shannon_writer.runner.assemble import ModelUsage
+from shannon_writer.modes.review import REVIEW_DIR, ReviewLog
+from shannon_writer.runner.assemble import NO_REVIEWER_NOTE, ModelUsage
 
 __all__ = [
     "OUTCOME_MEANING",
@@ -259,17 +261,73 @@ def _own_counts(result: RunResult, usage: Sequence[ModelUsage]) -> str:
     return "The Controller's own counts: " + ", ".join(parts) + "."
 
 
+_STAGE_NAMES = {"outline": "Outline", "draft": "Draft", "final": "Final text"}
+
+_OUTCOME_WORDS = {
+    "revised": "revised after the critique",
+    "kept": "the revision was not used",
+    "unchanged": "no change asked for",
+    "notes": "notes for the reader of this report; the text was not changed",
+    "failed": "not reviewed",
+}
+
+
+def _review_section(review: ReviewLog | None, requested: bool) -> list[str]:
+    """The ``## Review`` section: which stages the second writer reviewed, by which model, and
+    what it said. Empty when review was not asked for."""
+    if review is None:
+        if not requested:
+            return []
+        return ["", "## Review by the second writer", "", NO_REVIEWER_NOTE]
+    reviewed = review.reviewed_stages()
+    lines = ["", "## Review by the second writer", ""]
+    if reviewed:
+        names = ", ".join(_STAGE_NAMES[stage].lower() for stage in reviewed)
+        lines.append(f"Reviewed by {review.reviewer} at: {names}.")
+    else:
+        lines.append(f"Review was on ({review.reviewer}), but no stage was reviewed in this run.")
+    lines.append(
+        "Review happens only at the outline, the first draft and the final text, never inside "
+        "the edit loop, which may not change a sentence (GL-2, RS-5)."
+    )
+    for entry in review.entries:
+        label = _STAGE_NAMES[entry.stage]
+        if review.rounds > 1 and entry.stage != "final":
+            label += f", round {entry.round}"
+        words = _OUTCOME_WORDS[entry.outcome]
+        if entry.detail:
+            words += f": {entry.detail}"
+        lines += ["", f"**{label}** ({words}).", ""]
+        if entry.critique is not None:
+            if entry.critique.summary:
+                lines.append(entry.critique.summary)
+                lines.append("")
+            lines += [f"- {point}" for point in entry.critique.points]
+            if not entry.critique.points:
+                lines.append("- Nothing to change.")
+    lines += [
+        "",
+        f"Each critique, and each original and revision, is kept in `{REVIEW_DIR}/` in the "
+        "run's record folder.",
+    ]
+    return lines
+
+
 def render_report(
     result: RunResult,
     usage: Sequence[ModelUsage] = (),
     *,
     parameters: Parameters | None = None,
     final_path: str | Path | None = None,
+    review: ReviewLog | None = None,
+    review_requested: bool = False,
 ) -> str:
     """Write the report of a run as Markdown for a person.
 
     ``usage`` is ``Components.usage()``. ``parameters`` are the run's (for the band limits).
     ``final_path`` is where the final text was saved, named in the report when given.
+    ``review`` is ``Components.review_log``; ``review_requested`` says review was asked for, so
+    a run that could not review says why.
     """
     parameters = parameters if parameters is not None else Parameters()
     report = result.report
@@ -315,6 +373,8 @@ def render_report(
                 signal_chart(report.passes[0].measurement, edited),
                 "```",
             ]
+
+    lines += _review_section(review, review_requested or review is not None)
 
     lines += ["", "## Requests and tokens", ""]
     if usage:

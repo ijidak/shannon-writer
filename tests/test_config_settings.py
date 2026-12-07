@@ -555,9 +555,14 @@ def test_a_role_cannot_use_a_second_writer_that_is_not_configured(write_user_fil
     assert "setting 'roles.drafter' is 'secondary', but no second writer is configured" in message
 
 
-def test_review_needs_a_second_writer(write_user_file):
-    message = problem(write_user_file, "[review]\nenabled = true\n")
-    assert "setting 'review.enabled' is true, but no second writer is configured" in message
+def test_review_without_a_second_writer_is_a_warning_not_an_error(write_user_file):
+    path = write_user_file("[review]\nenabled = true\n")
+    settings = load_settings()
+    assert settings.review.enabled is True
+    assert settings.writers.secondary is None
+    (warning,) = [w for w in settings.warnings if w.startswith("review.enabled")]
+    assert str(path) in warning
+    assert "no second writer is configured" in warning and "without review" in warning
 
 
 def test_a_bad_project_file_is_named(write_project_file):

@@ -147,8 +147,8 @@ The layer between the settings and the Controller. It has no screen and never pr
 
 | Module | Holds |
 |---|---|
-| `runner.assemble` | `build_components(settings, cache_path)` returns a `Components`: one Writer per configured writing model, the scoring model (`build_scoring_model`, with its answer cache at `cache_path`), the tuning values from the `parameters` section, and the Planner, Drafter, Measurer and Finalizer built over them, each on the writer its `roles` setting names. `Components.assemble(writers, scoring, parameters)` does the same wiring over given clients, which is how tests pass the fake ones. `Components.controller()` hands them to a `Controller` as ADR 0012 asks (`scoring_retries=0`, a Planner with `r_max = 0`, `outline_check=check_outline`, `usage=`). `TrackedWriter` wraps every Writer to count requests and tokens and remember failures; `explain_failure` and `Components.problems()` turn a failure into one plain sentence with what to do next. `SetupProblem` is raised, worded for a person, when a key is missing |
-| `runner.report` | `render_report(result, usage)` writes `report.md` for a person: the outcome and what it means, the final scores, the paragraphs outside the preferred bands, what each pass did, the signal chart, and the requests and tokens of each model. `signal_chart` draws the signal of each paragraph before and after as text bars (the specification's Figure 4). `outcome_line` and `exit_code` give the sentence and the `shannon run` exit code of each outcome |
+| `runner.assemble` | `build_components(settings, cache_path)` returns a `Components`: one Writer per configured writing model, the scoring model (`build_scoring_model`, with its answer cache at `cache_path`), the tuning values from the `parameters` section, and the Planner, Drafter, Measurer and Finalizer built over them, each on the writer its `roles` setting names. `Components.assemble(writers, scoring, parameters)` does the same wiring over given clients, which is how tests pass the fake ones. `Components.controller()` hands them to a `Controller` as ADR 0012 asks (`scoring_retries=0`, a Planner with `r_max = 0`, `outline_check=check_outline`, `usage=`). `TrackedWriter` wraps every Writer to count requests and tokens and remember failures; `explain_failure` and `Components.problems()` turn a failure into one plain sentence with what to do next. `SetupProblem` is raised, worded for a person, when a key is missing. With review on (`ReviewSetup`, from the `review` settings) and a second writer, the Planners, the Drafter and the Finalizer are the reviewing wrappers of `modes.review`, sharing one `Components.review_log`; `save_review(record_dir)` writes it beside the record. With no second writer, a note says the run goes on without review |
+| `runner.report` | `render_report(result, usage)` writes `report.md` for a person: the outcome and what it means, the final scores, the paragraphs outside the preferred bands, what each pass did, the signal chart, and the requests and tokens of each model. With a `review` log it adds "Review by the second writer": the stages reviewed, by which model, and each critique. `signal_chart` draws the signal of each paragraph before and after as text bars (the specification's Figure 4). `outcome_line` and `exit_code` give the sentence and the `shannon run` exit code of each outcome |
 
 `/edit` and `/final` run the edit loop and the final draft as two steps, although the Controller
 runs them as one. `Components.controller(final_draft=False)` gives a Controller whose finalizer
@@ -291,7 +291,8 @@ cache answers the second. ADR 0010 records the scale, the anchors and the other 
 | `modes.drafter` | `ModelDrafter` (the `Drafter` interface): `draft(outline, brief, feedback=())` streams the whole piece as Markdown to an `on_text` callback (DR-1, DR-2); the feedback is a `HeadingFault`'s lines. `redraft(key_points, section, surrounding_text, brief)` writes new body paragraphs, heading lines removed |
 | `modes.finalize` | `ModelStitcher` and `ModelHumanizer` (the `Stitcher` and `Humanizer` interfaces), which get one text per body paragraph from the model as JSON and put the Markdown together in code. `structural_faults`, `measured_faults` and `final_check` (FD-4). `Finalizer`, the one callable the Controller is given: stitch, humanize, check, retry up to `t_max`, fall back to the stitched text; returns `FinalDraft(text, measurement, notes)` |
 | `modes._prompting` | Shared by every generating mode: `load_prompt`, `material` (marked blocks, IF-6), `json_object`, `ask_json` (checked JSON replies, asked again with the reason) |
-| `modes/prompts/` | `drafter-draft.md`, `drafter-redraft.md`, `stitcher.md`, `humanizer.md` and the editable list of machine-sounding patterns, `humanizer-patterns.md` |
+| `modes.review` | Review by a second writer (ADR 0017). `ModelReviewer` asks the reviewer's writing model for a `Critique` (summary and points, JSON) of an outline, a first draft or the final text. `ReviewingPlanner`, `ReviewingDrafter` and `ReviewingFinalizer` wrap the components the Controller is handed: the first two revise once per round through `ModelPlanner.revise` and `ModelDrafter.revise` and keep the original when the revision fails its checks or changes a heading; the third adds a note and changes no text. `redraft` and the Measurer are never wrapped, so no review happens inside the edit loop. `ReviewLog` keeps every round and writes `review/` |
+| `modes/prompts/` | `drafter-draft.md`, `drafter-redraft.md`, `drafter-revise.md`, `stitcher.md`, `humanizer.md`, the editable list of machine-sounding patterns `humanizer-patterns.md`, and the reviewer's `reviewer-outline.md`, `reviewer-draft.md` and `reviewer-final.md` |
 
 Each component is handed its Writer, so the Drafter, Stitcher and Humanizer can be different
 models. The final check looks at paragraphs and headings first, with no model, and measures only
@@ -306,9 +307,9 @@ and `shannon doctor`, the writing-model clients, the scoring-model client, the s
 and component interfaces in `core`, the Segmenter, the Restructurer, the Controller with its
 run record, the brief interview, the Planner, the measure stage (both scorers and the Measurer),
 the Drafter, the Stitcher, the Humanizer and finalization in `modes`, the `runner` that wires
-them from the settings and writes the report, `shannon check` with the conformance checks, tests
-and CI. A whole piece runs end to end, from a description to `final.md` and `report.md`. Not
-built: review by the second writer (`review.enabled` has no effect yet, and a run says so).
+them from the settings and writes the report, `shannon check` with the conformance checks, review
+by a second writer at the outline, the first draft and the final text, tests and CI. A whole
+piece runs end to end, from a description to `final.md` and `report.md`.
 
 ## Decisions
 
@@ -326,4 +327,5 @@ the layout of the run record. 0013 records the Drafter, the Stitcher, the Humani
 finalization. 0014 records the end-to-end run: how the Session asks questions and runs work off
 the input thread, how `/edit` and `/final` split one Controller run, where the run's files go,
 and what `shannon run` does. 0015 records how the conformance checks read Table 6 and what they
-report for runs that end early.
+report for runs that end early. 0017 records review by a second writer: where it is allowed, where
+it is not (the edit loop), and why.

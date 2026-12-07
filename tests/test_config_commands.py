@@ -232,7 +232,6 @@ def test_set_with_project_edits_the_project_file_found_above(
         ),
         ("nonsense", "1", "There is no setting named 'nonsense'"),
         ("parameters.delta_lo", "0.95", "must be less than parameters.delta_hi"),
-        ("review.enabled", "true", "no second writer is configured"),
         ("roles.drafter", "secondary", "no second writer is configured"),
     ],
 )
@@ -246,6 +245,15 @@ def test_set_refuses_a_bad_value_and_leaves_the_file_alone(
     assert fragment in err
     assert "sk-ant-made-up-9999" not in err
     assert path.read_text() == '[scorer]\nmodel = "keep"\n'
+
+
+def test_set_turns_review_on_without_a_second_writer_and_warns(capsys, write_user_file):
+    path = write_user_file('[scorer]\nmodel = "keep"\n')
+    code, out, err = run(capsys, "set", "review.enabled", "true")
+    assert code == 0
+    assert "review.enabled = true" in out
+    assert "no second writer is configured" in err and "without review" in err
+    assert "enabled = true" in path.read_text()
 
 
 def test_set_warns_when_an_environment_variable_overrides_it(capsys, monkeypatch):

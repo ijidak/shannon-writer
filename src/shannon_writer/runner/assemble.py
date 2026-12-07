@@ -14,6 +14,11 @@ them, each on the writer its role names. ``Components.controller()`` hands them 
 - ``outline_check=check_outline``, so PL-5 and PL-6 are checked in one place;
 - ``usage=``, so the report carries real request and token counts.
 
+With review on (``review.enabled`` and a second writer, ADR 0017), the Planners, the Drafter and
+the Finalizer are the reviewing wrappers of ``shannon_writer.modes.review``, at the stages
+``review.stages`` names, all writing to one ``Components.review_log``. The Measurer is never
+wrapped, so no review can happen inside the edit loop.
+
 Every Writer is wrapped in a :class:`TrackedWriter`, which counts requests and tokens and keeps
 the last failure of each kind. ``Components.problems()`` turns those failures into plain
 sentences that say what to do next, such as "The scoring model rejected the key. Run `shannon
@@ -66,6 +71,15 @@ from shannon_writer.modes.drafter import ModelDrafter
 from shannon_writer.modes.finalize import Finalizer, ModelHumanizer, ModelStitcher
 from shannon_writer.modes.measure import ModelMeasurer
 from shannon_writer.modes.planner import ModelPlanner, check_outline
+from shannon_writer.modes.review import (
+    STAGES,
+    Listener,
+    ModelReviewer,
+    ReviewingDrafter,
+    ReviewingFinalizer,
+    ReviewingPlanner,
+    ReviewLog,
+)
 
 __all__ = [
     "DEFERRED_NOTE",
@@ -76,6 +90,7 @@ __all__ = [
     "MemoDrafter",
     "MemoMeasurer",
     "ModelUsage",
+    "ReviewSetup",
     "SetupProblem",
     "TrackedWriter",
     "build_components",
@@ -92,6 +107,9 @@ before it answers needs the room."""
 PLANNER_MAX_TOKENS = 8192
 """Output limit of one planning request, with room for a model that thinks first."""
 
+REVIEWER_MAX_TOKENS = 8192
+"""Output limit of one review request, with room for a model that thinks first."""
+
 SLOT_LABELS = {"primary": "primary writer", "secondary": "secondary writer"}
 SCORER_LABEL = "scoring model"
 
@@ -100,6 +118,24 @@ DEFERRED_NOTE = (
     "humanized."
 )
 """The note of a run whose final draft was put off (``/edit`` without ``/final``)."""
+
+
+@dataclass(frozen=True)
+class ReviewSetup:
+    """Review by a second writer, as a run should do it (the ``review`` settings, ADR 0017)."""
+
+    stages: tuple[str, ...] = ("outline", "draft")
+    """Any of ``outline``, ``draft`` and ``final``."""
+    rounds: int = 1
+    """Most critique-and-revise rounds per stage."""
+    slot: str = "secondary"
+    """The writer that reviews: ``roles.reviewer``."""
+
+
+NO_REVIEWER_NOTE = (
+    "Review is on, but no second writer is configured, so this run goes on without review. "
+    "Set writers.secondary (shannon setup, or /model secondary <provider> <model>) to turn it on."
+)
 
 
 class SetupProblem(Exception):
@@ -370,17 +406,21 @@ class Components:
     roles: dict[str, str]
     """Which slot does each job of ``JOBS``."""
     scoring: ScoringModel
-    planner: ModelPlanner
+    planner: ModelPlanner | ReviewingPlanner
     """Re-plans by itself up to ``r_max`` times: for planning before a run."""
-    run_planner: ModelPlanner
+    run_planner: ModelPlanner | ReviewingPlanner
     """Built with ``r_max = 0``: for the Controller, which drives the re-plans (ADR 0012)."""
-    drafter: ModelDrafter
+    drafter: ModelDrafter | ReviewingDrafter
     measurer: ModelMeasurer
     segmenter: MarkdownSegmenter
-    finalizer: Finalizer
+    finalizer: Finalizer | ReviewingFinalizer
     notes: tuple[str, ...] = ()
-    """Things the user should be told once, such as a setting that has no effect yet."""
+    """Things the user should be told once, such as that review was asked for and cannot run."""
     scoring_writer: TrackedWriter | None = None
+    review_log: ReviewLog | None = None
+    """What the reviewer said, when review is on; ``None`` when it is off (ADR 0017)."""
+    review_requested: bool = False
+    """Review was asked for, whether or not it could run."""
     _memo: tuple[MemoMeasurer, MemoDrafter] | None = field(default=None, repr=False)
 
     # ------------------------------------------------------------------ building
@@ -395,11 +435,13 @@ class Components:
         roles: Mapping[str, str] | None = None,
         prompts_dir: str | Path | None = None,
         notes: Sequence[str] = (),
+        review: ReviewSetup | None = None,
     ) -> Components:
         """Wire the components over the given Writers and scoring model.
 
         ``writers`` maps ``primary`` (required) and ``secondary`` to a Writer. ``roles`` maps
-        each job of ``JOBS`` to one of them (default: all ``primary``).
+        each job of ``JOBS`` to one of them (default: all ``primary``). ``review`` turns review
+        on; it runs only when there is a second writer, and otherwise a note says so.
         """
         parameters = parameters if parameters is not None else Parameters()
         problems = parameters.problems()
@@ -440,27 +482,63 @@ class Components:
             "prompts_dir": prompts_dir,
             "max_tokens": PLANNER_MAX_TOKENS,
         }
+        planner: Any = ModelPlanner(writer_for("planner"), parameters, **planner_options)
+        run_planner: Any = ModelPlanner(
+            writer_for("planner"), dataclasses.replace(parameters, r_max=0), **planner_options
+        )
+        drafter: Any = ModelDrafter(writer_for("drafter"), parameters, prompts_dir=prompts_dir)
+        finalizer: Any = Finalizer(
+            ModelStitcher(writer_for("stitcher"), parameters, prompts_dir=prompts_dir),
+            ModelHumanizer(writer_for("humanizer"), parameters, prompts_dir=prompts_dir),
+            segmenter,
+            measurer,
+            parameters,
+        )
+        all_notes = list(notes)
+        review_log = None
+        if review is not None and "secondary" not in tracked:
+            all_notes.append(NO_REVIEWER_NOTE)
+        elif review is not None:
+            slot = review.slot if review.slot in tracked else "secondary"
+            chosen["reviewer"] = slot
+            reviewer = ModelReviewer(
+                tracked[slot],
+                parameters,
+                prompts_dir=prompts_dir,
+                max_tokens=REVIEWER_MAX_TOKENS,
+            )
+            stages = tuple(stage for stage in STAGES if stage in review.stages)
+            rounds = max(1, review.rounds)
+            review_log = ReviewLog(reviewer=reviewer.name, stages=stages, rounds=rounds)
+            same = [job for job in ("planner", "drafter") if chosen[job] == slot]
+            if same:
+                all_notes.append(
+                    f"The reviewer is the {SLOT_LABELS.get(slot, slot)}, which is also the "
+                    f"{' and '.join(same)}, so it reviews its own work. Review is worth more "
+                    "from the other writer (roles.reviewer)."
+                )
+            if "outline" in stages:
+                planner = ReviewingPlanner(planner, reviewer, review_log, rounds)
+                run_planner = ReviewingPlanner(run_planner, reviewer, review_log, rounds)
+            if "draft" in stages:
+                drafter = ReviewingDrafter(drafter, reviewer, review_log, segmenter, rounds)
+            if "final" in stages:
+                finalizer = ReviewingFinalizer(finalizer, reviewer, review_log)
         return cls(
             parameters=parameters,
             writers=tracked,
             roles=chosen,
             scoring=scoring,
-            planner=ModelPlanner(writer_for("planner"), parameters, **planner_options),
-            run_planner=ModelPlanner(
-                writer_for("planner"), dataclasses.replace(parameters, r_max=0), **planner_options
-            ),
-            drafter=ModelDrafter(writer_for("drafter"), parameters, prompts_dir=prompts_dir),
+            planner=planner,
+            run_planner=run_planner,
+            drafter=drafter,
             measurer=measurer,
             segmenter=segmenter,
-            finalizer=Finalizer(
-                ModelStitcher(writer_for("stitcher"), parameters, prompts_dir=prompts_dir),
-                ModelHumanizer(writer_for("humanizer"), parameters, prompts_dir=prompts_dir),
-                segmenter,
-                measurer,
-                parameters,
-            ),
-            notes=tuple(notes),
+            finalizer=finalizer,
+            notes=tuple(all_notes),
             scoring_writer=scoring_writer,
+            review_log=review_log,
+            review_requested=review is not None,
         )
 
     # ------------------------------------------------------------------ running
@@ -494,13 +572,30 @@ class Components:
         """Send the Drafter's text, piece by piece as it is written, to ``on_text``."""
         self.drafter.on_text = on_text
 
+    def review_to(self, listener: Listener | None) -> None:
+        """Tell ``listener`` about each review as it happens (see ``modes.review.Listener``)."""
+        if self.review_log is not None:
+            self.review_log.listener = listener
+
+    def forget_reviews(self, *stages: str) -> None:
+        """Drop the reviews of ``stages``, before that stage of the piece is done again."""
+        if self.review_log is not None:
+            self.review_log.forget(*stages)
+
+    def save_review(self, record_dir: str | Path) -> Path | None:
+        """Write what the reviewer said beside the run's record, as ``review/``. Returns the
+        folder, or None when there was no review."""
+        if self.review_log is None:
+            return None
+        return self.review_log.save(record_dir)
+
     # ------------------------------------------------------------------ what was used
 
     def usage(self) -> list[ModelUsage]:
         """One entry per model: the writing models in slot order, then the scoring model."""
         found = []
         for slot, writer in self.writers.items():
-            jobs = tuple(job for job in JOBS if self.roles[job] == slot)
+            jobs = tuple(job for job in (*JOBS, "reviewer") if self.roles.get(job) == slot)
             found.append(
                 ModelUsage(
                     SLOT_LABELS.get(slot, slot),
@@ -607,13 +702,14 @@ def build_components(
             writer.close()
         raise
 
-    notes = []
+    review = None
     if settings.review.enabled:
-        notes.append(
-            "Review by the second writer is not built yet, so review.enabled has no effect on "
-            "this run."
+        review = ReviewSetup(
+            stages=tuple(settings.review.stages),
+            rounds=settings.review.rounds,
+            slot=settings.roles.reviewer,
         )
     roles = {job: getattr(settings.roles, job) for job in JOBS}
     return Components.assemble(
-        writers, scoring, parameters, roles=roles, prompts_dir=prompts_dir, notes=notes
+        writers, scoring, parameters, roles=roles, prompts_dir=prompts_dir, review=review
     )

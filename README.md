@@ -300,6 +300,7 @@ Files in the project folder: `brief.toml`, `final.md` and `report.md` are yours 
 shannon run                                  # brief.toml in the current folder
 shannon run --brief notes/brief.toml --yes   # another brief; approve the outline without asking
 shannon run --project ~/pieces/basil --yes   # another project folder
+shannon run --review --yes                   # have the second writer review this run
 shannon run --help
 ```
 
@@ -308,6 +309,7 @@ shannon run --help
 | `--brief FILE` | The brief to write from (default: `brief.toml` in the project folder). [The brief and the data model](#the-brief-and-the-data-model) shows the format. Answers the planner works out are written back to it, marked derived |
 | `--project DIR` | The project folder, where `final.md`, `report.md` and `.shannon/` go (default: the current folder) |
 | `-y`, `--yes` | Approve the outline, and the answers the planner worked out, without asking |
+| `--review`, `--no-review` | Turn [review by the second writer](#review-by-a-second-writer) on or off for this run, whatever `review.enabled` says |
 
 Without `--yes` it shows the outline and reads the answer to "Approve this outline? (yes / edit / re-plan)" from standard input. If there is no answer (the input is empty), nothing is drafted.
 
@@ -522,13 +524,69 @@ Notes:
   from, for example `[default scoring model for openrouter]`.
 - **Roles.** Each job is done by `primary` or `secondary`. The default is primary for all, secondary
   for the reviewer. With no second writer configured, the default reviewer falls back to primary.
-  Choosing `secondary` for any role, or turning review on, needs `writers.secondary`.
+  Choosing `secondary` for any role needs `writers.secondary`. Turning review on without it is
+  allowed, but runs go on without review and say so.
 - **Review stages** are `outline`, `draft` and `final`; the default is `outline` and `draft`. At
   `outline` and `draft` the first writer revises after the reviewer's critique. At `final` the
   reviewer's notes only go into the report, so it is opt-in. The edit loop only moves and removes
-  sentences, so there is no new prose in it to review.
+  sentences, so there is no new prose in it to review. See
+  [Review by a second writer](#review-by-a-second-writer).
 - **Lists** in an environment variable or on the command line are comma-separated:
   `SHANNON_PARAM_WINDOWS=3,9`.
+
+### Review by a second writer
+
+You can set up two writing models from different providers and have the second one challenge the
+first one's work. A model from another maker tends to catch faults the first is blind to. Review
+is off by default. To turn it on:
+
+```bash
+shannon setup                              # answer yes to "Add a second writing model ..."
+shannon config set review.enabled true     # or: shannon run --review
+```
+
+or put this in `config.toml`:
+
+```toml
+[writers.secondary]
+provider = "google"          # any provider other than the primary writer's
+
+[review]
+enabled = true
+stages = ["outline", "draft"]  # add "final" to have the final text read too
+rounds = 1                     # critique-and-revise rounds per stage
+```
+
+In the harness, `/model` shows who the reviewer is and whether review is on.
+
+What happens at each stage:
+
+| Stage | When | What the reviewer does | What happens next |
+|---|---|---|---|
+| `outline` | After the outline passes its checks, **before you are asked to approve it** | Critiques it against the brief: a key point missing, the order wrong, an opening that gives too much away | The planner revises once. The revision must pass the same checks (PL-4 to PL-6); if it does not, the original outline is kept. You see what the reviewer said, then the outline to approve |
+| `draft` | After the first draft, before it is first measured | Critiques it against the outline and the brief | The drafter revises once. The revision must keep the title and every heading exactly; if it does not, the original draft is kept |
+| `final` | After the final text is written and checked | Reads it and notes what you should check | Nothing is rewritten. The notes go into `report.md` |
+
+Review never happens inside the edit loop: there no writing model may change a sentence or its
+order (GL-2, RS-5), which is what makes each pass checkable. A redraft for a missing key point is
+not reviewed either. If the reviewer fails, the run goes on unreviewed and the record says why.
+
+`report.md` gets a section, "Review by the second writer", saying which stages were reviewed, by
+which model, and what it said. The run's record folder gets `review/`: `review.json` with every
+critique and its outcome, and each original and revision as a file of its own. `shannon check`
+reads a reviewed run as it reads any other.
+
+If review is on but no second writer is configured, `shannon config`, `/config`, `shannon
+doctor` and every run say so plainly, and the run goes on without review. `roles.reviewer`
+chooses which writer reviews (default `secondary`). ADR
+[0017](architecture/adrs/0017-cross-provider-review.md) records the design.
+
+`tests/test_review.py` covers every stage with two fake writers. A live check (off by default)
+has Anthropic plan a tiny made-up outline and Google's `gemini-3.5-flash-lite` review it:
+
+```bash
+SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_review_live.py -v -rs -s
+```
 
 ### Every setting
 
