@@ -34,14 +34,13 @@ import json
 import logging
 import math
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
-from importlib import resources
+from dataclasses import replace
 from pathlib import Path
 from string import Template
 from typing import Any
 
 from shannon_writer.core.brief import Brief, BriefHeading, BriefKeyPoint, Origin
-from shannon_writer.core.errors import PlanningFault, WritingFault
+from shannon_writer.core.errors import PlanningFault
 from shannon_writer.core.outline import (
     UTILITY_SCALE,
     KeyPoint,
@@ -51,9 +50,9 @@ from shannon_writer.core.outline import (
     Plan,
 )
 from shannon_writer.core.parameters import Parameters
-from shannon_writer.models.errors import InvalidJSONError, WriterError
-from shannon_writer.models.writer import Message, Writer
+from shannon_writer.models.writer import Writer
 
+from ._prompting import BadReply, JsonRequest, ask_json, json_object, load_prompt, material
 from .interview import (
     QUESTIONS,
     BriefInterview,
@@ -263,27 +262,7 @@ def describe_derived(brief: Brief) -> list[str]:
 # ====================================================================== prompts and schemas
 
 
-def load_prompt(name: str, prompts_dir: str | Path | None = None) -> str:
-    """Read the prompt file ``name`` (such as ``"planner-outline.md"``).
-
-    It is read from ``prompts_dir`` when given and the file is there, otherwise from the copy in
-    ``shannon_writer/modes/prompts/``.
-    """
-    if prompts_dir is not None:
-        path = Path(prompts_dir) / name
-        if path.is_file():
-            return path.read_text(encoding="utf-8")
-    return resources.files("shannon_writer.modes").joinpath("prompts", name).read_text("utf-8")
-
-
-def _object(properties: Mapping[str, Any]) -> dict[str, Any]:
-    """A JSON-schema object that the strictest providers accept: every key required, no extras."""
-    return {
-        "type": "object",
-        "properties": dict(properties),
-        "required": list(properties),
-        "additionalProperties": False,
-    }
+_object = json_object
 
 
 _STRING = {"type": "string"}
@@ -337,14 +316,8 @@ def key_point_ref(heading_number: int, point_number: int) -> str:
     return f"k{heading_number}.{point_number}"
 
 
-def _material(name: str, value: Any) -> str:
-    """Wrap material as a marked block. ``<`` is escaped so the text cannot close the block."""
-    text = json.dumps(value, indent=2, ensure_ascii=False).replace("<", "\\u003c")
-    return f"<{name}>\n{text}\n</{name}>"
-
-
-class _BadReply(Exception):
-    """A reply parsed but does not fit what was asked; the message says why."""
+_material = material
+_BadReply = BadReply
 
 
 # ====================================================================== the re-plan loop
@@ -383,12 +356,7 @@ def replan(
 # ====================================================================== the Planner
 
 
-@dataclass
-class _Request:
-    system: str
-    user: str
-    schema: Mapping[str, Any]
-    what: str
+_Request = JsonRequest
 
 
 class ModelPlanner:
@@ -573,44 +541,18 @@ class ModelPlanner:
 
     # ------------------------------------------------------------------ asking the model
 
-    def _ask(self, request: _Request, read: Callable[[Any], Any]) -> Any:
+    def _ask(self, request: JsonRequest, read: Callable[[Any], Any]) -> Any:
         """Send a JSON request; parse and check the reply with ``read``; retry up to t_max."""
-        messages: list[Message] = [Message("user", request.user)]
-        tries = self.parameters.t_max + 1
-        problem = ""
-        for number in range(1, tries + 1):
-            try:
-                reply = self.writer.write(
-                    request.system,
-                    messages,
-                    temperature=self.temperature,
-                    max_tokens=self.max_tokens,
-                    json_schema=request.schema,
-                )
-                return read(reply.value)
-            except InvalidJSONError as exc:
-                problem = "the reply was not valid JSON"
-                raw = exc.raw_text
-            except _BadReply as exc:
-                problem = str(exc)
-                raw = reply.text
-            except WriterError as exc:
-                raise WritingFault(f"the writing model failed while planning: {exc}") from exc
-            log.warning(
-                "planner: unusable reply for %s (try %d of %d)", request.what, number, tries
-            )
-            messages = [
-                Message("user", request.user),
-                Message("assistant", raw or "(empty)"),
-                Message(
-                    "user",
-                    f"That reply could not be used: {problem}. Reply again with JSON only, "
-                    "following the schema and the rules above.",
-                ),
-            ]
-        raise PlanningFault(
-            f"the writing model did not return a usable {request.what} after {tries} "
-            f"tries: {problem}"
+        return ask_json(
+            self.writer,
+            request,
+            read,
+            tries=self.parameters.t_max + 1,
+            doing="planning",
+            exhausted=PlanningFault,
+            temperature=self.temperature,
+            max_tokens=self.max_tokens,
+            log_name="planner",
         )
 
 

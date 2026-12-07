@@ -660,3 +660,90 @@ pair table and whether the Restructurer's best order is the natural one:
 ```bash
 SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_order_recovery_live.py -v -rs -s
 ```
+
+## Drafting and finalizing: the Drafter, the Stitcher and the Humanizer
+
+The Drafter writes the whole piece once from the outline, the way a language model writes today.
+After the edit loop has rearranged and trimmed that draft, the Stitcher joins it back into
+continuous prose and the Humanizer removes phrasing that marks text as machine-written. The code
+is in `shannon_writer/modes/drafter.py` and `shannon_writer/modes/finalize.py`. Each component is
+handed its own writer, so different models can play different roles.
+
+### The Drafter
+
+```python
+from shannon_writer.core import HeadingFault, Parameters
+from shannon_writer.core.segmenter import MarkdownSegmenter
+from shannon_writer.modes.drafter import ModelDrafter
+
+drafter = ModelDrafter(writer, Parameters(), on_text=lambda piece: print(piece, end=""))
+draft = drafter.draft(plan.outline, plan.brief)          # Markdown, streamed to on_text
+try:
+    structure = MarkdownSegmenter().segment(draft, plan.outline)
+except HeadingFault as fault:                            # a heading was changed or dropped
+    draft = drafter.draft(plan.outline, plan.brief, fault.faults)   # try again, with the faults
+
+new_paragraphs = drafter.redraft(key_points, section, section_text, plan.brief)
+```
+
+- **`draft`** writes `# title`, then every heading of the outline as `## heading`, with the
+  wording and order unchanged, and covers every key point under its heading, in the form the
+  brief names (DR-1, DR-2). The text streams to `on_text` as it arrives.
+- **Heading faults are fed back.** The Drafter does not check its own headings; the Segmenter
+  does. Pass the `HeadingFault`'s lines as `feedback` and the model is told what was wrong.
+- **`redraft`** writes one or more new paragraphs that convey the named key points, for insertion
+  into that section. It is the only way new sentences enter during editing. Heading lines in the
+  reply are dropped.
+
+### The Stitcher and the Humanizer
+
+```python
+from shannon_writer.modes.finalize import ModelHumanizer, ModelStitcher
+
+stitched = ModelStitcher(writer).stitch(structure, brief)          # Markdown
+final = ModelHumanizer(writer).humanize(stitched, brief)           # Markdown
+```
+
+- **The Stitcher** repairs the seams the edits left: a pronoun whose noun has moved, a "however"
+  with nothing to contrast, an abrupt join. It may add connecting words and short connecting
+  phrases. It may not add a claim, drop the content of a sentence, or change the order of
+  paragraphs or of the sentences in a paragraph (FD-1, FD-2).
+- **The Humanizer** removes stock openers and closers, reflexive groups of three, stacked hedges,
+  empty transitions and the like. The list of patterns is the file
+  `src/shannon_writer/modes/prompts/humanizer-patterns.md`: edit it there, or put an edited copy
+  in a folder and pass `prompts_dir=`. It keeps the title and headings word for word (FD-3).
+- **Paragraph by paragraph.** Neither model writes the whole document. Each returns one text per
+  body paragraph, by paragraph identifier, and the program puts the Markdown together, copying the
+  title and headings itself. So neither can add, drop, merge or move a paragraph, or change a
+  heading. A reply that breaks a rule is asked for again, saying why, up to `t_max` times.
+
+### Finalizing: the final check and the fallback
+
+```python
+from shannon_writer.modes.finalize import Finalizer
+
+finalize = Finalizer(stitcher, humanizer, MarkdownSegmenter(), measurer, Parameters())
+text, measurement, notes = finalize(structure, measurement_of_structure, brief, outline)
+```
+
+`Finalizer` stitches, humanizes and checks the result once (FD-4):
+
+1. The final text must segment into the same number of paragraphs, with the same title and
+   headings, as the edited structure. This is checked first, with no model call.
+2. Measured once, it must keep total signal of at least `(1 - eps_f)` times the structure's,
+   mean disjointedness no more than `eps_f` above the structure's, and at most `nu_max` noise
+   sentences. With `eps_f = 0.05`, a structure with total signal 14 needs at least 13.3.
+
+If the check fails, the Humanizer tries again with the failed conditions as feedback, up to
+`t_max` times (default 2). If no attempt passes, the stitched text is delivered and `notes` says
+so, for the report. If the Stitcher itself fails, or its text loses a paragraph or a heading, the
+edited structure written out as it stands is used in its place (ADR 0013).
+
+A live check drafts one tiny made-up piece with a real model, then stitches and humanizes it (off
+by default):
+
+```bash
+SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_finalize_live.py -v -rs
+```
+
+ADR [0013](architecture/adrs/0013-drafter-stitcher-humanizer.md) records the choices.
