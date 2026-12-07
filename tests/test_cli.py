@@ -40,10 +40,16 @@ def test_each_command_has_help(name, capsys):
     assert f"usage: shannon {name}" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("argv", [[], *[[name] for name in COMMAND_NAMES]])
+@pytest.mark.parametrize("argv", [[name] for name in COMMAND_NAMES])
 def test_unbuilt_commands_exit_with_code_2(argv, capsys):
     assert main(argv) == 2
     assert capsys.readouterr().out.strip() == "Not built yet."
+
+
+def test_bare_shannon_prints_help_when_not_interactive(capsys):
+    # Under pytest the output is captured, so it is not a terminal.
+    assert main([]) == 0
+    assert "usage: shannon" in capsys.readouterr().out
 
 
 def test_unknown_command_is_a_usage_error():

@@ -1,0 +1,50 @@
+"""Handlers for the slash commands that work already: /help, /status, /clear and /quit."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from shannon_writer.tui.session import Session
+
+
+def help_command(session: Session, args: str) -> None:
+    session.output.table(
+        ["Command", "What it does"],
+        [(f"/{c.name}", c.summary) for c in session.registry],
+        title="Commands",
+    )
+    session.output.write(
+        "Anything that doesn't start with a slash describes what you want written."
+    )
+
+
+def status_command(session: Session, args: str) -> None:
+    models = session.models
+    session.output.table(
+        ["", ""],
+        [
+            ("Project", f"{session.project.name} ({session.project.root})"),
+            ("Primary writer", models.primary_label),
+            ("Secondary writer", models.secondary_label),
+            ("Scorer", models.scorer_label),
+            ("State", session.state.value),
+        ],
+        title="Status",
+    )
+
+
+def clear_command(session: Session, args: str) -> None:
+    session.output.clear()
+
+
+def quit_command(session: Session, args: str) -> None:
+    session.finished = True
+
+
+HANDLERS = {
+    "help": help_command,
+    "status": status_command,
+    "clear": clear_command,
+    "quit": quit_command,
+}

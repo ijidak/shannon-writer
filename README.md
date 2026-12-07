@@ -42,7 +42,7 @@ To accomplish this, I do the following:
 
 ## The shannon program
 
-**Under construction.** The Python program that implements the specification is being built in `src/shannon_writer/`, and you start it by typing `shannon`. So far only the command surface exists: `shannon --help` lists the commands (none for the interactive harness, `setup`, `doctor`, `config`, `run`, `check`), `shannon --version` prints the version, and every command prints "Not built yet." and exits with code 2. See [`architecture/Architecture.md`](architecture/Architecture.md) for where each component of the specification will live, and [`AGENTS.md`](AGENTS.md) for the rules of the repo.
+**Under construction.** The Python program that implements the specification is being built in `src/shannon_writer/`, and you start it by typing `shannon`. So far the command surface and the interactive screen exist: `shannon --help` lists the commands (none for the interactive harness, `setup`, `doctor`, `config`, `run`, `check`), `shannon --version` prints the version, `shannon` alone opens the harness (see below), and every other command prints "Not built yet." and exits with code 2. See [`architecture/Architecture.md`](architecture/Architecture.md) for where each component of the specification will live, and [`AGENTS.md`](AGENTS.md) for the rules of the repo.
 
 Install it for development (needs [uv](https://docs.astral.sh/uv/) and Python 3.11 or newer):
 
@@ -53,6 +53,35 @@ uv sync                 # creates .venv and installs the program and its dev too
 uv run shannon --help
 uv run shannon --version
 ```
+
+### Using the harness
+
+Type `shannon` in the folder that holds (or will hold) your piece. That folder is the writing project. You get a banner, a prompt and a status line at the bottom showing the project, the writing models, the scoring model and the state of the run (`Ready` before anything starts, then the specification's Planning, Drafting, Measuring, Reshuffling, Finalizing, Delivered or Rejected). The model names read "not set" until the settings supply them.
+
+Type what you want written in plain words (planning isn't built yet, so for now it says so), or a slash command. Tab completes commands, the up arrow recalls earlier input, and pasting several lines sends them as one input.
+
+| Command | What it does |
+|---|---|
+| `/help` | List the commands |
+| `/new` | Start a new piece in this project |
+| `/brief` | Show or edit the brief (brief.toml) |
+| `/plan` | Build the outline from the brief |
+| `/draft` | Write the initial draft from the outline |
+| `/edit` | Measure and reshuffle the draft until it is stable |
+| `/final` | Stitch and humanize the edited work into final.md |
+| `/run` | Plan, draft, edit and finalize in one go |
+| `/status` | Show the project, the models and the state of the run |
+| `/report` | Show the report of the last run (report.md) |
+| `/config` | Show the settings and where each one came from |
+| `/model` | Show or change the writing and scoring models |
+| `/clear` | Clear the screen |
+| `/quit` | Leave the harness |
+
+Working now: `/help`, `/status`, `/clear` and `/quit`. The others answer "Not built yet."
+
+Ctrl-C clears a half-typed line or cancels a command that is running. Ctrl-C twice on an empty prompt, Ctrl-D or `/quit` exits. If `shannon` is not running in a terminal (its input or output is piped), it prints `--help` and exits.
+
+Files in the project folder: `brief.toml`, `final.md` and `report.md` are yours to read and edit. Everything else the program writes goes under `.shannon/`: the input history (`.shannon/history`) and one folder per run, `.shannon/runs/<date>_<time>/`. Nothing is written until you type something.
 
 Run the tests and the linter:
 

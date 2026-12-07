@@ -59,8 +59,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the program and return its exit code."""
-    build_parser().parse_args(argv)
-    # Every command, and the bare interactive harness, is still a stub.
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.command is None:
+        from shannon_writer.tui.app import start
+
+        return start(print_help=parser.print_help)
     return not_built_yet()
 
 
