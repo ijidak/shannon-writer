@@ -4,7 +4,7 @@ The design of the Shannon Ghostwriter, written as an implementation-independent 
 
 ## The document
 
-**The Shannon Ghostwriter: A Structured Pipeline for LLM-Based Writing. Implementation-Independent
+**The Shannon Ghostwriter: A Harness for LLM-Based Writing. Implementation-Independent
 Systems Design Specification** by Ayo Ijidakinro, StockZoomAi (December 6, 2026). 24 pages.
 
 It applies the theory of pleasantness in [`../theory/`](../theory/README.md) to writing. A reader
