@@ -31,6 +31,7 @@ Outside the specification's components:
 | `shannon_writer.config` | Settings and credentials: defaults, the TOML files, environment overrides, key lookup, `shannon config` |
 | `shannon_writer.tui` | The interactive terminal screen (prompt_toolkit and rich) |
 | `shannon_writer.setup` | First run: the `shannon setup` wizard and `shannon doctor` |
+| `shannon_writer.check` | `shannon check`: finds a run's record folder and prints the conformance checks |
 | `shannon_writer.cli` | The `shannon` entry point and its commands: (none), `setup`, `doctor`, `config`, `run`, `check` |
 
 ## Rules of the split
@@ -61,6 +62,7 @@ interface. Import them from `shannon_writer.core`.
 | `core.errors` | The faults a component raises: `PlanningFault`, `HeadingFault`, `ScoringFault`, `WritingFault` |
 | `core.jsonio` | `JsonRecord`: every type above saves to JSON and loads back unchanged |
 | `core.segmenter` | `MarkdownSegmenter`, the Segmenter (ME-1): Markdown or plain text to an unmeasured `Structure`, checking the title and headings against the outline (raises `HeadingFault`), and `render` back to Markdown. Also `split_sentences`. Deterministic, no model (ADR 0007) |
+| `core.conformance` | The conformance checks of the specification's Table 6, made from a record folder alone: `check_record`, `check_run`, `CHECKS`, and the results (`Conformance`, `CheckResult`, `Finding`, `Status`). Replays the Restructurer, re-derives each reshuffle step and the stopping condition, and checks the final text. Calls no model (ADR 0015) |
 
 How the types fit together:
 
@@ -122,6 +124,20 @@ components write the same bytes:
 `RunRecord.load(folder)` reads it back. Giving the Restructurer a pass's recorded structure,
 measurement and pair table reproduces the next pass's structure (GL-2). ADR 0012 records the
 choices: where retries live, what is delivered after each fault, cancelling, and the layout.
+
+## Conformance (`shannon_writer.core.conformance`, `shannon_writer.check`)
+
+`check_record(folder)` loads a record with `RunRecord.load` and makes the checks of the
+specification's Table 6 in its order, then one for GL-4 and FD-5 (the run ended and its report
+agrees with the pass files). Each check is a plain function of the record that returns pass,
+fail (with findings: where, what was expected, what was found) or not applicable (with the
+reason, for a run that never reached that part). The checks do not overlap: replay compares
+structures; the RS checks re-derive each step and its recorded scores from the operations before
+it; the scores check covers ranges and the scores' statistics; the stopping check walks
+Algorithm 1 again. They follow the program as built where its ADRs depart from the letter of the
+specification. `shannon_writer.check.commands` is the command line: it finds the newest run under
+`.shannon/runs/` when no folder is given, prints one line per check or JSON, and exits 0, 1 or 2.
+ADR 0015 records how each row is read.
 
 ## The interactive harness (`shannon_writer.tui`)
 
@@ -258,7 +274,8 @@ commands and the plain-text handler are stubs), settings and credentials with `s
 writing-model clients, the scoring-model client, the shared data model and component interfaces
 in `core`, the Segmenter, the Restructurer, the Controller with its run record, the brief
 interview, the Planner, the measure stage (both scorers and the Measurer), the Drafter, the
-Stitcher, the Humanizer and finalization in `modes`, tests and CI. The other subcommands still
+Stitcher, the Humanizer and finalization in `modes`, `shannon check` with the conformance
+checks, tests and CI. The other subcommands still
 print "Not built yet." and exit with code 2.
 
 ## Decisions
@@ -274,4 +291,5 @@ interview. 0010 records the measure stage: the utility scale, how titles and hea
 scored, and how the scorers ask. 0011 records the setup wizard and the doctor. 0012 records the
 Controller: where retries live, what is delivered after each fault, what cancelling means, and
 the layout of the run record. 0013 records the Drafter, the Stitcher, the Humanizer and
-finalization.
+finalization. 0015 records how the conformance checks read Table 6 and what they report for runs
+that end early.
