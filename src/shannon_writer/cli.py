@@ -11,6 +11,7 @@ import sys
 from collections.abc import Sequence
 
 from shannon_writer import __version__
+from shannon_writer.config import commands as config_commands
 
 NOT_BUILT_EXIT_CODE = 2
 
@@ -49,11 +50,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"shannon {__version__}")
     subparsers = parser.add_subparsers(dest="command", metavar="<command>", help=argparse.SUPPRESS)
     for name, summary in COMMANDS:
-        subparsers.add_parser(
+        command_parser = subparsers.add_parser(
             name,
             prog=f"shannon {name}",
             description=summary[0].upper() + summary[1:] + ".",
         )
+        if name == "config":
+            config_commands.configure_parser(command_parser)
     return parser
 
 
@@ -61,6 +64,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Run the program and return its exit code."""
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.command == "config":
+        return config_commands.run(args)
     if args.command is None:
         from shannon_writer.tui.app import start
 
