@@ -102,11 +102,12 @@ settings file or an environment variable can change.
 From lowest to highest precedence:
 
 1. **Built-in defaults** (`src/shannon_writer/config/defaults.py`).
-2. **The user file**, `config.toml` in the per-user config folder that
-   [platformdirs](https://pypi.org/project/platformdirs/) gives for the app name `shannon`.
-   Run `shannon config path` to see it. It is `~/.config/shannon/config.toml` on Linux and
-   `~/Library/Application Support/shannon/config.toml` on a Mac. Set `SHANNON_CONFIG_DIR` to use
-   another folder (for both `config.toml` and `credentials.toml`).
+2. **The user file**, `config.toml` in the per-user config folder. Run `shannon config path` to
+   see it. On macOS and Linux it is `~/.config/shannon/config.toml`, or
+   `$XDG_CONFIG_HOME/shannon/config.toml` when `XDG_CONFIG_HOME` is set to an absolute path. On
+   other systems it is the folder [platformdirs](https://pypi.org/project/platformdirs/) gives for
+   the app name `shannon`. Set `SHANNON_CONFIG_DIR` to use another folder (for both `config.toml`
+   and `credentials.toml`).
 3. **The project file**, `.shannon/config.toml` in a writing project. It is found from the current
    folder, then the folders above it.
 4. **Environment variables**, one per setting (the table below).
@@ -140,7 +141,7 @@ reviewer = "secondary"
 
 [review]
 enabled = true
-stages = ["plan", "final"]
+stages = ["outline", "draft"]
 rounds = 1
 
 [parameters]                 # the specification's Table 2
@@ -155,12 +156,18 @@ Notes:
 - **Models.** Leave `model` out and the provider's default is used: one writing model and one small
   scoring model per provider, listed in `defaults.py`. Model names change often, so check there
   (and the provider's own documentation) if a request fails with "model not found".
-- **The scorer** is kept apart from the writers. If there is no `[scorer]` section, the primary
-  writer does the scoring. Setting only `scorer.max_concurrency` does not make a separate scorer.
+- **The scorer** is kept apart from the writers. If there is no `[scorer]` section, it uses the
+  primary writer's provider and key, with that provider's default *scoring* model (the small fast
+  one in `defaults.py`), not the primary writer's own model. Any of `scorer.provider`,
+  `scorer.model` and `scorer.key_env` overrides its part. Setting `scorer.provider` also switches
+  the key to that provider's usual variable. `shannon config show` says where each value came
+  from, for example `[default scoring model for openrouter]`.
 - **Roles.** Each job is done by `primary` or `secondary`. The default is primary for all, secondary
   for the reviewer. With no second writer configured, the default reviewer falls back to primary.
   Choosing `secondary` for any role, or turning review on, needs `writers.secondary`.
-- **Review stages** are `plan`, `draft` and `final`. The edit loop only moves and removes
+- **Review stages** are `outline`, `draft` and `final`; the default is `outline` and `draft`. At
+  `outline` and `draft` the first writer revises after the reviewer's critique. At `final` the
+  reviewer's notes only go into the report, so it is opt-in. The edit loop only moves and removes
   sentences, so there is no new prose in it to review.
 - **Lists** in an environment variable or on the command line are comma-separated:
   `SHANNON_PARAM_WINDOWS=3,9`.
@@ -176,8 +183,8 @@ Notes:
 | `writers.secondary.model` | `SHANNON_WRITER_SECONDARY_MODEL` | the provider's default writing model | Model name for the secondary writer. |
 | `writers.secondary.key_env` | `SHANNON_WRITER_SECONDARY_KEY_ENV` | the provider's usual variable | Name of the environment variable that holds the secondary writer's API key. |
 | `scorer.provider` | `SHANNON_SCORER_PROVIDER` | the primary writer's provider | Provider of the model that scores sentences and paragraphs in the edit loop. May differ from both writers'. |
-| `scorer.model` | `SHANNON_SCORER_MODEL` | the provider's default scoring model | Scoring model. Pick a small, fast, inexpensive one: the edit loop makes hundreds of small requests per piece. |
-| `scorer.key_env` | `SHANNON_SCORER_KEY_ENV` | the provider's usual variable | Name of the environment variable that holds the scorer's API key. |
+| `scorer.model` | `SHANNON_SCORER_MODEL` | the default scoring model of the scorer's provider | Scoring model. Pick a small, fast, inexpensive one: the edit loop makes hundreds of small requests per piece. |
+| `scorer.key_env` | `SHANNON_SCORER_KEY_ENV` | the primary writer's key variable (the scorer provider's usual one if scorer.provider is set) | Name of the environment variable that holds the scorer's API key. |
 | `scorer.max_concurrency` | `SHANNON_SCORER_MAX_CONCURRENCY` | 8 | Most scoring requests in flight at once. |
 | `roles.planner` | `SHANNON_ROLE_PLANNER` | primary | Which writer acts as the planner: primary or secondary. |
 | `roles.drafter` | `SHANNON_ROLE_DRAFTER` | primary | Which writer acts as the drafter: primary or secondary. |
@@ -185,7 +192,7 @@ Notes:
 | `roles.humanizer` | `SHANNON_ROLE_HUMANIZER` | primary | Which writer acts as the humanizer: primary or secondary. |
 | `roles.reviewer` | `SHANNON_ROLE_REVIEWER` | secondary | Which writer acts as the reviewer: primary or secondary. |
 | `review.enabled` | `SHANNON_REVIEW_ENABLED` | false | Whether the reviewer checks the other writer's work. Needs writers.secondary. |
-| `review.stages` | `SHANNON_REVIEW_STAGES` | plan, final | Where review happens: any of plan, draft, final. |
+| `review.stages` | `SHANNON_REVIEW_STAGES` | outline, draft | Where review happens: any of outline, draft, final. At outline and draft the first writer revises after the critique; at final the notes only go into the report. |
 | `review.rounds` | `SHANNON_REVIEW_ROUNDS` | 1 | Most review rounds per stage. |
 | `parameters.eps_plan` | `SHANNON_PARAM_EPS_PLAN` | 0.10 | Largest allowed gap between a section's share of planned utility and its share of length (epsilon_plan). |
 | `parameters.rho_open` | `SHANNON_PARAM_RHO_OPEN` | 0.20 | Largest share of planned utility in the opening (rho_open). |

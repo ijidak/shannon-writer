@@ -29,8 +29,20 @@ def session(tmp_path):
 
 def test_the_command_list_is_the_planned_one():
     assert ALL_COMMANDS == [
-        "help", "new", "brief", "plan", "draft", "edit", "final",
-        "run", "status", "report", "config", "model", "clear", "quit",
+        "help",
+        "new",
+        "brief",
+        "plan",
+        "draft",
+        "edit",
+        "final",
+        "run",
+        "status",
+        "report",
+        "config",
+        "model",
+        "clear",
+        "quit",
     ]
 
 
@@ -134,8 +146,14 @@ def test_status_line_before_and_after_models_are_supplied(tmp_path):
 
 def test_states_are_those_of_figure_3_plus_ready():
     assert [s.value for s in RunState] == [
-        "Ready", "Planning", "Drafting", "Measuring", "Reshuffling",
-        "Finalizing", "Delivered", "Rejected",
+        "Ready",
+        "Planning",
+        "Drafting",
+        "Measuring",
+        "Reshuffling",
+        "Finalizing",
+        "Delivered",
+        "Rejected",
     ]
 
 

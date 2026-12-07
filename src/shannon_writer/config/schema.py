@@ -112,13 +112,14 @@ SPECS: tuple[SettingSpec, ...] = (
         TEXT,
         "Scoring model. Pick a small, fast, inexpensive one: the edit loop makes hundreds of "
         "small requests per piece.",
-        "the provider's default scoring model",
+        "the default scoring model of the scorer's provider",
     ),
     SettingSpec(
         "scorer.key_env",
         ENV_NAME,
         "Name of the environment variable that holds the scorer's API key.",
-        "the provider's usual variable",
+        "the primary writer's key variable (the scorer provider's usual one if "
+        "scorer.provider is set)",
     ),
     SettingSpec(
         "scorer.max_concurrency",
@@ -145,7 +146,8 @@ SPECS: tuple[SettingSpec, ...] = (
     SettingSpec(
         "review.stages",
         STAGE_LIST,
-        f"Where review happens: any of {', '.join(d.REVIEW_STAGES)}.",
+        f"Where review happens: any of {', '.join(d.REVIEW_STAGES)}. At outline and draft the "
+        "first writer revises after the critique; at final the notes only go into the report.",
         ", ".join(d.DEFAULT_REVIEW_STAGES),
     ),
     SettingSpec(

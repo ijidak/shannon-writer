@@ -72,9 +72,12 @@ DEFAULT_ROLES: dict[str, str] = {
 
 # Where a second writer can review the first one's work. The edit loop is not listed: it moves
 # and removes sentences and never rewrites them, so there is no new prose to review.
-REVIEW_STAGES: tuple[str, ...] = ("plan", "draft", "final")
+# At "outline" and "draft" the first writer revises after the reviewer's critique. At "final"
+# the reviewer's notes only go into the report, so reviewing there is opt-in and is not a
+# default.
+REVIEW_STAGES: tuple[str, ...] = ("outline", "draft", "final")
 DEFAULT_REVIEW_ENABLED = False
-DEFAULT_REVIEW_STAGES: tuple[str, ...] = ("plan", "final")
+DEFAULT_REVIEW_STAGES: tuple[str, ...] = ("outline", "draft")
 DEFAULT_REVIEW_ROUNDS = 1
 
 # The tuning values of the specification's Table 2 (Parameters). The values are the table's

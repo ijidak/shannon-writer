@@ -43,7 +43,9 @@ def test_with_no_files_everything_is_a_built_in_default():
     assert settings.warnings == ()
     assert set(settings.sources.values()) <= {
         "built-in default",
-        "uses writers.primary (no scorer configured)",
+        "same as writers.primary.provider",
+        "same as writers.primary.key_env",
+        "default scoring model for openrouter",
         "primary (no second writer configured)",
     }
 
@@ -198,7 +200,7 @@ def test_environment_variables_set_every_kind_of_value(monkeypatch):
     monkeypatch.setenv("SHANNON_WRITER_SECONDARY_PROVIDER", "anthropic")
     monkeypatch.setenv("SHANNON_SCORER_MAX_CONCURRENCY", "3")
     monkeypatch.setenv("SHANNON_REVIEW_ENABLED", "yes")
-    monkeypatch.setenv("SHANNON_REVIEW_STAGES", "plan, draft")
+    monkeypatch.setenv("SHANNON_REVIEW_STAGES", "outline, draft")
     monkeypatch.setenv("SHANNON_PARAM_WINDOWS", "2,5,11")
     monkeypatch.setenv("SHANNON_PARAM_EPS_PLAN", "0.25")
     monkeypatch.setenv("SHANNON_ROLE_DRAFTER", "secondary")
@@ -207,7 +209,7 @@ def test_environment_variables_set_every_kind_of_value(monkeypatch):
     assert settings.writers.secondary.provider == "anthropic"
     assert settings.scorer.max_concurrency == 3
     assert settings.review.enabled is True
-    assert settings.review.stages == ("plan", "draft")
+    assert settings.review.stages == ("outline", "draft")
     assert settings.parameters.windows == (2, 5, 11)
     assert settings.parameters.eps_plan == 0.25
     assert settings.writer_for("drafter").provider == "anthropic"
@@ -228,7 +230,43 @@ def test_load_settings_can_take_an_explicit_environment(tmp_path):
     assert settings.paths.user_file == tmp_path / "elsewhere" / "config.toml"
 
 
-def test_the_user_folder_is_the_platformdirs_folder_by_default(tmp_path, monkeypatch):
+@pytest.mark.parametrize("platform", ["darwin", "linux"])
+def test_on_macos_and_linux_the_folder_is_dot_config_shannon(tmp_path, monkeypatch, platform):
+    monkeypatch.delenv("SHANNON_CONFIG_DIR")
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(paths.sys, "platform", platform)
+    assert paths.config_dir() == tmp_path / "home" / ".config" / "shannon"
+    assert paths.user_file() == tmp_path / "home" / ".config" / "shannon" / "config.toml"
+    assert paths.credentials_file() == (
+        tmp_path / "home" / ".config" / "shannon" / "credentials.toml"
+    )
+
+
+@pytest.mark.parametrize("platform", ["darwin", "linux"])
+def test_xdg_config_home_is_honoured_when_set(tmp_path, monkeypatch, platform):
+    monkeypatch.delenv("SHANNON_CONFIG_DIR")
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    monkeypatch.setattr(paths.sys, "platform", platform)
+    assert paths.config_dir() == tmp_path / "xdg" / "shannon"
+
+
+def test_a_relative_xdg_config_home_is_ignored(tmp_path, monkeypatch):
+    monkeypatch.delenv("SHANNON_CONFIG_DIR")
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", "relative/folder")
+    monkeypatch.setattr(paths.sys, "platform", "darwin")
+    assert paths.config_dir() == tmp_path / "home" / ".config" / "shannon"
+
+
+def test_shannon_config_dir_beats_xdg_config_home(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    monkeypatch.setattr(paths.sys, "platform", "linux")
+    assert paths.config_dir() == tmp_path / "user-config"
+
+
+def test_on_other_systems_the_folder_is_the_platformdirs_folder(tmp_path, monkeypatch):
     calls = []
 
     def fake(app_name):
@@ -236,33 +274,56 @@ def test_the_user_folder_is_the_platformdirs_folder_by_default(tmp_path, monkeyp
         return str(tmp_path / "platform-folder")
 
     monkeypatch.delenv("SHANNON_CONFIG_DIR")
+    monkeypatch.setattr(paths.sys, "platform", "win32")
     monkeypatch.setattr("platformdirs.user_config_dir", fake)
     assert paths.user_file() == tmp_path / "platform-folder" / "config.toml"
     assert paths.credentials_file() == tmp_path / "platform-folder" / "credentials.toml"
     assert calls == ["shannon", "shannon"]
 
 
+def test_the_default_review_stages_are_outline_and_draft():
+    assert load_settings().review.stages == ("outline", "draft")
+    assert defaults.REVIEW_STAGES == ("outline", "draft", "final")
+
+
 # ---- the scorer ------------------------------------------------------------------------------
 
 
-def test_without_a_scorer_section_the_primary_writer_scores(write_user_file):
-    write_user_file('[writers.primary]\nprovider = "anthropic"\nmodel = "m1"\n')
-    scorer = load_settings().scorer
-    assert (scorer.provider, scorer.model, scorer.key_env) == (
-        "anthropic",
-        "m1",
-        "ANTHROPIC_API_KEY",
-    )
-    assert scorer.separate is False
+def test_without_a_scorer_section_the_primary_provider_scores_with_its_scoring_model(
+    write_user_file,
+):
+    write_user_file('[writers.primary]\nprovider = "anthropic"\nmodel = "my-big-model"\n')
+    settings = load_settings()
+    scorer = settings.scorer
+    assert scorer.provider == "anthropic"
+    assert scorer.model == defaults.PROVIDER_DEFAULTS["anthropic"].scoring_model
+    assert scorer.model != settings.writers.primary.model
+    assert scorer.key_env == "ANTHROPIC_API_KEY"
+    assert settings.sources["scorer.model"] == "default scoring model for anthropic"
+    assert settings.sources["scorer.provider"] == "same as writers.primary.provider"
+    assert settings.sources["scorer.key_env"] == "same as writers.primary.key_env"
 
 
-def test_a_scorer_provider_alone_gets_that_providers_scoring_model(write_user_file):
+def test_with_all_defaults_the_scorer_is_openrouters_scoring_model():
+    settings = load_settings()
+    assert settings.scorer.model == defaults.PROVIDER_DEFAULTS["openrouter"].scoring_model
+    assert settings.scorer.model != settings.writers.primary.model
+    assert settings.sources["scorer.model"] == "default scoring model for openrouter"
+
+
+def test_the_scorer_uses_the_primary_writers_key_variable_even_if_it_is_renamed(write_user_file):
+    write_user_file('[writers.primary]\nkey_env = "MY_TEAM_KEY"\n')
+    assert load_settings().scorer.key_env == "MY_TEAM_KEY"
+
+
+def test_a_scorer_provider_alone_gets_that_providers_scoring_model_and_key(write_user_file):
     write_user_file('[scorer]\nprovider = "cerebras"\n')
-    scorer = load_settings().scorer
-    assert scorer.separate is True
+    settings = load_settings()
+    scorer = settings.scorer
     assert scorer.model == defaults.PROVIDER_DEFAULTS["cerebras"].scoring_model
     assert scorer.key_env == "CEREBRAS_API_KEY"
     assert scorer.max_concurrency == 8
+    assert settings.sources["scorer.model"] == "default scoring model for cerebras"
 
 
 def test_the_scorer_may_use_a_different_provider_from_both_writers(write_user_file):
@@ -273,27 +334,38 @@ def test_the_scorer_may_use_a_different_provider_from_both_writers(write_user_fi
     )
     settings = load_settings()
     assert settings.scorer.provider == "cerebras"
+    assert settings.scorer.model == "small"
     assert settings.scorer.max_concurrency == 16
     assert settings.writers.primary.provider != settings.scorer.provider
     assert settings.writers.secondary.provider != settings.scorer.provider
 
 
-def test_a_scorer_model_alone_keeps_the_primary_writers_provider(write_user_file, monkeypatch):
+def test_a_scorer_model_alone_keeps_the_primary_writers_provider_and_key(
+    write_user_file, monkeypatch
+):
     write_user_file('[writers.primary]\nprovider = "anthropic"\n')
     monkeypatch.setenv("SHANNON_SCORER_MODEL", "claude-haiku-5-5")
     scorer = load_settings().scorer
-    assert (scorer.provider, scorer.model, scorer.separate) == (
+    assert (scorer.provider, scorer.model, scorer.key_env) == (
         "anthropic",
         "claude-haiku-5-5",
-        True,
+        "ANTHROPIC_API_KEY",
     )
 
 
-def test_a_concurrency_setting_alone_does_not_make_a_separate_scorer(write_user_file):
-    write_user_file("[scorer]\nmax_concurrency = 2\n")
+def test_a_scorer_key_env_alone_overrides_only_the_key(write_user_file):
+    write_user_file('[scorer]\nkey_env = "SCORING_KEY"\n')
     scorer = load_settings().scorer
-    assert scorer.separate is False
-    assert scorer.max_concurrency == 2
+    assert scorer.key_env == "SCORING_KEY"
+    assert scorer.provider == "openrouter"
+    assert scorer.model == defaults.PROVIDER_DEFAULTS["openrouter"].scoring_model
+
+
+def test_a_concurrency_setting_alone_changes_nothing_else(write_user_file):
+    write_user_file("[scorer]\nmax_concurrency = 2\n")
+    settings = load_settings()
+    assert settings.scorer.max_concurrency == 2
+    assert settings.scorer.model == defaults.PROVIDER_DEFAULTS["openrouter"].scoring_model
 
 
 # ---- the second writer, roles and review -----------------------------------------------------
@@ -421,9 +493,9 @@ def test_a_table_that_is_not_a_table(write_user_file):
         ('[review]\nenabled = "yes"\n', "review.enabled", "must be true or false (got 'yes')"),
         ("[review]\nrounds = 0\n", "review.rounds", "must be a whole number of 1 or more"),
         (
-            '[review]\nstages = ["plan", "edit"]\n',
+            '[review]\nstages = ["outline", "edit"]\n',
             "review.stages",
-            "must be a list drawn from plan, draft, final",
+            "must be a list drawn from outline, draft, final",
         ),
         ('[review]\nstages = "plan"\n', "review.stages", "must be a list drawn from"),
         (

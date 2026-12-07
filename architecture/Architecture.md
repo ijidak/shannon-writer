@@ -71,7 +71,7 @@ through a prompt_toolkit pipe input.
 | `commands.py` | `shannon config path`, `show`, `get`, `set` |
 | `errors.py` | `SettingsError`, the one error, worded for a person |
 
-Other packages get models, keys and tuning values only from `load_settings()`. See ADR 0010.
+Other packages get models, keys and tuning values only from `load_settings()`. See ADR 0004.
 
 ## Status
 
@@ -83,5 +83,5 @@ other subcommands still print "Not built yet." and exit with code 2.
 ## Decisions
 
 See `architecture/adrs/`. 0001 records the Python stack. 0003 records how the harness screen is
-split from the Session and where a project keeps its files. 0010 records settings and
+split from the Session and where a project keeps its files. 0004 records settings and
 credentials.

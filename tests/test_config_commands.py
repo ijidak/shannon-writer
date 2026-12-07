@@ -77,6 +77,12 @@ def test_show_lists_every_setting_with_its_source(capsys, write_user_file):
     assert "[built-in default]" in out
 
 
+def test_show_says_where_the_scorer_model_came_from(capsys):
+    _, out, _ = run(capsys, "show")
+    scorer_line = next(line for line in out.splitlines() if "scorer.model" in line)
+    assert scorer_line.endswith("[default scoring model for openrouter]")
+
+
 def test_show_says_where_each_key_was_found_and_never_prints_one(
     capsys, keys_everywhere, write_user_file, user_config_dir
 ):
@@ -183,11 +189,11 @@ def test_set_understands_each_kind_of_value(capsys):
     assert run(capsys, "set", "scorer.max_concurrency", "12")[0] == 0
     assert run(capsys, "set", "writers.secondary.provider", "Anthropic")[0] == 0
     assert run(capsys, "set", "review.enabled", "true")[0] == 0
-    assert run(capsys, "set", "review.stages", "plan,draft")[0] == 0
+    assert run(capsys, "set", "review.stages", "outline,draft")[0] == 0
     code, out, _ = run(capsys, "show")
     assert code == 0
     assert "parameters.windows         = 3, 9, 20" in out
-    assert "review.stages              = plan, draft" in out
+    assert "review.stages              = outline, draft" in out
 
 
 def test_set_with_project_writes_the_project_file(capsys, tmp_path):

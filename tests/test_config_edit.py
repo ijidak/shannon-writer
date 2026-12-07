@@ -52,7 +52,7 @@ def test_the_same_key_name_in_another_table_is_left_alone():
         ("abc", '"abc"'),
         ('a"b\\c', '"a\\"b\\\\c"'),
         ((3, 9), "[3, 9]"),
-        (("plan", "final"), '["plan", "final"]'),
+        (("outline", "final"), '["outline", "final"]'),
     ],
 )
 def test_render_value(value, text):
@@ -60,8 +60,8 @@ def test_render_value(value, text):
 
 
 def test_lists_round_trip():
-    result = tomllib.loads(edit("", "review.stages", ("plan", "draft")))
-    assert result["review"]["stages"] == ["plan", "draft"]
+    result = tomllib.loads(edit("", "review.stages", ("outline", "draft")))
+    assert result["review"]["stages"] == ["outline", "draft"]
 
 
 def test_an_edit_that_would_break_the_file_is_refused():

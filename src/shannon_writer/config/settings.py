@@ -47,7 +47,6 @@ class ScorerSetting:
     model: str
     key_env: str
     max_concurrency: int
-    separate: bool  # False when no scorer is configured and the primary writer does the scoring
 
 
 @dataclass(frozen=True)
@@ -140,8 +139,8 @@ class Settings:
         ]
         if self.writers.secondary is not None:
             wanted.append(("writers.secondary", self.writers.secondary))
-        if self.scorer.separate:
-            wanted.append(("scorer", self.scorer))
+        if self.scorer.key_env not in {model.key_env for _, model in wanted}:
+            wanted.append(("scorer", self.scorer))  # a key the writers do not already use
         return [
             (
                 label,
@@ -278,24 +277,30 @@ def _build(layers: list[_Layer], file_paths: SettingsPaths, environ: Mapping[str
     )
     secondary = model_from("secondary") if has_secondary else None
 
-    has_scorer = any(f"scorer.{part}" in value for part in ("provider", "model", "key_env"))
-    concurrency = pick("scorer.max_concurrency", d.DEFAULT_SCORER_MAX_CONCURRENCY)
-    if has_scorer:
-        provider = pick("scorer.provider", primary.provider)
-        defaults = d.PROVIDER_DEFAULTS[provider]
-        scorer = ScorerSetting(
-            provider,
-            pick("scorer.model", defaults.scoring_model),
-            pick("scorer.key_env", defaults.key_env),
-            concurrency,
-            separate=True,
-        )
+    # The scorer. With no scorer settings it uses the primary writer's provider and key, and that
+    # provider's default scoring model (small and fast), not the primary writer's own model.
+    # Any of provider, model and key_env set in a file or variable overrides its part.
+    scorer_provider = pick("scorer.provider", primary.provider)
+    if "scorer.provider" not in value:
+        sources["scorer.provider"] = "same as writers.primary.provider"
+    if "scorer.model" in value:
+        scorer_model = value["scorer.model"]
     else:
-        scorer = ScorerSetting(
-            primary.provider, primary.model, primary.key_env, concurrency, separate=False
-        )
-        for part in ("provider", "model", "key_env"):
-            sources[f"scorer.{part}"] = "uses writers.primary (no scorer configured)"
+        scorer_model = d.PROVIDER_DEFAULTS[scorer_provider].scoring_model
+        sources["scorer.model"] = f"default scoring model for {scorer_provider}"
+    if "scorer.key_env" in value:
+        scorer_key_env = value["scorer.key_env"]
+    elif "scorer.provider" not in value:
+        scorer_key_env = primary.key_env
+        sources["scorer.key_env"] = "same as writers.primary.key_env"
+    else:
+        scorer_key_env = d.PROVIDER_DEFAULTS[scorer_provider].key_env
+    scorer = ScorerSetting(
+        scorer_provider,
+        scorer_model,
+        scorer_key_env,
+        pick("scorer.max_concurrency", d.DEFAULT_SCORER_MAX_CONCURRENCY),
+    )
 
     roles = {role: pick(f"roles.{role}", d.DEFAULT_ROLES[role]) for role in d.ROLE_NAMES}
     if secondary is None and "roles.reviewer" not in value:

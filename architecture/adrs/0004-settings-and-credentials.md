@@ -1,4 +1,4 @@
-# 0010. Settings and credentials
+# 0004. Settings and credentials
 
 Status: accepted (2026-12-06)
 
@@ -11,10 +11,13 @@ its shape had to be fixed early.
 
 ## Decision
 
-- **Files.** `config.toml` in the per-user folder from `platformdirs.user_config_dir("shannon")`,
-  and an optional `.shannon/config.toml` found from the current folder upward. Precedence, low to
-  high: built-in defaults, user file, project file, environment variables. Merging is per setting,
-  not per file or per table.
+- **Files.** `config.toml` in the per-user folder, and an optional `.shannon/config.toml` found
+  from the current folder upward. Precedence, low to high: built-in defaults, user file, project
+  file, environment variables. Merging is per setting, not per file or per table.
+- **The per-user folder** is `~/.config/shannon` on macOS and Linux, or `$XDG_CONFIG_HOME/shannon`
+  when `XDG_CONFIG_HOME` is an absolute path. On other systems it is the folder
+  `platformdirs.user_config_dir("shannon")` gives. `SHANNON_CONFIG_DIR` overrides all of these.
+  `credentials.toml` sits in the same folder.
 - **One table of settings** (`config/schema.py`) holds every setting's name, type, bounds,
   default text and environment variable. File reading, environment overrides, `shannon config`
   and a test that the README lists every setting all use it. Environment variables are
@@ -25,8 +28,11 @@ its shape had to be fixed early.
   model list on 2026-12-06. Cerebras served only two models, so both roles use the faster one,
   `gpt-oss-120b`.
 - **The scorer is separate from the writers.** Its provider may be any allowed one. With no
-  scorer settings, the primary writer scores. A scorer setting counts as present when any of its
-  provider, model or key_env is set; `max_concurrency` alone does not make a separate scorer.
+  scorer settings it uses the primary writer's provider and key and that provider's default
+  scoring model (the small, fast one), not the primary writer's own model: the edit loop makes
+  hundreds of small requests, so it should not run on the big model. Any of provider, model and
+  key_env set in a file or variable overrides its part. `shannon config show` reports where each
+  scorer value came from, for example "default scoring model for openrouter".
 - **Keys are never in settings files.** A settings file names a variable (`key_env`). A key is
   read from that environment variable first, then from `credentials.toml` beside `config.toml`,
   a flat file of `NAME = "key"` lines. Loading settings warns when that file is readable by
@@ -44,13 +50,14 @@ its shape had to be fixed early.
 
 ## Departures and choices the task left open
 
-- **Config folder on a Mac.** The task said platformdirs gives `~/.config/shannon` "on a Mac or
-  Linux". On a Mac platformdirs actually gives `~/Library/Application Support/shannon`. We follow
-  platformdirs, as the task's first statement says, and add `SHANNON_CONFIG_DIR` so anyone can
-  choose another folder (the tests need it too).
-- **Default review stages** are `plan` and `final`. The allowed stages are `plan`, `draft` and
-  `final`. The edit loop is excluded because it only moves and removes sentences, so it makes no
-  new prose to review. The specification does not say where review happens.
+- **Config folder.** The task first said platformdirs gives `~/.config/shannon` on a Mac. It
+  does not: it gives `~/Library/Application Support/shannon`. The owner chose `~/.config/shannon`
+  on macOS and Linux (honouring `XDG_CONFIG_HOME`), with platformdirs only for other systems.
+- **Review stages** are `outline`, `draft` and `final`, and the default is `outline` and `draft`.
+  At `outline` and `draft` the first writer revises after the reviewer's critique, so review
+  changes the work. At `final` the reviewer's notes only go into the report, so it is opt-in. The
+  edit loop is not a stage: it only moves and removes sentences, so there is no new prose to
+  review. The specification does not say where review happens.
 - **Default reviewer with one writer.** The default role table makes the secondary writer the
   reviewer. With no second writer configured the default reviewer becomes the primary instead of
   an error, so a one-writer setup needs no extra settings. An explicit `roles.* = "secondary"`, or
