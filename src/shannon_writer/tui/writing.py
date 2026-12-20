@@ -61,6 +61,7 @@ from shannon_writer.runner.assemble import DEFERRED_NOTE, Components, SetupProbl
 from shannon_writer.runner.report import exit_code, outcome_line, render_report, signal_chart
 from shannon_writer.tui.project import fresh_dir
 from shannon_writer.tui.session import RunState
+from shannon_writer.tui.type_commands import other_type_in_use
 
 if TYPE_CHECKING:
     from shannon_writer.tui.session import Session
@@ -170,6 +171,8 @@ class Writing:
 
     def describe(self, text: str) -> None:
         """Plain text typed at the prompt: start the interview for a new piece."""
+        if other_type_in_use(self.session, "Describing a piece in plain words"):
+            return
         if self.piece.brief is not None or self.project.brief_path.exists():
             self.out.write(
                 f"This project already has a brief ({self.project.brief_path}). Type /run to "
@@ -966,22 +969,32 @@ def new_command(session: Session, args: str) -> None:
 
 
 def brief_command(session: Session, args: str) -> None:
+    if other_type_in_use(session, "/brief"):
+        return
     session.writing.show_brief(args)
 
 
 def plan_command(session: Session, args: str) -> None:
+    if other_type_in_use(session, "/plan"):
+        return
     session.writing.plan()
 
 
 def draft_command(session: Session, args: str) -> None:
+    if other_type_in_use(session, "/draft"):
+        return
     session.writing.draft()
 
 
 def edit_command(session: Session, args: str) -> None:
+    if other_type_in_use(session, "/edit"):
+        return
     session.writing.edit()
 
 
 def final_command(session: Session, args: str) -> None:
+    if other_type_in_use(session, "/final"):
+        return
     session.writing.final()
 
 

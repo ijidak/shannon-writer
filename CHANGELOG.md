@@ -8,6 +8,17 @@ All notable changes to Shannon Writer are listed here, newest first. The format 
 
 ### Added
 
+- A persuasive run in the harness is attended. With `/type persuasive` (or a project whose
+  `project.toml` says so), `/run` first says what is fixed for the run and what the Writer will
+  choose, shows each negotiation round, each of the Reader's questions with the Writer's ruling and
+  each segment as it happens, and asks at the pause on the screen: "N reader questions have been
+  accepted so far. Continue, wrap up or stop?" (Ctrl-C at the question counts as wrap up). The
+  status line shows the stage by the names of the specification's Figure 2. `/brief`, `/plan`,
+  `/draft`, `/edit` and `/final` say they belong to the outlined type. `shannon run --attended`
+  still asks on standard input.
+- `shannon record [RUN] [--project DIR] [--json] [--kind KIND ...]` prints the record of a
+  persuasive run, one turn to a line (sequence number, time, kind, who acted and a short summary),
+  without the project's text or the article; `--json` prints the raw lines. See `docs/harness.md`.
 - The persuasive writing type runs. `shannon run --type persuasive --project DIR` (or a project
   whose `project.toml` says `type = "persuasive"`) writes an article from the project with nobody
   present: a Writer and a simulated Reader agree on a thesis, the Writer answers the Reader's
