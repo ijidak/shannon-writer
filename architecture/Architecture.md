@@ -32,6 +32,7 @@ Outside the specification's components:
 | `shannon_writer.config` | Settings and credentials: defaults, the TOML files, environment overrides, key lookup, `shannon config` |
 | `shannon_writer.tui` | The interactive terminal screen (prompt_toolkit and rich) |
 | `shannon_writer.projects` | Projects: the corpus of truths, benefits and personas a persuasive run writes from, and `shannon project` |
+| `shannon_writer.persuasive` | The persuasive flow: its parameters, the messages between the Writer, the Reader and the Controller, and the append-only run record |
 | `shannon_writer.setup` | First run: the `shannon setup` wizard and `shannon doctor` |
 | `shannon_writer.check` | `shannon check`: finds a run's record folder and prints the conformance checks |
 | `shannon_writer.cli` | The `shannon` entry point and its commands: (none), `setup`, `doctor`, `config`, `run`, `check` |
@@ -334,6 +335,20 @@ at the top (ADR 0020). The package calls no model.
 A run loads the project once and keeps that snapshot (PJ-6); `final.md`, `report.md` and
 `.shannon/` are outputs, not corpus, so writing them is not a change to the project (PJ-7).
 
+## The persuasive flow's messages and record (`shannon_writer.persuasive`)
+
+The persuasive flow is built in `shannon_writer.persuasive`. Two modules are the foundations the
+rest of it is written against (ADR 0021). Neither calls a model.
+
+| Module | Holds |
+|---|---|
+| `persuasive.messages` | One frozen dataclass per message of Table 9: `ReaderRequest`, `ReaderVerdict`, `ReaderQuestion`, `Selection`, `Proposal`, `NegotiationDecision`, `Ordering`, `Ruling` (with `RulingKind`, the seven rulings, and `NewPart`), `Segment`, `Rewrite`, `Pause`, `EditingBrief`; also `Part` (a part of the outline), `TruthText` and the reserved part identifiers `TITLE` and `CONCLUSION`. Each refuses to be built when not well formed (the first half of PI-1) by raising `MessageError` |
+| `persuasive.record` | `RecordWriter(path, clock)`, which appends one JSON line per entry to `record.jsonl` and flushes it, and `read_record(path)`, which checks the sequence and reports a last line cut short (`RecordContents`). `EntryKind` (twenty kinds), `Actor`, `Entry`, `RecordError` |
+| `persuasive.parameters` | `PersuasiveParameters`, the limits of Table 3 |
+
+`docs/run-record.md` lists every entry kind with its actor, its data and what its `refs` name. It
+is the contract between the parts of the flow that write the record and those that read it.
+
 ## Settings and credentials (`shannon_writer.config`)
 
 | Module | Holds |
@@ -506,4 +521,6 @@ Segmenter no longer splits a sentence inside Markdown emphasis or after an enume
 reorder margin `eps_r`, an addition to Table 2, stops a section being reordered on a fall in cost
 smaller than the scorer's own variation. 0020 records the project corpus for the persuasive flow:
 the files, how they are loaded and versioned, what makes a project complete, and why the files a
-run writes into the folder do not break PJ-7.
+run writes into the folder do not break PJ-7. 0021 records the messages and the run record of the
+persuasive flow: what a message checks itself, the identifiers, the title and conclusion as
+segments, the record file, and how a line cut short is read.
