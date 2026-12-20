@@ -8,6 +8,7 @@ All notable changes to Shannon Writer are listed here, newest first. The format 
 
 ### Added
 
+- `TODO.md`, at the top of the repo: follow-ups the author has parked (testing the persuasive type first, then open questions on the theory paper, the design specification and the program), each with where to look.
 - `shannon run --type persuasive --estimate` prints how many requests a run of the project can make, and sends none: the Reader's and the Writer's requests, each as the most an unattended run can make and as an expected figure (the specification's Section 9.3, Proposition 3 and Equations 1 to 4), the models that would play the Writer, the Reader and the scoring model, and a line that the edit loop adds its own. It checks that the project is complete first and exits 2 if not, as a run does. The same estimate is printed when a run starts. `docs/first-persuasive-run.md` is a guide to the first real run, and `tests/live/test_persuasive_live.py` is a live test of a whole run on a tiny made-up project (skipped unless `SHANNON_LIVE_TESTS=1` and a key are set). See ADR 0033.
 - A user guide for the persuasive writing type. The README now takes a reader from a project
   (`shannon project init`, `shannon project check`) through an unattended run

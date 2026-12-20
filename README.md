@@ -485,6 +485,7 @@ The settings folder is `~/.config/shannon/` on macOS and Linux (or `$XDG_CONFIG_
 - [`architecture/Architecture.md`](architecture/Architecture.md): how the program is built, with a diagram of the components and the flow of a run, and [`architecture/adrs/`](architecture/adrs/), the decision records.
 - [`system-design/`](system-design/README.md) and [`theory/`](theory/README.md): the papers.
 - [`CHANGELOG.md`](CHANGELOG.md): what changed in each version.
+- [`TODO.md`](TODO.md): follow-ups the author has parked, with where to look for each.
 - [`AGENTS.md`](AGENTS.md): the rules for coding agents working in this repo.
 
 ## License
