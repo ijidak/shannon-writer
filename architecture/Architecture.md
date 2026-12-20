@@ -501,6 +501,7 @@ is built by hatchling and must carry the prompt files under `modes/prompts/` and
 | `.github/workflows/ci.yml` | Job `test` (ruff and pytest on Python 3.11 and the newest) and job `install` (build, check the wheel, install with uv and pipx from the wheel and from a git address and through `install.sh`, then smoke-test each). On a push to `main`, `install-from-github` runs the README's own commands |
 | `README.md` | The user guide, after the author's own opening sections, in the order: what it does, install, first run, quick start, using the harness, `shannon run`, projects, settings, providers, the scoring model, review, what to expect, what leaves your machine, troubleshooting, upgrade and uninstall |
 | `docs/` | The detail behind the README and the developer material: settings reference (`docs/settings.md`, which `tests/test_config_docs.py` checks against the code), the brief format, the harness, setup and doctor, review, checking a run, component internals, Python API, development |
+| `examples/persuasive-cast-iron/` | A complete, made-up project for the persuasive flow: the example in `docs/projects.md`, the project the specification's worked example can be followed in, and the input of the first real run. `tests/test_example_project.py` checks it is complete |
 | `CHANGELOG.md` | One entry per version |
 
 ## Status

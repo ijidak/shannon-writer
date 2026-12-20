@@ -8,6 +8,9 @@ All notable changes to Shannon Writer are listed here, newest first. The format 
 
 ### Added
 
+- An example project, `examples/persuasive-cast-iron`: a made-up seller of cast-iron pans with
+  25 truths, 3 benefits (one, "cook without any fat", deliberately unsupported) and 2 personas, ready
+  for the persuasive flow. `shannon project check --project examples/persuasive-cast-iron` checks it.
 - Settings for the persuasive writing type that is being built: `persuasive.max_starts`,
   `persuasive.max_rounds`, `persuasive.answers_per_question`, `persuasive.pause_every`,
   `persuasive.max_revisions`, `persuasive.length`, `persuasive.accept_rate` and
