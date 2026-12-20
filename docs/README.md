@@ -25,5 +25,6 @@ pages hold the detail behind it, and the material for people who work on the cod
 | [`components.md`](components.md) | How each component works: the Restructurer, the Controller, the planner and interview, the measure stage, the drafter, stitcher and humanizer, and the persuasive flow's Reader and Writer |
 | [`python-api.md`](python-api.md) | Using the data model, the Segmenter, the writing-model clients and the scoring model from Python |
 | [`run-record.md`](run-record.md) | The record of a persuasive run: the file, every entry kind with its actor and data, and how to write and read it |
+| [`persuasive-state.md`](persuasive-state.md) | The state of a persuasive run: what it holds, every operation with what it refuses and the entry it is recorded as, the invariants, and replay from a record |
 | [`../architecture/Architecture.md`](../architecture/Architecture.md) | How the program is built, with a diagram of the components and the flow of a run |
 | [`../architecture/adrs/`](../architecture/adrs/) | The decision records |

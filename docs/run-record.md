@@ -224,6 +224,10 @@ answer. `data` is a `ReaderRequest`:
 | `truths` | list of `{"id", "statement", "source"}` | The selected truths in order, for `truths` only; `[]` otherwise |
 | `text` | text or null | The article so far (`question`) or the whole text (`verdict`); `null` otherwise |
 
+For a `question` request and a draft `verdict` request, `text` is the article as `render_article`
+of `persuasive.state` gives it: the title as a `#` line, each heading as a `##` line above its
+paragraph, and one blank line between blocks.
+
 A retried request is not written again: each failed attempt adds a `retry` entry that refers to
 this one (PI-2). The draft verdict (EN-4) and the final verdict after Final draft (HO-6) are both
 `verdict` requests; the final one comes after the `edit_pass` entries, and its `text` is the
@@ -275,6 +279,10 @@ an answer part answers (`null` for a proof step), `heading` text or `null`.
 `refs`: for `start`, `[the agreement]`; for `add` and `move`, `[the ruling]`; for `reorder`,
 `[the ruling of the Accept]`.
 
+Every Planned ruling is followed by its `move`, also when the part it names was already the next
+one and the outline did not change. For `reorder`, the parts of the Accept stay directly after
+the pointer and only the planned parts after them change order.
+
 ### `ruling`
 
 Written for every consultation: the Writer's ruling on a question, or, when the Reader had no
@@ -320,6 +328,11 @@ A segment rewritten in place, by a Strengthen ruling (RU-3) or a revision pass (
 | `heading` | text or null | The heading |
 | `text` | text | The new text |
 | `truths` | list of text | The new β, at least one |
+
+The `rewrite` of a Strengthen comes after its `ruling` and before the next `segment`. A revision
+pass has no entry of its own: it is the `rewrite` entries of cause `revision` between a draft
+verdict's `reader_answer` (*no*) and the next `verdict` request. A `verdict` request that follows
+a draft *no* with no `rewrite` between them is a pass that rewrote nothing, and counts as one.
 
 ### `gap`
 
@@ -372,7 +385,9 @@ it. `refs`: `[the handover]`.
 ### `fault`
 
 A request to the Writer or the Reader failed after its retries (Table 11), or the run met
-another fault. What the run does next is in the entries that follow, ending with `run_end`.
+another fault. What the run does next is in the entries that follow, ending with `run_end`. A
+`fault` written during the writing loop ends consulting: no `question` request follows it, and a
+question it left without a `ruling` stays unruled.
 `refs`: `[the reader_request]` for a Reader request; `[]` otherwise.
 
 | Field | Type | Meaning |
@@ -425,4 +440,7 @@ For the worked example of the specification (Section 9.2), the record reads:
    `reader_answer`; `run_end`.
 
 Replaying these entries in order rebuilds the outline and the article at every step without a
-request to a model (RC-4).
+request to a model (RC-4). `replay` of `persuasive.state` does it: it applies each entry to a new
+state as the operation it records, under the rules of the run, and refuses a record whose
+`outline_change`, `agreement` or `gap` entries are not the ones it rebuilds.
+[`persuasive-state.md`](persuasive-state.md) lists the operation each entry is applied as.

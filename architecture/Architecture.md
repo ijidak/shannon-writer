@@ -32,7 +32,7 @@ Outside the specification's components:
 | `shannon_writer.config` | Settings and credentials: defaults, the TOML files, environment overrides, key lookup, `shannon config` |
 | `shannon_writer.tui` | The interactive terminal screen (prompt_toolkit and rich) |
 | `shannon_writer.projects` | Projects: the corpus of truths, benefits and personas a persuasive run writes from, and `shannon project` |
-| `shannon_writer.persuasive` | The persuasive flow: its parameters, the messages between the Writer, the Reader and the Controller, and the append-only run record |
+| `shannon_writer.persuasive` | The persuasive flow: its parameters, the messages between the Writer, the Reader and the Controller, the append-only run record, and the state of a run with its rules |
 | `shannon_writer.setup` | First run: the `shannon setup` wizard and `shannon doctor` |
 | `shannon_writer.check` | `shannon check`: finds a run's record folder and prints the conformance checks |
 | `shannon_writer.cli` | The `shannon` entry point and its commands: (none), `setup`, `doctor`, `config`, `run`, `check` |
@@ -373,16 +373,19 @@ project.toml  type = "NAME"           ├─► choose_type ─► WritingType.r
 The type is fixed before any model is asked, and an `outlined` run records it as `type` in
 `run.json`, through the Controller's `writing_type` attribute.
 
-## The persuasive flow's messages and record (`shannon_writer.persuasive`)
+## The persuasive flow's messages, record and state (`shannon_writer.persuasive`)
 
-The persuasive flow is built in `shannon_writer.persuasive`. Two modules are the foundations the
-rest of it is written against (ADR 0022). Neither calls a model.
+The persuasive flow is built in `shannon_writer.persuasive`. The messages and the record are the
+foundations the rest of it is written against (ADR 0022), and the state is where the rules of
+the specification are enforced, once, for everything that calls a model (ADR 0025). None of them
+calls a model.
 
 | Module | Holds |
 |---|---|
 | `persuasive.messages` | One frozen dataclass per message of Table 9: `ReaderRequest`, `ReaderVerdict`, `ReaderQuestion`, `Selection`, `Proposal`, `NegotiationDecision`, `Ordering`, `Ruling` (with `RulingKind`, the seven rulings, and `NewPart`), `Segment`, `Rewrite`, `Pause`, `EditingBrief`; also `Part` (a part of the outline), `TruthText` and the reserved part identifiers `TITLE` and `CONCLUSION`. Each refuses to be built when not well formed (the first half of PI-1) by raising `MessageError` |
 | `persuasive.record` | `RecordWriter(path, clock)`, which appends one JSON line per entry to `record.jsonl` and flushes it, and `read_record(path)`, which checks the sequence and reports a last line cut short (`RecordContents`). `EntryKind` (twenty kinds), `Actor`, `Entry`, `RecordError` |
 | `persuasive.parameters` | `PersuasiveParameters`, the limits of Table 3 |
+| `persuasive.state` | `RunState(project, parameters)`: the selection, the agreement, the outline with its pointer, the article, the question log, the gaps and the counters (Section 4.2), changed only through operations that take the messages and raise `StateError`, naming the requirement, when the specification does not allow the change. Negotiation: `select`, `begin_start`, `propose`, `thesis_answer`, `decide`, `order`, `truths_answer`. Writing loop: `start_outline`, `write_title`, `log_question`, `apply_ruling` (the seven rulings, returning a `RulingEffect`), `strengthen_segment`, `reorder_planned`, `resolve_pause`, `stop_consulting`, `write_segment`. Ending: `add_conclusion`, `draft_verdict`, `begin_revision`, `revise_segment`, `add_verdict_gap`, `hand_over`. `check_invariants` tests Invariants 1 to 3, `render_article` gives the Markdown, and `replay` rebuilds the state from a record's entries alone (RC-4), raising `ReplayError` when the record is not one the rules allow |
 | `persuasive.reader` | `Reader(writer, soul_document, record, retries)`, the simulated Reader of one persona, with its four requests `thesis`, `truths`, `question` and `verdict` (Table 6). Each returns a `ReaderReply` (the answer and its record entries). `reader_prompt(request)` builds the exact prompt of a request: a fixed system prompt for the kind and a user message of the soul document and the kind's content as marked material, nothing else (RL-1, RL-2). A reply that is not well formed is asked again as it was first sent, up to `t_max` times; `ReaderFault` when the tries run out |
 | `persuasive.writer_role` | `WriterRole(writer, record, retries)`, whose `ask(name, prompt_file, payload, schema, read)` is how every part of the flow asks the Writer for anything: `writer.md` and the request's prompt file as the system prompt, the payload as marked material, the reply checked by `read` and asked for again with the reason up to `t_max` times; `WriterRoleFault` when the tries run out |
 | `persuasive.fakes` | `FakeReader` and `FakeWriterRole`, the two roles over a scripted `FakeWriter`, for tests |
@@ -390,6 +393,8 @@ rest of it is written against (ADR 0022). Neither calls a model.
 
 `docs/run-record.md` lists every entry kind with its actor, its data and what its `refs` name. It
 is the contract between the parts of the flow that write the record and those that read it.
+`docs/persuasive-state.md` describes the state: every operation, what it refuses, and the entry
+it is recorded as.
 
 The Reader and `WriterRole` are the only parts of the flow that call a model, and both go
 through `modes._prompting.ask_json`. The Reader writes the `reader_request` entry before each
@@ -580,4 +585,6 @@ on the paragraph, so that replay still needs only the pass record) and what a wo
 heading needed, both for the persuasive writing flow. 0024 records the Reader and the Writer of the
 persuasive flow: what the Reader is shown and how a test checks it, why a failed Reader request is
 repeated unchanged while a failed Writer request is asked again with the reason, how a model's
-own failure counts, and what each role writes to the record.
+own failure counts, and what each role writes to the record. 0025 records the state of a
+persuasive run: that it enforces the order of the writing loop, how a strengthen and a revision
+pass are applied, what one segment is, and what replay checks.
