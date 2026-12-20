@@ -54,7 +54,9 @@
 A language model can produce fluent paragraphs without end. What it lacks, when asked for an
 article, is a reason for the next paragraph to be the one it writes. This paper argues that there is a
 better way than an outline of topics to get logical, cohesive writing from a language model: guide
-it with questions from a simulated reader. A question tells the model what the next paragraph must achieve, for whom, and
+it with questions from a simulated reader. Writing is \emph{cohesive} when each segment of it
+connects to the segment just before, and \emph{logical} when each segment answers the question
+that a reader of everything so far would probably ask next. A question tells the model what the next paragraph must achieve, for whom, and
 at what point, so the model writes toward something. We work the claim out for persuasive writing.
 A human supplies statements they vouch for (the \emph{truths}), benefits a reader might want, and
 a description of the reader. A writer negotiates a thesis with the simulated reader before any
@@ -63,12 +65,13 @@ prove it. The article is then written one paragraph at a time. After each paragr
 shown only what a real reader would have read so far, reports the first question that comes to
 mind, and the writer rules on it: answer it next, bring forward the part that already answers it,
 record that no truth can answer it, or decline it. We define the quantities, give the algorithms,
-and show six properties: each paragraph follows logically
-from the one before it, in a sense we define; the negotiation always ends; the article's expected length is $(n_0+\alpha)/(1-\alpha)$ paragraphs and is finite
+and show six properties: each paragraph written for a question answers one its reader asked
+after reading everything before it, which is the sense in which the draft is logical; the negotiation always ends; the article's expected length is $(n_0+\alpha)/(1-\alpha)$ paragraphs and is finite
 only while questions are accepted at a rate below one per paragraph; answering the most pressing
 doubt first minimizes the doubt a reader carries; each question was asked in the context the
-finished draft gives its reader; and no factual claim enters that does not rest on a truth. The
-theory is a proposal, not an empirical finding.
+finished draft gives its reader; and no factual claim enters that does not rest on a truth.
+Cohesion is not guaranteed: the link from each paragraph to the one before it is left to the
+writer. The theory is a proposal, not an empirical finding.
 \end{abstract}
 
 \section{Introduction}
@@ -86,9 +89,15 @@ the paragraph has to accomplish.
 
 The central claim of this paper is that \emph{a better way to get logical, cohesive writing from a
 language model is to guide it with questions from a simulated reader}: better than a topic from an
-outline, and better than a general instruction. By \emph{logical} we mean that each statement is a
-natural extension of all the statements before it. By \emph{cohesive} we mean that each segment of
-the article follows logically from the segment before it. A question does what a topic cannot. It states what the next paragraph must achieve, which is to answer it. It states for
+outline, and better than a general instruction. The two words name two different things. Divide an
+article into \emph{segments}, each carrying one thought. The article is \emph{cohesive} when each
+segment connects to the one just before it, so that no thought arrives out of nowhere. It is
+\emph{logical} when each segment answers the question that a reader who has read everything so
+far would probably ask next. Cohesion is local: it looks back one segment. Logic is global: it
+looks back over the whole text. A language model that continues its own text manages the first and
+has no hold on the second, and the second is what a question supplies.
+
+A question does what a topic cannot. It states what the next paragraph must achieve, which is to answer it. It states for
 whom: the reader who asked. It states where: directly after the text that raised it. And it gives
 a test of whether the paragraph succeeded. A model that has been handed a question is moving
 toward something.
@@ -154,7 +163,7 @@ document}, and a handful of limits. Table~\ref{tab:req} lists what the method mu
 \toprule
 ID & Requirement \\
 \midrule
-R1 & \textbf{Cohesive.} Each paragraph follows logically from the one before it, because it is written for a purpose the reader set at that point. \\
+R1 & \textbf{Logical and cohesive.} Each paragraph answers a question the reader would probably ask next, given everything before it, and connects to the paragraph just before it. \\
 R2 & \textbf{One reader.} The article is written to convince one named persona, not an audience in general. \\
 R3 & \textbf{Honest.} Every factual claim in the article rests on a truth the human vouched for. \\
 R4 & \textbf{Aimed at a benefit.} The article promises one benefit and argues that the reader can obtain it. \\
@@ -275,10 +284,12 @@ $b$, $\pi$ & the chosen benefit, and the promise: that benefit as worded to the 
 $p$, $\sigma$ & the chosen persona, and its soul document \\
 $\theta$ & the thesis \\
 $S$, $n_0$ & the truths selected for this article, in proving order, and their number \\
-$A = (a_0, a_1, \dots, a_n)$ & the article: a title $a_0$ and $n$ body paragraphs \\
+$A = (a_0, a_1, \dots, a_n)$ & the article: a title $a_0$ and $n$ body paragraphs, each one segment \\
 $A_k$ & the prefix $(a_0, \dots, a_k)$: what a reader has read after paragraph $k$ \\
 $\beta(a)$ & the truths paragraph $a$ rests on, $\beta(a) \subseteq \T$ \\
 $q$, $\none$ & a question from the reader, and ``no question'' \\
+$P(q \mid X)$ & the probability that $q$ is the first question to come to the reader's mind after reading text $X$ \\
+$q_k$, $h_k$ & the purpose of segment $a_k$, which is the question it answers, and its surprisal in bits \\
 $D(A_k)$, $w(q)$ & the fundamental doubts the reader holds after $A_k$, and the weight of doubt $q$ \\
 $\Phi(A_k)$ & resistance: the total weight of the doubts in $D(A_k)$ \\
 $x$, $\alpha$ & the number of questions accepted in a run, and the probability that one consultation ends in an accepted question \\
@@ -287,7 +298,7 @@ $N_s, N_r, g, X_{\max}, N_v$ & the limits of Section~\ref{sec:req} \\
 \end{tabular}
 \end{table}
 
-\subsection{The inputs}
+\subsection{The inputs}\label{sec:inputs}
 
 \begin{definition}[Truth]
 A \emph{truth} is one statement that the human vouches for, with an optional source. The set of
@@ -363,6 +374,13 @@ have read the same text are in the same state. This is also the position of a re
 finished article, who arrives with who they are and has only the text. Section~\ref{sec:justify}
 weighs this against a reader that remembers its own questions.
 
+The state fixes what the reader is likely to ask, not what it asks. A person may come away from
+the same text with one of several questions first in mind. We write $P(q \mid X)$ for the
+probability that $q$ is the first question to come to mind for a reader of this persona who has
+read the text $X$, and we treat each call to $\rho$ as one draw from $P(\,\cdot \mid A_k)$. The
+empty text is written $\varnothing$: a reader who has read nothing still knows the thesis and the
+promise.
+
 The reader sees neither the outline nor the truths during writing. A real reader has neither, and a
 reader who could see that an answer was planned would not ask for it, which would hide from the
 writer the fact that the question arises.
@@ -400,40 +418,92 @@ A question from a simulated reader & yes & yes & yes & yes & yes \\
 \end{tabular}
 \end{table}
 
-The claim speaks of writing that is logical and cohesive, and both words need a meaning. A
-\emph{statement} is one sentence of the article. A \emph{segment} is one paragraph.
+The claim speaks of writing that is logical and cohesive, and both words need a meaning. Both
+describe how one piece of an article stands to what came before it, so we first say what a piece
+is.
 
-\begin{definition}[Logical]
-A statement is \emph{logical} when it is a natural extension of the set of all statements before
-it.
+\begin{definition}[Segment]
+A \emph{segment} is a stretch of text that carries one thought: it answers one question. That
+question is the segment's \emph{purpose}. An article divides into a sequence of segments.
 \end{definition}
+
+The definition fixes no size. A chapter can be divided into sections and a paragraph into
+sentences, and what follows holds for any division. This method uses one division: each body
+paragraph is one segment. The segments are therefore $a_1, \dots, a_n$, the title $a_0$ is the
+text before the first of them, and we write $q_k$ for the purpose of $a_k$. From here on
+\emph{paragraph} and \emph{segment} name the same thing.
+
+That every segment answers a question, whether or not anyone voiced it, is Roberts's account of
+discourse: an utterance is relevant exactly when it addresses the question under
+discussion~\cite{roberts}. A segment that carries a step of an argument answers the question to
+which that step is the answer.
 
 \begin{definition}[Cohesive]
-An article is \emph{cohesive} when each segment follows logically from the segment before it: for
-every $k$, segment $a_{k+1}$ is a natural extension of the text that ends with segment $a_k$.
+An article is \emph{cohesive} for a reader when every segment connects to the one just before it:
+for every $k$, reading $a_k$ makes the purpose of $a_{k+1}$ a likelier next question than it was
+with nothing read,
+\begin{equation}\label{eq:cohesive}
+P(q_{k+1} \mid a_k) \;>\; P(q_{k+1} \mid \varnothing).
+\end{equation}
 \end{definition}
 
-The two definitions are one idea at two grains. A reader who reaches segment $a_k$ has read
-everything before it, so the text that ends with $a_k$ is the prefix $A_k$, with $a_k$ the most
-recent thing in mind. An article is cohesive when it is logical segment by segment.
+The left side is for a reader who has read segment $a_k$ and nothing else. When the two sides are
+equal, $a_k$ did nothing to prepare the reader for $a_{k+1}$, and the two segments are
+\emph{disjoint}.
 
-Both definitions rest on the phrase \emph{natural extension}, and a method needs a test for it.
-We take the test from the reader.
-
-\begin{definition}[Natural extension]
-A segment $a$ is a \emph{natural extension} of the text $A_k$, for a given reader, when one of two
-things holds: $a$ answers a question that $A_k$ raised in that reader, or $a$ is the next step of
-an argument whose steps and order that reader has accepted.
+\begin{definition}[Logical]
+An article is \emph{logical} for a reader when every segment answers a question that the reader,
+having read everything before it, would probably ask next: for every $k$, the surprisal
+\begin{equation}\label{eq:surprisal}
+h_{k+1} = -\log_2 P(q_{k+1} \mid A_k)
+\end{equation}
+is small.
 \end{definition}
 
-We call the question answered, or the step carried, the segment's \emph{purpose}. The first case
-is Roberts's account of relevance, applied to paragraphs: an utterance is relevant exactly when it
-addresses the question under discussion~\cite{roberts}. In the worked example of
-Section~\ref{sec:example}, the paragraph on rust is a natural extension because the reader had
-just asked \emph{what if it rusts?} A paragraph on the company's history, placed at the same
-point, would share the subject and extend nothing the reader had in mind.
+Surprisal measures, in bits, how unexpected an event is to someone who gave it probability $P$. It
+is the quantity the companion paper is built on~\cite{pleasant}, and for single words it predicts
+how hard a reader finds the word~\cite{levy}. Here the event is a question and not a word. A
+question the reader would ask half the time has a surprisal of 1 bit. One the reader would ask one
+time in 128 has 7 bits. Like resistance below, surprisal has no threshold that separates logical
+from illogical, and only comparisons matter. The summary for a whole article is its
+\emph{perplexity},
+\begin{equation}\label{eq:perplexity}
+\mathrm{PP}(A) = 2^{\frac{1}{n} \sum_{k=1}^{n} h_k},
+\end{equation}
+and of two articles for the same reader the more logical is the one with the lower perplexity.
+Suppose three segments answer questions to which the reader gave probabilities $\tfrac12$,
+$\tfrac12$ and $\tfrac14$. The surprisals are 1, 1 and 2 bits, the mean is $\tfrac43$ bits, and
+the perplexity is $2^{4/3} = 2.5$: the reader was about as unsure what would come next as someone
+choosing among two or three equally likely questions. Replace the third segment by one whose
+question had probability $\tfrac{1}{128}$ and the surprisals are 1, 1 and 7, the mean is 3 and
+the perplexity is 8. These probabilities are made up to show the arithmetic.
 
-The method works at the grain of segments. The statements inside a segment are written in one
+The two definitions use one quantity and differ only in what the reader is taken to have read: the
+last segment, or all of them. Cohesion is local and logic is global, and neither implies the
+other. A chain of associations is cohesive and not logical. A segment on rust leads to one on
+seasoning oil, that one to the smoke points of oils, and that one to the grades of olive oil. Each
+takes up something the one before it said, and by the fourth the reader of an article about frying
+pans is being told something they would never have asked. A jump is the reverse case. In the
+worked example of Section~\ref{sec:example} the reader, who cooks on induction, finishes the
+segment on rust and asks whether the pan will work on their hob. A segment that answers is
+logical, because that is the question this reader has after all they have read. It is not
+cohesive, because nothing in the segment on rust leads to induction.
+
+Linguists draw the same line under other names. Halliday and Hasan call the ties between
+neighbouring sentences \emph{cohesion}~\cite{halliday}, and van Dijk and Kintsch separate
+\emph{local} coherence, between neighbouring propositions, from \emph{global} coherence, of the
+text as a whole~\cite{vandijk}. Our cohesive is the local property and our logical is the global
+one. The word logical needs one warning. It does not mean deductively valid. It means expected by
+the reader. Whether the claims are true is the business of the honesty invariant below, and
+whether the argument is valid is not established by anything in this paper
+(Section~\ref{sec:limits}).
+
+The two properties are not equally hard to get. A language model continues the text it is given,
+so what it writes next tends to connect to what it wrote last. Left to itself it produces the
+chain of associations: cohesive, and going nowhere. What it lacks is the global property, and that
+is the one a question from a reader of the whole text supplies.
+
+The method works at the grain of paragraphs. The sentences inside a paragraph are written in one
 pass, to one purpose, and are not tested one by one (Section~\ref{sec:limits}).
 
 \subsection{Doubts and resistance}
@@ -470,6 +540,9 @@ link between the two is an assumption.
 When the reader holds at least one doubt, the first question it reports is its doubt of greatest
 weight.
 \end{assumption}
+
+In the terms of Section~\ref{sec:direction} this is an assumption about one draw: it holds when
+the reader's heaviest doubt is also by far its likeliest first question.
 
 The quantity that an ordering can improve is how much doubt the reader carries, and for how long.
 
@@ -810,40 +883,70 @@ answers are confined to fixed truths.
 
 \section{Analytical Evaluation}\label{sec:eval}
 
-\subsection{The draft is cohesive}\label{sec:purpose}
+\subsection{Logic and cohesion}\label{sec:purpose}
 
-\begin{proposition}[Cohesive]\label{prop:purpose}
-With $g = 1$, the draft returned by Algorithm~\ref{alg:write} is cohesive for its reader: every
-body paragraph is a natural extension of the text before it. It was written either to answer the question the reader asked at the consultation immediately
-before it, or as the next step of the proof whose order the reader accepted in the truth
-negotiation. Its purpose is in the record.
+\begin{proposition}[Logical]\label{prop:purpose}
+With $g = 1$, every body paragraph of the draft returned by Algorithm~\ref{alg:write} is of one of
+two kinds, and the record says which. An \emph{answer} paragraph $a_{k+1}$ was written to answer
+the question the reader reported after reading $A_k$, so its purpose $q_{k+1}$ is a draw from
+$P(\,\cdot \mid A_k)$. A \emph{step} paragraph carries the earliest unwritten step of the proof
+whose order the reader accepted in the truth negotiation, and it is written only when the
+consultation before it left nothing to answer next.
 \end{proposition}
 
 \begin{proof}
 A paragraph is written only from the first part of the outline $O$. A part reaches the front of
 $O$ in one of three ways. \rul{Accept} creates it for the question just asked and puts it first.
-\rul{Planned} moves it first because it answers the question just asked. Otherwise it is the earliest remaining part of $S$, whose order the reader accepted in
-Algorithm~\ref{alg:negotiate}, and it is written because nothing displaced it: the reader had no
-question, the question was declined, a repeat or a gap, it led only to strengthening an earlier
-answer, or the human had asked the writer to wrap up. In the first two cases the paragraph answers
-the question asked immediately before it. In the third it carries the next step of the accepted proof. Each is a natural
-extension by the definition in Section~\ref{sec:direction}. The question, the ruling and its reason are recorded at every consultation.
+\rul{Planned} moves it first because it answers the question just asked. In both cases the
+paragraph answers $\rho(\sigma, \theta, \pi, A_k)$, which is a draw from $P(\,\cdot \mid A_k)$ by
+the definition of Section~\ref{sec:reader}. Otherwise the part is the earliest remaining part of
+$S$, whose order the reader accepted in Algorithm~\ref{alg:negotiate}, and it is written because
+nothing displaced it: the reader had no question, the question was declined, a repeat or a gap, it
+led only to strengthening an earlier answer, or the human had asked the writer to wrap up. The
+question, the ruling and its reason are recorded at every consultation.
 \end{proof}
 
-So each paragraph follows logically from the one before it, in the sense of
-Section~\ref{sec:direction}, and the direction of every paragraph was set by the reader: by its question at that point, or by its agreement beforehand. In
-the worked example three of the six paragraphs ($t_2$, $t_3$, $t_4$) answer the question asked
-just before them and three ($t_7$, $t_1$, $t_5$) carry proof steps. A single draft from the
-starting outline would have had the order $t_7, t_1, t_2, t_3, t_5$: the reader's first two
-questions answered third and fourth, and the question about induction not answered at all.
+For an answer paragraph the definition of logical is met in the most direct way there is. The
+question answered is one this reader did ask, after reading exactly the text that comes before the
+paragraph. A question the reader would rarely ask at that point is rarely the one answered,
+because it is rarely the one drawn. Compare a draft written from an outline alone: no paragraph's
+purpose was ever put to a reader of the text before it.
 
-Three qualifications. A paragraph that resumes the proof after an answer is the weakest case. It
-follows from the text as a whole, in which the argument is unfinished and the reader has no
-accepted question open, and not from the last paragraph in particular. Making that return read
-smoothly is left to the writer. With $g > 1$ the later paragraphs of a long answer are still written to answer
+A step paragraph has a weaker warrant. Its purpose was not put to the reader at that point. What
+the reader gave, before any prose existed, is agreement that the steps in this order prove the
+thesis, and that is evidence that each step is expected once the argument is under way. How much
+it is worth depends on the consultation just before. If the reader had no question, nothing it
+wanted was passed over. If its question was declined as not fundamental, or recorded as a gap, the
+paragraph answers something other than what the reader most wanted: by the writer's choice in the
+first case, and for want of a truth in the second.
+
+In the worked example three of the six paragraphs ($t_2$, $t_3$, $t_4$) are answer paragraphs and
+three ($t_7$, $t_1$, $t_5$) are step paragraphs. A single draft from the starting outline would
+have had the order $t_7, t_1, t_2, t_3, t_5$: the reader's first two questions answered third and
+fourth, and the question about induction not answered at all.
+
+Two qualifications. With $g > 1$ the later paragraphs of a long answer are still written to answer
 a question, but another answer may come between it and them. And \rul{Planned} moves a step of the
 proof ahead of steps the reader had accepted before it, so it trades the agreed order for
 responsiveness; the remaining steps keep their order.
+
+\paragraph{Cohesion.} Nothing in the loop makes the draft cohesive. The reader's question is drawn
+after the whole text, and it may come from any part of it or from the reader's own situation. When
+it comes from the paragraph just read, the answer connects to that paragraph and
+Inequality~\eqref{eq:cohesive} holds. When it does not, the answer is a jump, as the paragraph on
+induction is after the one on rust. A step paragraph that follows its predecessor in the agreed
+order can be expected to connect to it as one step of a proof connects to the next. One that
+resumes the proof after an answer cannot: in the worked example $t_7$, on nonstick coatings,
+follows the paragraph on induction.
+
+In each of those places the connection has to be written. The writer holds the article so far, and
+it opens the new paragraph from where the last one stopped. A transition makes no factual claim
+(Section~\ref{sec:inputs}), so the honesty invariant allows it. This is a division of labour and
+not a guarantee. The reader supplies the global property, which a language model lacks, and the
+writer is left the local one, which is what a language model does most readily. No step of the
+method tests the result. The measure-and-edit loop that runs afterwards does measure a property of
+the same shape, how much reading one stretch of the text shortens what is needed to anticipate the
+next~\cite{spec}, but it measures it on the finished draft and by its own instrument.
 
 \subsection{The negotiation ends}
 
@@ -1081,7 +1184,7 @@ Table~\ref{tab:trace-req} maps each requirement to its mechanism and to the argu
 \toprule
 ID & Mechanism & Support \\
 \midrule
-R1 & every paragraph answers the last question or carries the next agreed step & Proposition~\ref{prop:purpose}; Table~\ref{tab:guidance} \\
+R1 & every paragraph answers the last question or carries the next agreed step; the writer writes the link to the paragraph before & Proposition~\ref{prop:purpose} for logical; cohesion is not guaranteed (Section~\ref{sec:purpose}) \\
 R2 & one persona; the reader is a function of its soul document & Definition of the reader, Section~\ref{sec:reader} \\
 R3 & claims rest on truths; \rul{Gap} ruling; $\beta$ recorded & Proposition~\ref{prop:honest}, conditional on the writer \\
 R4 & thesis, promise and the two negotiations & Figure~\ref{fig:chain}, Algorithm~\ref{alg:negotiate} \\
@@ -1103,12 +1206,16 @@ of guidance tells the model (Table~\ref{tab:guidance}) and by the properties of 
 on it. No comparison of articles written with and without the reader is reported, so ``better'' is
 the paper's hypothesis.
 
-\paragraph{Cohesion is tested between paragraphs, by the simulated reader.}
-Proposition~\ref{prop:purpose} uses the test of Section~\ref{sec:direction}: a paragraph is a
-natural extension when it answers the simulated reader's question or carries a step that reader
-agreed to. Whether a person finds the step natural depends on how faithful the simulation is.
-Inside a paragraph the statements are not tested at all. Whether each is a natural extension of
-those before it is left to the writing model.
+\paragraph{Logic is tested between paragraphs, by the simulated reader.}
+Proposition~\ref{prop:purpose} shows that the question an answer paragraph answers came from the
+simulated reader, after the whole text before it. Whether a person would have asked it depends on
+how faithful the simulation is. A step paragraph rests on the reader's earlier agreement and not on
+a question asked at that point. Inside a paragraph the sentences are not tested at all. Whether
+each one answers what the sentences before it leave open is left to the writing model.
+
+\paragraph{Cohesion is not tested.} The link from each paragraph to the one before it is left to
+the writer, and no step of the method checks it (Section~\ref{sec:purpose}). A jump the writer
+fails to bridge stays in the draft unless the edit loop or a verdict happens to catch it.
 
 \paragraph{The reader is a simulation.} Everything above is about a function $\rho$. Its value to
 a human author depends on whether $\rho$ asks what a person of that description would ask.
@@ -1131,9 +1238,11 @@ loop ends when the writer's test lets it, and Section~\ref{sec:length} shows how
 length is to that test. The pause bounds what a run can do unattended. It does not make the
 article good.
 
-\paragraph{The weights are a device.} Resistance and its weights are not measured, and nothing in
-the method estimates them. They exist so that a claim about order can be stated and proved under
-stated conditions.
+\paragraph{The weights and the probabilities are devices.} Resistance and its weights are not
+measured, and nothing in the method estimates them. They exist so that a claim about order can be
+stated and proved under stated conditions. The same holds for $P(q \mid X)$. A run observes one
+question at each consultation, which is one draw, so the surprisal of a paragraph and the
+perplexity of a draft cannot be computed from its record.
 
 \paragraph{One reader, one route.} The method writes for one persona; an article for several
 would need a rule for combining their questions. And it models a reader who weighs arguments. The
@@ -1143,7 +1252,10 @@ outside it.
 \paragraph{Open questions.} Whether the edit loop's reordering should be told which paragraph
 answers which question. Whether the title and an introduction, left plain and empty here, should
 be written by specialized methods chosen for the subject. Whether $\alpha$ in practice falls
-through an article, as the settling of doubts would predict.
+through an article, as the settling of doubts would predict. Whether cohesion should be tested,
+for instance by asking a reader shown only one paragraph what it expects next. Whether the reader
+should be asked several times at each point, which would estimate its distribution of questions
+and let a run report the surprisal of each paragraph.
 
 \section{Conclusion}
 
@@ -1157,13 +1269,16 @@ every paragraph, for the first question that comes to mind.
 
 Under the stated assumptions the method has six properties. Every paragraph is written to answer
 the reader's question at that point or to carry the next step of an argument the reader agreed
-to, so each paragraph follows logically from the one before and the draft is cohesive. The negotiation ends within
+to. A paragraph of the first kind answers a question its reader had after everything before it,
+which is what we defined as logical. The negotiation ends within
 $2N_sN_r$ questions. The article's expected length is $(n_0+\alpha)/(1-\alpha)$ paragraphs for
 one-paragraph answers, which makes the writer's test for a fundamental question the control on
 length and explains the pause that backs it. Answering the reader's first question next is the
 order that minimizes the doubt carried, when the first question is the heaviest doubt. Every
 question was asked in the context the draft gives its reader. And no claim of fact enters without
 a truth behind it, provided the writer does as it is told, which the record lets a human check.
+Cohesion, the link from each paragraph to the one just before it, is not among the six. The method
+leaves it to the writer and does not test it.
 
 What the method cannot supply is the two things it is given: truths worth believing, and a
 description of a reader that is true to someone. Its failures are designed to point back at those:
@@ -1184,6 +1299,11 @@ Composition and Communication}, 32(4):365--387, 1981.
 \bibitem{roberts} C.~Roberts. Information structure in discourse: Towards an integrated formal
 theory of pragmatics. \emph{Semantics and Pragmatics}, 5(6):1--69, 2012.
 \url{https://doi.org/10.3765/sp.5.6}
+\bibitem{halliday} M.~A.~K. Halliday and R.~Hasan. \emph{Cohesion in English}. Longman, 1976.
+\bibitem{vandijk} T.~A. van Dijk and W.~Kintsch. \emph{Strategies of Discourse Comprehension}.
+Academic Press, 1983.
+\bibitem{levy} R.~Levy. Expectation-based syntactic comprehension. \emph{Cognition},
+106(3):1126--1177, 2008. \url{https://doi.org/10.1016/j.cognition.2007.05.006}
 \bibitem{elm} R.~E. Petty and J.~T. Cacioppo. The elaboration likelihood model of persuasion.
 \emph{Advances in Experimental Social Psychology}, 19:123--205, 1986.
 \bibitem{argyle} L.~P. Argyle, E.~C. Busby, N.~Fulda, J.~R. Gubler, C.~Rytting and D.~Wingate.

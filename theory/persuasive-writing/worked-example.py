@@ -10,7 +10,7 @@ every run. Each block names the section, table or figure of the paper it backs.
 import itertools
 import random
 import sys
-from math import comb
+from math import comb, log2
 
 
 def expected_length(n0: int, alpha: float, g: int = 1) -> float:
@@ -42,6 +42,16 @@ def p_accepted_at_least(n0: int, alpha: float, x_max: int) -> float:
     return 1 - below
 
 
+def surprisal(p: float) -> float:
+    """Section 4.4: how unexpected, in bits, a question of probability p is to the reader."""
+    return -log2(p)
+
+
+def perplexity(probs: tuple[float, ...]) -> float:
+    """Section 4.4: 2 to the mean surprisal of the questions an article's segments answer."""
+    return 2 ** (sum(surprisal(p) for p in probs) / len(probs))
+
+
 def cumulative_resistance(order: tuple[float, ...]) -> float:
     """Sum over paragraphs of the weight of the doubts still held while that paragraph is read."""
     held, total = sum(order), 0.0
@@ -62,6 +72,18 @@ def main() -> None:
     print(f"  at most N_s * 2 * N_r = {n_s} * 2 * {n_r} = {n_s * 2 * n_r} reader queries")
     for s in (0.3, 0.5, 0.7):
         print(f"  per-seed success {s:.1f}: agreement within {n_s} seeds = {1 - (1 - s) ** n_s:.3f}")
+
+    print("\nSection 4.4  Surprisal and perplexity of the questions answered")
+    print("  (the probabilities are made up)")
+    for label, probs in (
+        ("1/2, 1/2, 1/4", (1 / 2, 1 / 2, 1 / 4)),
+        ("1/2, 1/2, 1/128", (1 / 2, 1 / 2, 1 / 128)),
+    ):
+        bits = [surprisal(p) for p in probs]
+        shown = ", ".join(f"{b:.0f}" for b in bits)
+        mean = sum(bits) / len(bits)
+        print(f"  probabilities {label}: surprisals {shown} bits,")
+        print(f"    mean {mean:.3f} bits, perplexity {perplexity(probs):.2f}")
 
     print("\nSection 5.5  Worked example accounting")
     n0, accepted = 5, 1

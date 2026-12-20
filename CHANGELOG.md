@@ -95,6 +95,14 @@ All notable changes to Shannon Writer are listed here, newest first. The format 
 
 ### Changed
 
+- The theory paper "An Adversarial Workflow for Persuasive Writing" now defines its two key words
+  as a local and a global property of a sequence of segments (a segment is a stretch of text that
+  carries one thought; in the method, one paragraph). Cohesive: each segment connects to the one
+  just before it. Logical: each segment answers the question a reader of everything so far would
+  probably ask next, measured by surprisal and, over an article, by perplexity. Proposition 1 is
+  restated for the logical property, and the paper now says plainly that cohesion is left to the
+  Writer and is not tested. The word "statement" is no longer used for a unit of the article. The
+  persuasive design specification's reference to Proposition 1 follows. No behaviour changes.
 - Bold, italic and code text is no longer cut in the middle of a sentence. A step that opens
   with a bold label ("**1. Clean and dry.** Wash the pan.") stays one sentence, so a pruned
   sentence no longer leaves a stray `**` in the final text. The Drafter is also asked to write

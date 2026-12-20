@@ -6,12 +6,15 @@ README's "Persuasive writing").
 
 ## The paper
 
-**An Adversarial Workflow for Persuasive Writing** by Ayo Ijidakinro (December 20, 2026). 21 pages.
+**An Adversarial Workflow for Persuasive Writing** by Ayo Ijidakinro (December 20, 2026). 23 pages.
 
 The core claim: a better way to get logical, cohesive writing from a language model is to guide it
-with questions from a simulated reader, not with an outline of topics. Logical means each
-statement is a natural extension of all the statements before it. Cohesive means each segment of
-the article follows logically from the segment before it. A question tells the model what the next paragraph must
+with questions from a simulated reader, not with an outline of topics. Divide an article into
+segments, each carrying one thought. Cohesive means each segment connects to the one just before
+it (a local property). Logical means each segment answers the question that a reader of everything
+so far would probably ask next (a global property), measured by the surprisal of that question and,
+over a whole article, by perplexity. Logical here means expected by the reader, not deductively
+valid. A question tells the model what the next paragraph must
 achieve, for whom, and at what point, so the model writes toward something. The paper works the
 claim out for persuasive writing.
 
@@ -22,12 +25,15 @@ paragraph the reader reports the first question that comes to mind, and the writ
 answer it next, bring forward the part that already answers it, record that no truth can answer
 it, or decline it. The writer may claim only what rests on a truth.
 
-The paper defines the method and shows six properties: each paragraph follows logically from the
-one before it; the negotiation always ends; the
+The paper defines the method and shows six properties: each paragraph written for a question
+answers one its reader asked after reading everything before it, which is the sense in which the
+draft is logical; the negotiation always ends; the
 article's expected length is `(n0 + a) / (1 - a)` paragraphs, where `n0` is the size of the
 starting outline and `a` is the chance that a question is accepted; answering the most pressing
 doubt first minimizes the doubt a reader carries; every question was asked in the context the
-draft gives its reader; and no factual claim enters without a truth behind it. It is a proposed
+draft gives its reader; and no factual claim enters without a truth behind it. Cohesion is not
+among them: the link from each paragraph to the one before it is left to the writer and is not
+tested. It is a proposed
 method and an analysis of it, not an empirical finding.
 
 It builds on the first paper, [An Information-Theoretic Theory of Pleasantness in
@@ -48,7 +54,7 @@ python3 worked-example.py --help
 ```
 
 It needs only Python 3, takes no input and writes no files. The simulation is seeded, so the
-output is the same on every run. Compare it with Sections 5.5, 7.2, 7.3, 7.4 and 7.7, Table 6 and
+output is the same on every run. Compare it with Sections 4.4, 5.5, 7.2, 7.3, 7.4 and 7.7, Table 6 and
 Figure 4.
 
 ## Rebuild the PDF
