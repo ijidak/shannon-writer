@@ -1819,7 +1819,7 @@ class _Replayer:
             handler(self.state, entry)
 
     # One method per kind of entry that changes or checks the state. Kinds with no method
-    # (handover's data, edit_pass, retry, run_end) leave it as it is.
+    # (handover's data, redraft, edit_pass, retry, run_end) leave it as it is.
 
     def _selection(self, state: RunState, entry: Entry) -> None:
         state.select(Selection.from_dict(entry.data))

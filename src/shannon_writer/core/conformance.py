@@ -41,6 +41,10 @@ A run that kept its last paragraph in last place (``run.json`` names it under
 every structure of the edit loop that paragraph is the last one. The reorder and the split and
 merge checks leave it out of what they expect to be moved, divided or joined. A run that fixed
 nothing gets exactly the checks of ``CHECKS``.
+
+A run whose ``run.json`` names a writing type in ``PLANNER_FREE_TYPES`` (``persuasive``) had its
+outline handed over with its draft, not made by the Planner, so ``plan-spread`` (PL-5, PL-6,
+requirements on the Planner) does not apply to it (ADR 0029). Every other check is the same.
 """
 
 from __future__ import annotations
@@ -89,6 +93,7 @@ from shannon_writer.core.structure import (
 __all__ = [
     "CHECKS",
     "FIXED_PARAGRAPH_CHECK",
+    "PLANNER_FREE_TYPES",
     "Check",
     "CheckResult",
     "Conformance",
@@ -983,10 +988,23 @@ def _check_anchors(c: _Context) -> _Verdict:
 
 # ====================================================================== PL-5, PL-6
 
+PLANNER_FREE_TYPES: frozenset[str] = frozenset({"persuasive"})
+"""The writing types whose outline is handed over with their draft rather than made by the
+Planner (the persuasive specification, Section 5.6). ``plan-spread`` does not apply to them."""
+
 
 def _check_plan(c: _Context) -> _Verdict:
     """Each section's share of planned utility within eps_plan of its share of length, the
-    opening within rho_open, and a thought part for every section."""
+    opening within rho_open, and a thought part for every section.
+
+    PL-5 and PL-6 are requirements on the Planner. A run whose outline was handed over by a
+    drafting flow with no Planner (``PLANNER_FREE_TYPES``) is not checked (ADR 0029)."""
+    if c.record.writing_type in PLANNER_FREE_TYPES:
+        return _na(
+            f"The outline was handed over by the {c.record.writing_type} writing type, not made "
+            "by the Planner: PL-5 and PL-6 are requirements on the Planner and do not apply to "
+            "it (ADR 0029)."
+        )
     if c.outline is None:
         return _na(
             f"No outline was accepted ({c.outcome_note()}); the rejected outlines and what "

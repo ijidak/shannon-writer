@@ -11,7 +11,8 @@ which the flow asks the Writer for anything (RL-3); both retry and record as PI-
 ``fakes`` holds scripted stand-ins for both, for tests. ``negotiation`` is the first phase of a
 run: setup and the negotiation of a thesis and its truths (Algorithm 2). ``ending`` is the last
 phase of drafting: the conclusion, the Reader's verdicts, the revision passes and the verdict on
-the final text.
+the final text. ``handover`` hands the finished draft to the edit loop and the final draft of
+the base specification and traces each final paragraph to its truths (Section 5.6).
 """
 
 from shannon_writer.persuasive.ending import (
@@ -21,6 +22,17 @@ from shannon_writer.persuasive.ending import (
     final_verdict,
     introduction,
     run_ending,
+)
+from shannon_writer.persuasive.handover import (
+    DisplacedAnswer,
+    EditingPlan,
+    HandoverError,
+    HandoverResult,
+    ParagraphTruths,
+    Redraft,
+    Tracing,
+    editing_plan,
+    hand_over,
 )
 from shannon_writer.persuasive.messages import (
     CONCLUSION,
@@ -97,15 +109,19 @@ __all__ = [
     "TITLE",
     "Actor",
     "Agreement",
+    "DisplacedAnswer",
     "EditingBrief",
     "EditingKeyPoint",
     "EndingEnd",
     "EndingResult",
+    "EditingPlan",
     "Entry",
     "EntryKind",
     "FinalVerdict",
     "Gap",
     "GapSource",
+    "HandoverError",
+    "HandoverResult",
     "MessageError",
     "NegotiationCase",
     "NegotiationDecision",
@@ -115,15 +131,16 @@ __all__ = [
     "Ordering",
     "OutlineChange",
     "OutlineChangeKind",
+    "ParagraphTruths",
     "Part",
     "PartOrigin",
     "Pause",
     "PauseChoice",
     "Phase",
     "Proposal",
+    "Question",
     "Reader",
     "ReaderFault",
-    "Question",
     "ReaderQuestion",
     "ReaderReply",
     "ReaderRequest",
@@ -132,6 +149,7 @@ __all__ = [
     "RecordContents",
     "RecordError",
     "RecordWriter",
+    "Redraft",
     "Replay",
     "ReplayError",
     "ReplayStep",
@@ -144,6 +162,7 @@ __all__ = [
     "Segment",
     "Selection",
     "StateError",
+    "Tracing",
     "TruthText",
     "Verdict",
     "WriterRole",
@@ -154,6 +173,8 @@ __all__ = [
     "introduction",
     "fixed_choices",
     "negotiate",
+    "editing_plan",
+    "hand_over",
     "read_record",
     "reader_answer_from_dict",
     "render_article",
