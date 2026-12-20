@@ -9,10 +9,12 @@ run and the rules for changing it (Section 4), which ``docs/persuasive-state.md`
 ``reader`` is the simulated Reader (Table 6, RL-1, RL-2) and ``writer_role`` the doorway through
 which the flow asks the Writer for anything (RL-3); both retry and record as PI-1 and PI-2 ask.
 ``fakes`` holds scripted stand-ins for both, for tests. ``negotiation`` is the first phase of a
-run: setup and the negotiation of a thesis and its truths (Algorithm 2). ``ending`` is the last
-phase of drafting: the conclusion, the Reader's verdicts, the revision passes and the verdict on
-the final text. ``handover`` hands the finished draft to the edit loop and the final draft of
-the base specification and traces each final paragraph to its truths (Section 5.6).
+run: setup and the negotiation of a thesis and its truths (Algorithm 2). ``loop`` is the writing
+loop (Algorithm 3): the title, then one consultation, one ruling and one segment at a time.
+``ending`` is the last phase of drafting: the conclusion, the Reader's verdicts, the revision
+passes and the verdict on the final text. ``handover`` hands the finished draft to the edit loop
+and the final draft of the base specification and traces each final paragraph to its truths
+(Section 5.6).
 """
 
 from shannon_writer.persuasive.ending import (
@@ -34,6 +36,7 @@ from shannon_writer.persuasive.handover import (
     editing_plan,
     hand_over,
 )
+from shannon_writer.persuasive.loop import LoopEnd, LoopResult, write_draft
 from shannon_writer.persuasive.messages import (
     CONCLUSION,
     TITLE,
@@ -122,6 +125,8 @@ __all__ = [
     "GapSource",
     "HandoverError",
     "HandoverResult",
+    "LoopEnd",
+    "LoopResult",
     "MessageError",
     "NegotiationCase",
     "NegotiationDecision",
@@ -182,4 +187,5 @@ __all__ = [
     "run_ending",
     "setup_and_negotiate",
     "setup_selection",
+    "write_draft",
 ]

@@ -486,6 +486,62 @@ The Writer's prompts are `negotiation-select.md` (choose what is open and word t
 proof, NG-5) and `negotiation-reorder.md` (add, replace or reorder after a *no* to the truths), in
 `src/shannon_writer/persuasive/prompts/`.
 
+### The writing loop
+
+```python
+from shannon_writer.persuasive import LoopEnd, PauseChoice, write_draft
+
+result = write_draft(
+    state, reader, writer, record,          # a RunState at agreement, the two roles, the record
+    ask_pause=lambda accepted: PauseChoice.WRAP_UP,   # leave out for an unattended run
+    should_cancel=event.is_set,
+    agreement_seq=negotiated.agreement_seq, # the record's agreement entry
+)
+result.end           # LoopEnd.FINISHED, STOPPED, WRITER_FAILED or CANCELLED
+result.finished      # every planned part is written: the conclusion comes next
+result.cut_short     # a fault, a stop or a cancellation shortened the drafting (Partial)
+result.faults, result.unruled, result.pauses, result.wrapped_up
+```
+
+`write_draft` (`shannon_writer/persuasive/loop.py`) is Algorithm 3 of the specification. It sets
+the starting outline, has the title written, and then repeats one pass: the Reader is shown the
+whole article so far and gives its first question, the Writer rules on it, and exactly one
+segment is written from the first planned part. It ends at the first consultation that leaves no
+planned part, and does not write the conclusion. The draft, the question log and the gaps are in
+the state; every step is in the record ([`run-record.md`](run-record.md)). ADR
+[0027](../architecture/adrs/0027-persuasive-writing-loop.md) records the choices.
+
+- **The prompts** are four files in `src/shannon_writer/persuasive/prompts/`, each sent after
+  `writer.md`: `loop-title.md` (the title: a statement of the promise that makes no factual
+  claim), `loop-ruling.md` (the ruling on a question), `loop-segment.md` (one paragraph from a
+  part and its truths) and `loop-strengthen.md` (the rewrite of an answer whose question came
+  back).
+- **The ruling.** The Writer is shown the soul document, the promise, the thesis, every truth
+  of the project, the outline with what is written and what is planned, the question log with
+  the earlier rulings, the article so far and the question (RL-3). Its reply walks the tests of
+  Table 7 in order: `same_as` (is it the same as an earlier question), `fundamental` (RU-4),
+  then the ruling. A reply whose ruling contradicts its own tests is asked for again. When the
+  Reader has no question the ruling *none* is recorded and the Writer is not asked.
+- **A reply the state refuses is asked for again.** Each reply is turned into its message and
+  applied to the state while it is read, so a Planned ruling that names a written part, or a
+  segment that is two paragraphs, is a failed request with the rule it broke as the reason.
+- **A segment** is written from its part's truths. Its reply may also name truths the article
+  already rests on, must name at least one truth of its part, and may name no truth it was not
+  shown.
+- **The pause.** `ask_pause` is called with the number of accepted questions each time an
+  accept brings it to a multiple of `pause_every`, and returns `continue`, `wrap up` or `stop`
+  (a `PauseChoice` or its text), or `None` for no answer. With no `ask_pause` the run is
+  unattended. With nobody to answer, the run wraps up. The `pause` entry is written either way;
+  how the question is worded for a person is the caller's business.
+- **Faults.** If the Reader fails at a consultation or the Writer fails to rule, the loop stops
+  consulting and writes the planned parts that remain (`finished`, with `cut_short` true). If
+  the Writer fails to write the title, a segment or a strengthened answer, the loop stops
+  (`writer_failed`): the run goes straight to the hand-over with the draft as it stands, since
+  `run_ending` refuses a state with parts still planned. With no body segment written there is
+  nothing to hand over.
+- **What follows.** After `finished`, `run_ending`. After `writer_failed`, the hand-over. After
+  `stopped` (the person chose *stop* at the pause) and `cancelled`, nothing.
+
 ### The ending: the conclusion, the verdicts and the revision passes
 
 ```python
