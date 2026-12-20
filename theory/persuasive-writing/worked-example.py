@@ -14,7 +14,7 @@ from math import comb
 
 
 def expected_length(n0: int, alpha: float, g: int = 1) -> float:
-    """Proposition 2: expected paragraphs when each consultation adds g parts with probability alpha."""
+    """Proposition 3: expected paragraphs when each consultation adds g parts with probability alpha."""
     if alpha * g >= 1:
         return float("inf")
     return (n0 + g * alpha) / (1 - g * alpha)
@@ -57,7 +57,7 @@ def main() -> None:
         raise SystemExit(0 if sys.argv[1] in ("-h", "--help") else 2)
     rng = random.Random(20261219)
 
-    print("Section 7.1  Negotiation bound")
+    print("Section 7.2  Negotiation bound")
     n_s, n_r = 3, 3
     print(f"  at most N_s * 2 * N_r = {n_s} * 2 * {n_r} = {n_s * 2 * n_r} reader queries")
     for s in (0.3, 0.5, 0.7):
@@ -67,7 +67,7 @@ def main() -> None:
     n0, accepted = 5, 1
     print(f"  n0 = {n0}, accepted = {accepted}, paragraphs n = {n0 + accepted}, consultations = {n0 + accepted + 1}")
 
-    print("\nSection 7.2, Table 5 and Figure 4  Expected length, n0 = 5")
+    print("\nSection 7.3, Table 6 and Figure 4  Expected length, n0 = 5")
     print("  alpha   g   formula   simulated(200k runs)   P(X >= 20)")
     for alpha, g in ((0.2, 1), (0.4, 1), (0.6, 1), (0.8, 1), (0.3, 2), (0.4, 2)):
         formula = expected_length(5, alpha, g)
@@ -80,15 +80,15 @@ def main() -> None:
     for alpha in (0.1, 0.2, 0.45):
         print(f"  figure check g=2 alpha={alpha}: {expected_length(5, alpha, 2):.2f}")
 
-    print("\nSection 7.2  Sizing the starting outline")
+    print("\nSection 7.3  Sizing the starting outline")
     for target, alpha in ((12, 0.4), (12, 0.6), (8, 0.2)):
         print(f"  target {target} paragraphs, alpha {alpha}: n0 = {target * (1 - alpha) - alpha:.1f}")
 
-    print("\nSection 7.3  Order of answers, weights 5, 3, 2")
+    print("\nSection 7.4  Order of answers, weights 5, 3, 2")
     for order in itertools.permutations((5, 3, 2)):
         print(f"  order {order}: cumulative resistance = {cumulative_resistance(order):.0f}")
 
-    print("\nSection 7.6  Variety from a random starting truth")
+    print("\nSection 7.7  Variety from a random starting truth")
     for m, runs in ((25, 10), (25, 25), (8, 10)):
         print(f"  m = {m}, {runs} runs: expected distinct starting truths = {m * (1 - (1 - 1 / m) ** runs):.2f}")
 

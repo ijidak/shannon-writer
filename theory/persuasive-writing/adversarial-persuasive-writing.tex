@@ -51,43 +51,67 @@
 \maketitle
 
 \begin{abstract}
-A reader who is being asked to believe something reads with questions, and stops believing, or
-stops reading, when the text walks past them. This paper turns that observation into a method for
-writing a persuasive article against a simulated reader. A human supplies statements they vouch
-for (the \emph{truths}), benefits a reader might want, and a description of the reader. A writer
-proposes a thesis and negotiates it with the simulated reader before any prose exists: first
-whether the thesis would deliver the benefit, then whether the chosen truths prove the thesis. The
-article is then written one paragraph at a time. After each paragraph the reader, who is shown only
-what a real reader would have read so far, reports the first question that comes to mind, and the
-writer rules on it: answer it next, bring forward the part that already answers it, record that no
-truth can answer it, or decline it. We define the quantities, give the algorithms, and show five
-properties: the negotiation always ends; the article's expected length is
-$(n_0+\alpha)/(1-\alpha)$ paragraphs and is finite only while questions are accepted at a rate
-below one per paragraph; answering the most pressing doubt first minimizes the doubt a reader
-carries; each question was asked in the context the finished draft gives its reader; and no
-factual claim enters that does not rest on a truth. The theory is a proposal, not an empirical
-finding.
+A language model can produce fluent paragraphs without end. What it lacks, when asked for an
+article, is a reason for the next paragraph to be the one it writes. This paper argues that the
+best way to get logical, cohesive writing from a language model is to guide it with questions from
+a simulated reader: a question tells the model what the next paragraph must achieve, for whom, and
+at what point, so the model writes toward something. We work the claim out for persuasive writing.
+A human supplies statements they vouch for (the \emph{truths}), benefits a reader might want, and
+a description of the reader. A writer negotiates a thesis with the simulated reader before any
+prose exists: first whether the thesis would deliver the benefit, then whether the chosen truths
+prove it. The article is then written one paragraph at a time. After each paragraph the reader,
+shown only what a real reader would have read so far, reports the first question that comes to
+mind, and the writer rules on it: answer it next, bring forward the part that already answers it,
+record that no truth can answer it, or decline it. We define the quantities, give the algorithms,
+and show six properties: every paragraph is written for a purpose the reader set; the negotiation
+always ends; the article's expected length is $(n_0+\alpha)/(1-\alpha)$ paragraphs and is finite
+only while questions are accepted at a rate below one per paragraph; answering the most pressing
+doubt first minimizes the doubt a reader carries; each question was asked in the context the
+finished draft gives its reader; and no factual claim enters that does not rest on a truth. The
+theory is a proposal, not an empirical finding.
 \end{abstract}
 
 \section{Introduction}
 
-A salesman facing one customer does not recite a speech. He says something, watches the
-customer's face, and answers the objection he sees forming before he goes on. Hopkins built his
-account of advertising on this picture: an advertisement is salesmanship addressed to one typical
-buyer, and it should say what a good salesman would say to that buyer in person~\cite{hopkins}.
-A written article has lost the face. The writer must guess what the reader is asking at each
-point, and a writer who knows the subject well guesses badly, because the questions of someone who
-does not yet believe are hard to recall once you do.
+Ask a language model for an article and it will supply one. Each sentence follows from the last
+and the paragraphs arrive in a plausible order. Read as an argument, the result often goes
+nowhere. Points are made because they are the kind of point such an article makes, not because the
+reader needs them at that moment. The model has a subject. It does not have a direction.
 
-This paper proposes putting the face back. A language model is given a description of one reader
-and plays that reader. The writer shows it the article so far and asks one thing: \emph{what is the
-first question that comes to mind?} The answer decides what is written next. The reader's job is
-to withhold belief and the writer's job is to earn it, and that opposition is why we call the workflow
-adversarial.
+A human writer gets direction from goals. Flower and Hayes describe composing as a goal-directed
+process, steered by a network of goals that the writer builds while writing~\cite{flower}: what
+this paragraph is for, and what the reader must accept before the next one can work. An outline
+supplies part of this, but an outline names topics. It says what a paragraph is about and not what
+the paragraph has to accomplish.
 
-Three ideas carry the theory.
+The central claim of this paper is that \emph{the best way to get logical, cohesive writing from a
+language model is to guide it with questions from a simulated reader}. A question does what a
+topic cannot. It states what the next paragraph must achieve, which is to answer it. It states for
+whom: the reader who asked. It states where: directly after the text that raised it. And it gives
+a test of whether the paragraph succeeded. A model that has been handed a question is moving
+toward something.
+
+The picture behind the claim is an old one. A salesman facing one customer does not recite a
+speech. He says something, watches the customer's face, and answers the objection he sees forming
+before he goes on. Hopkins built his account of advertising on this picture: an advertisement is
+salesmanship addressed to one typical buyer, and it should say what a good salesman would say to
+that buyer in person~\cite{hopkins}. A written article has lost the face. The writer must guess
+what the reader is asking at each point, and a language model, which can write the typical
+article on any subject, has no particular reader in view at all.
+
+This paper proposes putting the face back. One language model is given a description of one
+reader and plays that reader. A second, the writer, shows it the article so far and asks one
+thing: \emph{what is the first question that comes to mind?} The answer decides what is written
+next. The reader's job is to withhold belief and the writer's job is to earn it, and that
+opposition is why we call the workflow adversarial.
+
+We work the claim out for persuasive writing, where direction matters most because the article
+has a destination: something the reader is to believe. Four ideas carry the theory.
 
 \begin{itemize}
+\item \textbf{A question gives the writer a direction.} Each paragraph is written for a stated
+purpose, and the purpose comes from the reader: either a question the reader has just asked, or
+the next step of an argument the reader has already agreed to.
 \item \textbf{Persuasion is a chain with three links.} The reader must accept the truths, accept
 that the truths prove the thesis, and accept that the thesis delivers the benefit. Two of those
 links can be tested with no prose at all, so the method tests them first and writes nothing until
@@ -109,7 +133,7 @@ right information in the right order in the first place, and it adds something t
 does not model: whether the reader believes what they are told.
 
 Section~\ref{sec:req} states what the method must achieve. Section~\ref{sec:overview} walks through
-a run. Section~\ref{sec:model} defines the model, Section~\ref{sec:design} gives the algorithms and
+a run. Section~\ref{sec:model} defines the model, including what it means for a paragraph to have a direction, Section~\ref{sec:design} gives the algorithms and
 a worked example, Section~\ref{sec:justify} compares the choices with their alternatives, and
 Section~\ref{sec:eval} derives the properties. Section~\ref{sec:limits} says what is assumed and
 unproven.
@@ -128,15 +152,16 @@ document}, and a handful of limits. Table~\ref{tab:req} lists what the method mu
 \toprule
 ID & Requirement \\
 \midrule
-R1 & \textbf{One reader.} The article is written to convince one named persona, not an audience in general. \\
-R2 & \textbf{Honest.} Every factual claim in the article rests on a truth the human vouched for. \\
-R3 & \textbf{Directed at a benefit.} The article promises one benefit and argues that the reader can obtain it. \\
-R4 & \textbf{Responsive.} A question that stands between the reader and belief is answered at the point where it arises. \\
-R5 & \textbf{Fails early.} If the truths cannot carry the benefit to this reader, that is found before the article is written, and the exchange is kept for the human to study. \\
-R6 & \textbf{Stable context.} Text the reader has already reacted to does not change order while the draft is written. \\
-R7 & \textbf{Ends.} Every phase ends, or stops and asks a human how to proceed. \\
-R8 & \textbf{Varied.} Repeated runs on the same inputs can produce different articles. \\
-R9 & \textbf{Auditable.} Every exchange between writer and reader is recorded in order, so a human can study a whole run afterwards. \\
+R1 & \textbf{Directed.} Every paragraph is written for a stated purpose, and the purpose comes from the reader. \\
+R2 & \textbf{One reader.} The article is written to convince one named persona, not an audience in general. \\
+R3 & \textbf{Honest.} Every factual claim in the article rests on a truth the human vouched for. \\
+R4 & \textbf{Aimed at a benefit.} The article promises one benefit and argues that the reader can obtain it. \\
+R5 & \textbf{Responsive.} A question that stands between the reader and belief is answered at the point where it arises. \\
+R6 & \textbf{Fails early.} If the truths cannot carry the benefit to this reader, that is found before the article is written, and the exchange is kept for the human to study. \\
+R7 & \textbf{Stable context.} Text the reader has already reacted to does not change order while the draft is written. \\
+R8 & \textbf{Ends.} Every phase ends, or stops and asks a human how to proceed. \\
+R9 & \textbf{Varied.} Repeated runs on the same inputs can produce different articles. \\
+R10 & \textbf{Auditable.} Every exchange between writer and reader is recorded in order, so a human can study a whole run afterwards. \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -158,6 +183,34 @@ Two roles do the work. The \emph{writer} holds everything: the truths, the benef
 with their soul documents, the outline and the record. The \emph{reader} is one persona, and during
 writing it is shown only the thesis, the promise and the article so far. Figure~\ref{fig:run} shows
 the phases of a run.
+
+
+\paragraph{Setup.} The human may name the benefit, the persona, or both. Whatever is left open the
+writer picks, and records why. The writer then draws one truth at random as the \emph{starting
+truth}, adds the truths that best support it for this persona, and writes a thesis: a single claim
+which, if the reader believed it, would mean the reader can have the benefit.
+
+\paragraph{Negotiation.} Before any prose, the reader is asked two questions in turn. Shown only
+the thesis and the promise: \emph{are you convinced that the benefit will be realized if the thesis
+is true?} Then, shown the truths in the order the writer means to use them: \emph{do these truths,
+in this order, prove the thesis?} A \emph{no} comes with reasons, and the writer revises and asks
+again, a limited number of times. If nothing works, the writer starts again from a different
+truth, and after $N_s$ starts the run ends with the exchange kept for the human. The outcome of a
+successful negotiation is a thesis and an ordered list of truths, which becomes the starting
+outline.
+
+\paragraph{Writing.} The writer writes a title that states the promise, then repeats one cycle.
+The reader is shown the article so far and reports the first question that comes to mind. The
+writer rules on the question, which may add a part to the outline or move one forward, and then
+writes the next part as one paragraph. Parts already written never change order. When the outline
+is used up and the reader's last question adds nothing, the writer adds a conclusion that
+summarizes the key truths and urges the reader to act.
+
+\paragraph{Ending.} The reader reads the whole draft and gives a verdict: \emph{are you convinced,
+and would you act?} On a \emph{no}, the writer rewrites the paragraphs the reasons point at and
+asks again, at most $N_v$ times. The draft then goes through the existing measure-and-edit loop and
+humanizer~\cite{spec}. Because that loop may reorder and remove paragraphs, the reader gives a
+second verdict on the edited text. That verdict is recorded and nothing more is done with it.
 
 \begin{figure}[H]
 \centering
@@ -200,33 +253,6 @@ to $N_s$ times, before the run fails. After $N_v$ revisions the run proceeds to 
 whatever the verdict.}
 \label{fig:run}
 \end{figure}
-
-\paragraph{Setup.} The human may name the benefit, the persona, or both. Whatever is left open the
-writer picks, and records why. The writer then draws one truth at random as the \emph{starting
-truth}, adds the truths that best support it for this persona, and writes a thesis: a single claim
-which, if the reader believed it, would mean the reader can have the benefit.
-
-\paragraph{Negotiation.} Before any prose, the reader is asked two questions in turn. Shown only
-the thesis and the promise: \emph{are you convinced that the benefit will be realized if the thesis
-is true?} Then, shown the truths in the order the writer means to use them: \emph{do these truths,
-in this order, prove the thesis?} A \emph{no} comes with reasons, and the writer revises and asks
-again, a limited number of times. If nothing works, the writer starts again from a different
-truth, and after $N_s$ starts the run ends with the exchange kept for the human. The outcome of a
-successful negotiation is a thesis and an ordered list of truths, which becomes the starting
-outline.
-
-\paragraph{Writing.} The writer writes a title that states the promise, then repeats one cycle.
-The reader is shown the article so far and reports the first question that comes to mind. The
-writer rules on the question, which may add a part to the outline or move one forward, and then
-writes the next part as one paragraph. Parts already written never change order. When the outline
-is used up and the reader's last question adds nothing, the writer adds a conclusion that
-summarizes the key truths and urges the reader to act.
-
-\paragraph{Ending.} The reader reads the whole draft and gives a verdict: \emph{are you convinced,
-and would you act?} On a \emph{no}, the writer rewrites the paragraphs the reasons point at and
-asks again, at most $N_v$ times. The draft then goes through the existing measure-and-edit loop and
-humanizer~\cite{spec}. Because that loop may reorder and remove paragraphs, the reader gives a
-second verdict on the edited text. That verdict is recorded and nothing more is done with it.
 
 \section{Mathematical Model}\label{sec:model}
 
@@ -338,6 +364,58 @@ weighs this against a reader that remembers its own questions.
 The reader sees neither the outline nor the truths during writing. A real reader has neither, and a
 reader who could see that an answer was planned would not ask for it, which would hide from the
 writer the fact that the question arises.
+
+\subsection{Direction}\label{sec:direction}
+
+A language model writes by producing a likely continuation of what it has been given. What it is
+given therefore decides what it writes, and the ways of guiding a writer differ in how much they
+say about the next paragraph. Table~\ref{tab:guidance} compares four.
+
+
+Given only the article so far, the likeliest continuation is the typical next paragraph of such an
+article. Given a topic, it is the typical paragraph on that topic. Neither says what the reader
+needs at that point, so nothing ties one paragraph to the next except that they share a subject. A
+question from the reader fixes all five columns. It names the subject. It says what the paragraph
+must achieve, which is to answer it. It comes from one reader, at one point in the text. And it
+gives a test: after the paragraph, does that reader still ask it? This table is the argument for
+the central claim. The question is the only form of guidance in it that leaves the model nothing
+to guess about what the paragraph is for, and it is produced where the knowledge is: by a reader
+who has read exactly the text so far.
+
+\begin{table}[H]
+\centering
+\caption{What each way of guiding a writer says about the next paragraph.}
+\label{tab:guidance}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Guidance & Subject & \shortstack{What it\\must achieve} & \shortstack{For\\whom} & \shortstack{Where\\it goes} & \shortstack{A test of\\success} \\
+\midrule
+``Continue the article'' & no & no & no & no & no \\
+``Be persuasive'' & no & no & no & no & no \\
+A topic from an outline & yes & no & no & yes & no \\
+A question from a simulated reader & yes & yes & yes & yes & yes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{definition}[Purpose]
+The \emph{purpose} of a paragraph is a statement of what it must achieve for the reader at the
+point where it stands. Here a purpose takes one of two forms: \emph{answer the question $q$}, or
+\emph{carry the next step of the proof}, that is, present a truth so that the reader accepts it.
+\end{definition}
+
+\begin{definition}[Linked, cohesive]
+A body paragraph $a_{k+1}$ is \emph{linked} to the text before it when its purpose comes from the
+reader of that text: it answers a question that $A_k$ raised in the reader, or it carries the next
+step of a proof whose order the reader has accepted. An article is \emph{cohesive} when every body
+paragraph is linked.
+\end{definition}
+
+This is Roberts's account of relevance, applied to paragraphs: an utterance is relevant exactly
+when it addresses the question under discussion~\cite{roberts}. In the worked example of
+Section~\ref{sec:example}, the paragraph on rust is linked because the reader had just asked
+\emph{what if it rusts?} A paragraph on the company's history, placed at the same point, would
+share the subject and be linked to nothing.
 
 \subsection{Doubts and resistance}
 
@@ -638,6 +716,15 @@ left with the question.
 
 Each choice below is set against the alternative it replaced.
 
+\paragraph{A question, not a topic.} The alternative is what the existing harness does: plan an
+outline, then draft the whole article from it in one request~\cite{spec}. The outline gives each
+paragraph a subject and a position. It does not say what the reader needs from the paragraph, so
+the model fills each slot with the typical paragraph on that subject, and nothing checks that one
+paragraph leaves the reader ready for the next. Table~\ref{tab:guidance} shows what a question
+adds, and Proposition~\ref{prop:purpose} shows that here every paragraph gets one or stands on the
+reader's earlier agreement. What is given up is economy and foresight: one consultation for every
+paragraph, and an article whose length is not known in advance (Section~\ref{sec:length}).
+
 \paragraph{Ask during writing, not after.} The alternative is to write the whole article and then
 ask the reader for its objections. That reader has seen the ending, so it cannot report what a
 reader wonders after paragraph three, and an objection it does raise must be answered by inserting
@@ -703,6 +790,38 @@ method. Here the two roles are not symmetric: one only asks, the other only answ
 answers are confined to fixed truths.
 
 \section{Analytical Evaluation}\label{sec:eval}
+
+\subsection{Every paragraph has a purpose}\label{sec:purpose}
+
+\begin{proposition}[Directed]\label{prop:purpose}
+With $g = 1$, every body paragraph of the draft returned by Algorithm~\ref{alg:write} is linked.
+It was written either to answer the question the reader asked at the consultation immediately
+before it, or as the next step of the proof whose order the reader accepted in the truth
+negotiation. Its purpose is in the record.
+\end{proposition}
+
+\begin{proof}
+A paragraph is written only from the first part of the outline $O$. A part reaches the front of
+$O$ in one of three ways. \rul{Accept} creates it for the question just asked and puts it first.
+\rul{Planned} moves it first because it answers the question just asked. Otherwise it is the earliest remaining part of $S$, whose order the reader accepted in
+Algorithm~\ref{alg:negotiate}, and it is written because nothing displaced it: the reader had no
+question, the question was declined, a repeat or a gap, it led only to strengthening an earlier
+answer, or the human had asked the writer to wrap up. In the first two cases the paragraph answers
+the question asked immediately before it. In the third it carries the next step of the accepted
+proof. The question, the ruling and its reason are recorded at every consultation.
+\end{proof}
+
+So the draft is cohesive in the sense of Section~\ref{sec:direction}, and the direction of every
+paragraph was set by the reader: by its question at that point, or by its agreement beforehand. In
+the worked example three of the six paragraphs ($t_2$, $t_3$, $t_4$) answer the question asked
+just before them and three ($t_7$, $t_1$, $t_5$) carry proof steps. A single draft from the
+starting outline would have had the order $t_7, t_1, t_2, t_3, t_5$: the reader's first two
+questions answered third and fourth, and the question about induction not answered at all.
+
+Two qualifications. With $g > 1$ the later paragraphs of a long answer are still written to answer
+a question, but another answer may come between it and them. And \rul{Planned} moves a step of the
+proof ahead of steps the reader had accepted before it, so it trades the agreed order for
+responsiveness; the remaining steps keep their order.
 
 \subsection{The negotiation ends}
 
@@ -881,7 +1000,7 @@ $A_k$, remains a prefix of every later $A$. \rul{Accept} places the new part at 
 the outline, and the next paragraphs written are taken from the front.
 \end{proof}
 
-The proposition is the formal content of requirement R6, and it has a consequence for the model.
+The proposition is the formal content of requirement R7, and it has a consequence for the model.
 A doubt raised by paragraph $k$ cannot be answered sooner than paragraph $k+1$, and that is where
 the loop answers it, so each accepted question adds the least it can to $C$.
 
@@ -940,20 +1059,27 @@ Table~\ref{tab:trace-req} maps each requirement to its mechanism and to the argu
 \toprule
 ID & Mechanism & Support \\
 \midrule
-R1 & one persona; the reader is a function of its soul document & Definition of the reader, Section~\ref{sec:reader} \\
-R2 & claims rest on truths; \rul{Gap} ruling; $\beta$ recorded & Proposition~\ref{prop:honest}, conditional on the writer \\
-R3 & thesis, promise and the two negotiations & Figure~\ref{fig:chain}, Algorithm~\ref{alg:negotiate} \\
-R4 & first question; \rul{Accept} and \rul{Planned} put the answer next & Propositions~\ref{prop:order} and~\ref{prop:prefix} \\
-R5 & negotiation before writing; exchange kept on failure & Proposition~\ref{prop:negotiation} \\
-R6 & append-only draft; written parts never move & Proposition~\ref{prop:prefix} \\
-R7 & $N_s$, $N_r$, $N_v$; pause at $X_{\max}$ & Proposition~\ref{prop:negotiation}; Section~\ref{sec:length} (not guaranteed: a human decides at the pause) \\
-R8 & random starting truth, recorded & Equation~\eqref{eq:variety} \\
-R9 & every question, ruling, reason and verdict recorded in order & By construction of Algorithms~\ref{alg:negotiate}--\ref{alg:finish} \\
+R1 & a question or an agreed proof step behind every paragraph & Proposition~\ref{prop:purpose}; Table~\ref{tab:guidance} \\
+R2 & one persona; the reader is a function of its soul document & Definition of the reader, Section~\ref{sec:reader} \\
+R3 & claims rest on truths; \rul{Gap} ruling; $\beta$ recorded & Proposition~\ref{prop:honest}, conditional on the writer \\
+R4 & thesis, promise and the two negotiations & Figure~\ref{fig:chain}, Algorithm~\ref{alg:negotiate} \\
+R5 & first question; \rul{Accept} and \rul{Planned} put the answer next & Propositions~\ref{prop:order} and~\ref{prop:prefix} \\
+R6 & negotiation before writing; exchange kept on failure & Proposition~\ref{prop:negotiation} \\
+R7 & append-only draft; written parts never move & Proposition~\ref{prop:prefix} \\
+R8 & $N_s$, $N_r$, $N_v$; pause at $X_{\max}$ & Proposition~\ref{prop:negotiation}; Section~\ref{sec:length} (not guaranteed: a human decides at the pause) \\
+R9 & random starting truth, recorded & Equation~\eqref{eq:variety} \\
+R10 & every question, ruling, reason and verdict recorded in order & By construction of Algorithms~\ref{alg:negotiate}--\ref{alg:finish} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \section{Limitations and Open Questions}\label{sec:limits}
+
+\paragraph{The central claim is argued, not measured.} That questions from a simulated reader are
+the best way to guide a language model toward logical, cohesive writing is supported here by an
+argument about what each kind of guidance tells the model (Table~\ref{tab:guidance}) and by the
+properties of the method built on it. No comparison of articles written with and without the
+reader is reported. ``Best'' is the paper's hypothesis.
 
 \paragraph{The reader is a simulation.} Everything above is about a function $\rho$. Its value to
 a human author depends on whether $\rho$ asks what a person of that description would ask.
@@ -992,12 +1118,17 @@ through an article, as the settling of doubts would predict.
 
 \section{Conclusion}
 
-A persuasive article has to do three things for its reader: establish facts, show that the facts
-prove a claim, and show that the claim delivers something the reader wants. This paper has
-described a method that tests the last two before writing and the first during it, by asking a
-simulated reader, after every paragraph, for the first question that comes to mind.
+A language model writes well from sentence to sentence and has no direction of its own across
+an article. This paper has argued that questions from a simulated reader supply the direction: a
+question says what the next paragraph is for, and no other guidance we considered says as much.
+We worked the claim out for persuasive writing, where an article has to establish facts, show
+that the facts prove a claim, and show that the claim delivers something the reader wants. The
+method tests the last two before writing and the first during it, by asking the reader, after
+every paragraph, for the first question that comes to mind.
 
-Under the stated assumptions the method has five properties. The negotiation ends within
+Under the stated assumptions the method has six properties. Every paragraph is written to answer
+the reader's question at that point or to carry the next step of an argument the reader agreed
+to, so the draft is cohesive by construction. The negotiation ends within
 $2N_sN_r$ questions. The article's expected length is $(n_0+\alpha)/(1-\alpha)$ paragraphs for
 one-paragraph answers, which makes the writer's test for a fundamental question the control on
 length and explains the pause that backs it. Answering the reader's first question next is the
@@ -1010,12 +1141,14 @@ description of a reader that is true to someone. Its failures are designed to po
 a failed negotiation and a gap are both reports that the truths do not reach, for this reader, as
 far as the promise.
 
-\begin{thebibliography}{9}
+\begin{thebibliography}{99}
 \bibitem{pleasant} A.~Ijidakinro. An information-theoretic theory of pleasantness in art. 2026.
 \url{https://github.com/ijidak/shannon-writer/tree/main/theory}
 \bibitem{spec} A.~Ijidakinro. The Shannon Ghostwriter: A harness for LLM-based writing.
 Implementation-independent systems design specification. 2026.
 \url{https://github.com/ijidak/shannon-writer/tree/main/system-design}
+\bibitem{flower} L.~Flower and J.~R. Hayes. A cognitive process theory of writing. \emph{College
+Composition and Communication}, 32(4):365--387, 1981.
 \bibitem{hopkins} C.~C. Hopkins. \emph{Scientific Advertising}. Lord \& Thomas, 1923. Chapter 2,
 ``Just Salesmanship''.
 \bibitem{toulmin} S.~E. Toulmin. \emph{The Uses of Argument}. Cambridge University Press, 1958.
