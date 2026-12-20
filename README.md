@@ -284,7 +284,7 @@ Every key is explained in [`docs/brief.md`](docs/brief.md). Without `--yes`, `sh
 
 Every run has a **writing type**, which decides how the draft is written. `outlined`, the default, is everything this README describes: a brief, an outline you approve, one draft, then the edit loop and the final draft. `shannon types` lists the types, what each does and what it needs. A run takes its type from `shannon run --type NAME` (or `/type NAME` in the harness), else from a line `type = "NAME"` in a `project.toml` at the top of the project folder, else `outlined`. A name that is not a type is an error that lists the types.
 
-To check that a finished run did what the specification says, type `shannon check` in the project folder. It makes no model calls and costs nothing; see [`docs/checking-a-run.md`](docs/checking-a-run.md).
+To check that a finished run did what the specification says, type `shannon check` in the project folder. It makes no model calls and costs nothing; see [`docs/checking-a-run.md`](docs/checking-a-run.md). For a persuasive run it also checks the drafting flow against the persuasive specification's Table 12, from the run's `record.jsonl`.
 
 ## Projects
 

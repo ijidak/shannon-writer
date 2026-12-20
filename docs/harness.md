@@ -148,7 +148,7 @@ What it writes, all inside the project folder and none of it to the corpus files
 | `final.md` | The article, when one was delivered |
 | `articles/<run folder name>.md` | A copy of the same article, so that the next run does not replace it |
 | `report.md` | The report (below) |
-| `.shannon/runs/<run>/record.jsonl` | Every turn of the run ([`run-record.md`](run-record.md)) |
+| `.shannon/runs/<run>/record.jsonl` | Every turn of the run ([`run-record.md`](run-record.md)); `shannon check` checks it against the persuasive specification's Table 12 ([`checking-a-run.md`](checking-a-run.md#checking-a-persuasive-run)) |
 | `.shannon/runs/<run>/persuasive-report.json` | The report's facts, for programs |
 | `.shannon/runs/<run>/run.json`, `passes/`, `final.json`, `report.json` | The edit loop's own record, when the draft went through it; `shannon check` reads it |
 

@@ -19,6 +19,15 @@ All notable changes to Shannon Writer are listed here, newest first. The format 
 - `shannon record [RUN] [--project DIR] [--json] [--kind KIND ...]` prints the record of a
   persuasive run, one turn to a line (sequence number, time, kind, who acted and a short summary),
   without the project's text or the article; `--json` prints the raw lines. See `docs/harness.md`.
+- `shannon check` checks a persuasive run against the persuasive specification's Table 12: after
+  the usual checks of the edit loop (with `plan-spread` skipped, as there is no Planner), one line
+  per row, from `record.jsonl` alone: the project and its version, that the Reader was shown only
+  what it may see, replay, the draws against the run's seed, the negotiation, the writing loop,
+  the rulings, gaps and pause, the verdicts, the hand-over, the report and the record. What a row
+  asks that the record cannot show is printed as "not checkable from the record", with the
+  reason. `--earlier COPY` compares an earlier copy of the record, entry by entry. Runs of the
+  outlined type are checked exactly as before. See `docs/checking-a-run.md` and ADR 0031.
+
 - The persuasive writing type runs. `shannon run --type persuasive --project DIR` (or a project
   whose `project.toml` says `type = "persuasive"`) writes an article from the project with nobody
   present: a Writer and a simulated Reader agree on a thesis, the Writer answers the Reader's
