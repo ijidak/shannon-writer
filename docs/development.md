@@ -44,6 +44,7 @@ SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_second_look_live.py -v -rs -s
 SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_order_recovery_live.py -v -rs -s
 SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_finalize_live.py -v -rs
 SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_review_live.py -v -rs -s
+SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_persuasive_live.py -v -rs -s   # a whole persuasive run on a tiny made-up project
 SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_default_models_exist.py -v -rs   # lists models; spends no tokens
 ```
 
