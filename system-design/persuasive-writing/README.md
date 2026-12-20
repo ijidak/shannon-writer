@@ -1,4 +1,4 @@
-# System design: writing types and the persuasive flow
+# System design: projects, writing types and the persuasive flow
 
 A companion to the [Shannon Ghostwriter specification](../README.md). The flow it describes is
 not built yet; this document is what the build will follow.
@@ -7,15 +7,20 @@ not built yet; this document is what the build will follow.
 
 **The Persuasive Writing Flow: An Adversarial Workflow for the Shannon Ghostwriter.
 Implementation-Independent Systems Design Specification** by Ayo Ijidakinro (December 20, 2026).
-27 pages. It is a draft until the author has read and accepted it.
+29 pages. It is a draft until the author has read and accepted it.
 
-It specifies two things.
+It specifies three things.
 
-1. **Writing types.** The user chooses a type for a run. The type decides which inputs the run
-   needs, which flow drafts the piece, and which later stages run. What the harness does today
-   (plan an outline, draft from it in one pass) becomes the type `Outlined`, and stays the default.
-2. **The `Persuasive` type**, the first new one. It applies the theory in
-   [`../../theory/persuasive-writing/`](../../theory/persuasive-writing/README.md). A human supplies
+1. **Projects.** A project is a corpus prepared in advance that holds every set of information a
+   run needs: for the persuasive type, the truths, the benefits and the reader personas. A run is
+   started by naming a project and a type, and then goes from start to finish with nobody present.
+   A run reads the project and never changes it.
+2. **Writing types.** The user chooses a type for a run. The type decides which sets of the
+   project the run needs, which flow drafts the piece, and which later stages run. What the
+   harness does today (plan an outline, draft from it in one pass) becomes the type `Outlined`,
+   and stays the default.
+3. **The `Persuasive` type**, the first new one. It applies the theory in
+   [`../../theory/persuasive-writing/`](../../theory/persuasive-writing/README.md). The project holds
    truths, benefits and reader personas, each persona with a soul document. A Writer and a
    simulated Reader first negotiate a thesis and the truths that prove it. The Writer then writes
    one segment at a time; after each, the Reader reports the first question that comes to mind and
@@ -37,6 +42,8 @@ behaviour and conformance checks) and does not choose a model, a language or a f
 | If you want | Go to |
 |---|---|
 | What changes in the existing harness, in one table | Section 1.3, Table 1 |
+| What a project is and what it must hold | Section 2.2 (PJ-1 to PJ-8, IN-1 to IN-4) and Section 4.1 |
+| Why a run can be left unattended, and the most requests it can make | Section 7, Proposition 3 |
 | What a writing type is and must provide | Section 2.2 (WT-1 to WT-7) and Section 5.1 |
 | The numbered requirements | Section 2.2 |
 | Every limit, with its name and default | Section 2.3, Table 3 |

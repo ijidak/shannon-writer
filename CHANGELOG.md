@@ -13,8 +13,10 @@ All notable changes to Shannon Writer are listed here, newest first. The format 
   guide a language model toward logical, cohesive writing, and is the theory for a persuasive
   writing flow that is planned and not built yet.
 - A draft design specification, "The Persuasive Writing Flow: An Adversarial Workflow for the
-  Shannon Ghostwriter", in `system-design/persuasive-writing/`. It specifies writing types (the
-  user's choice of type picks the drafting flow) and the persuasive flow as the first new type.
+  Shannon Ghostwriter", in `system-design/persuasive-writing/`. It specifies projects (a corpus
+  of truths, benefits and reader personas prepared in advance, so that a run can go unattended),
+  writing types (the user's choice of type picks the drafting flow) and the persuasive flow as the
+  first new type.
   Nothing in the program changes yet.
 - A walk-through of one real run, traced through the code pass by pass, with the numbers each
   step produced: `docs/walkthrough.md`.

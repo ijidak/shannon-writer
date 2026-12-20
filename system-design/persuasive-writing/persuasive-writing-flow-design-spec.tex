@@ -63,14 +63,13 @@
 
 \begin{abstract}
 The Shannon Ghostwriter~\cite{base} drafts every work the same way: it plans an outline of topics
-and writes the whole draft from it in one pass. This document specifies two additions. The first is
-the \emph{writing type}: the user chooses a type, and the type decides which inputs a run needs,
+and writes the whole draft from it in one pass. This document specifies three additions. The first is the
+\emph{project}: a corpus, prepared in advance, of everything a run needs, so that a run can go
+from start to finish with nobody present. The second is the \emph{writing type}: the user chooses a type, and the type decides which inputs a run needs,
 which flow drafts the work and which later stages run. What the harness does today becomes one
-type among several. The second is the first new type, \typ{Persuasive}, whose drafting flow
+type among several. The third is the first new type, \typ{Persuasive}, whose drafting flow
 applies the theory of~\cite{theory}: a better way to get logical, cohesive writing from a language
-model is to guide it with questions from a simulated reader. A human supplies statements they
-vouch for (the truths), benefits a reader might want, and reader personas, each described by a
-soul document. A Writer negotiates a thesis with a simulated Reader before any prose exists, then
+model is to guide it with questions from a simulated reader. A project holds statements a human vouches for (the truths), benefits a reader might want, and reader personas, each described by a soul document. A Writer negotiates a thesis with a simulated Reader before any prose exists, then
 writes the article one segment at a time. After each segment the Reader reports the first question
 that comes to mind and the Writer rules on it. The draft then passes through the existing editing
 loop and final draft, with a Reader verdict before and after. The specification defines the data,
@@ -85,8 +84,7 @@ does not choose a technology.
 
 The harness specified in~\cite{base}, called here the \emph{base specification}, has one way of
 producing a first draft. A Planner turns a brief into an outline of headings and key points, and a
-Drafter writes the whole work from the outline in a single pass. The editing loop then measures
-and reshuffles what the Drafter wrote. Two limits follow.
+Drafter writes the whole work from the outline in a single pass. The editing loop then measures and reshuffles what the Drafter wrote. Three limits follow.
 
 First, there is one flow for every kind of writing. A sales article, an essay and a report have
 different inputs and different ways of going wrong, and the harness has no place to say so.
@@ -97,11 +95,19 @@ in~\cite{theory} argues that a question from a simulated reader is a better guid
 the next paragraph is for, for whom, and at what point in the text. In persuasive writing the cost
 of the difference is high, because a reader who is left holding a doubt stops believing.
 
+Third, every run begins with a person writing a brief. What persuasion needs to know (what is
+true, what readers want, who the readers are) does not change from one article to the next. It
+should be prepared once, kept, and reused, so that articles can be produced with nobody in
+attendance.
+
 \subsection{What this document specifies}
 
 \begin{enumerate}
+\item \textbf{Projects} (Section~\ref{sec:types}, PJ-1 to PJ-8). A project is a stored corpus that
+holds every set of information a run needs. A run is started by naming a project and a type, and
+needs nothing else from a human.
 \item \textbf{Writing types} (Sections~\ref{sec:types} and~\ref{sec:runtype}). A run has one
-type. The type names the inputs the run needs, the \emph{drafting flow} that produces the draft,
+type. The type names the sets of a project the run needs, the \emph{drafting flow} that produces the draft,
 and the later stages that run on it. The behaviour of the base specification becomes the type
 \typ{Outlined}.
 \item \textbf{The \typ{Persuasive} type} (the rest of the document). Its drafting flow has four
@@ -147,6 +153,8 @@ thesis. It does not cover the following.
 \begin{itemize}
 \item It does not choose a language model, prompts, a programming language, file formats or
 storage.
+\item It does not specify how a project is written, edited or stored. It says what a project must
+hold when a run starts.
 \item It does not judge whether a truth is true. The human vouches for it.
 \item It does not measure persuasion of real people.
 \item It does not specify how a title or an introduction is crafted. The title is a plain
@@ -183,7 +191,7 @@ one unit for both.
 \toprule
 In the theory & In this specification\\
 \midrule
-Truths, benefit, promise, persona, soul document, thesis \cite[Section~4.1]{theory} & Definitions, Section~\ref{sec:defs}; inputs, Section~\ref{sec:inputs}\\
+Truths, benefit, promise, persona, soul document, thesis \cite[Section~4.1]{theory} & Definitions, Section~\ref{sec:defs}; the project, Section~\ref{sec:inputs}\\
 The chain of three links \cite[Section~4.2]{theory} & The two negotiations (NG) and the writing loop (WL)\\
 The reader as a function of what it has read \cite[Section~4.3]{theory} & The Reader component and RL-1 to RL-3\\
 Direction; logical and cohesive \cite[Section~4.4]{theory} & Every segment has a recorded purpose (WL-6); Proposition~\ref{prop:purpose}\\
@@ -201,9 +209,17 @@ Expected length and the sizing rule \cite[Section~7.3]{theory} & Sizing the star
 
 These definitions are normative.
 
+\begin{definition}[Project]
+A \emph{project} is a named corpus, prepared before a run, that holds every set of information a
+run needs in order to proceed without a human. For the \typ{Persuasive} type these are the truths,
+the benefits and the personas with their soul documents, with any default choices and parameter
+values. A project is \emph{complete} for a type when it holds every set that type requires and
+every item in those sets is valid.
+\end{definition}
+
 \begin{definition}[Writing type, drafting flow]
-A \emph{writing type} is a named set of rules for one kind of work. It fixes the inputs a run
-needs, the \emph{drafting flow} that turns those inputs into a draft, the information handed to
+A \emph{writing type} is a named set of rules for one kind of work. It fixes the sets of a project
+a run needs, the \emph{drafting flow} that turns those inputs into a draft, the information handed to
 the later stages, and which later stages run.
 \end{definition}
 
@@ -250,41 +266,64 @@ of the fixed questions of Table~\ref{tab:reader}.
 Each requirement is observable from the run record defined in Section~\ref{sec:interfaces}, and
 Section~\ref{sec:conformance} says how to check it.
 
-\paragraph{Writing types.}\label{sec:types}
+\paragraph{Projects.}\label{sec:types}
+\begin{reqs}
+\req{PJ-1} A type states which sets of a project it requires (WT-2). A run of a type that requires
+any \must{} name exactly one project, and \must{} take those inputs from that project and from
+nowhere else.
+\req{PJ-2} A project \must{} have an identifier and a name. Its content \must{} be held as sets,
+each of items of one kind, and every item \must{} have an identifier that is unique within its
+set. A project \may{} hold sets that a given type does not use.
+\req{PJ-3} Before the first request to any model, the project \must{} be checked for completeness
+against the type. A run on an incomplete project \must{} end as Rejected, naming the set or the
+item that failed.
+\req{PJ-4} \textbf{Unattended runs.} Given a project that is complete for its type, a run \must{}
+be able to go from start to result with no input from a human. A run \mustnot{} ask a human for
+anything a project can hold. The only question a run puts to a human is the pause (WL-10), and
+only when the run is attended.
+\req{PJ-5} A project \may{} hold defaults: the type, the choices of IN-4 and the parameters of
+Table~\ref{tab:params}. A value given when the run is started overrides the project's default,
+which overrides the default of Table~\ref{tab:params}.
+\req{PJ-6} A run \must{} use the project's content as it stood when the run started. A later change
+to the project \mustnot{} affect a run in progress. The record \must{} name the project and a
+version that identifies its content at the start, and \must{} hold the text of every item of the
+project that the run showed to a model.
+\req{PJ-7} A run \mustnot{} change the project. What a run learns about the project, such as a gap
+or a negotiation that failed, goes in the report for the human to act on.
+\req{PJ-8} A project \may{} be used by any number of runs, one after another or at the same time.
+\end{reqs}
+
+\paragraph{Writing types.}
 \begin{reqs}
 \req{WT-1} A run \must{} have exactly one writing type. The type \must{} be fixed before the first
 request to any model, \must{} be recorded, and \mustnot{} change during the run.
-\req{WT-2} A type \must{} define: its name; the inputs it requires and how each is validated; its
+\req{WT-2} A type \must{} define: its name; the sets of a project it requires and how each is validated; its
 drafting flow; the editing brief it hands over (WT-5); which later stages run and under what
 restrictions; and what it adds to the record and the report.
 \req{WT-3} The harness \must{} provide the type \typ{Outlined}, whose drafting flow is Planning
-followed by Initial draft as specified in~\cite{base}. A run for which the user chose no type
-\must{} be of type \typ{Outlined}. A run of type \typ{Outlined} \must{} conform to~\cite{base}
+followed by Initial draft as specified in~\cite{base}. It requires no project: its input is the brief of~\cite{base}. A run for which no type was chosen, when it was started or by a project's default, \must{} be of type \typ{Outlined}. A run of type \typ{Outlined} \must{} conform to~\cite{base}
 with no change.
-\req{WT-4} The inputs \must{} be validated against the type before the first request to any model.
-A run whose inputs fail \must{} end as Rejected, naming the input that failed.
+\req{WT-4} A type that requires no project \must{} have its own inputs validated before the first request to any model, and a run whose inputs fail \must{} end as Rejected, naming the input that failed.
 \req{WT-5} Every drafting flow \must{} end by handing over a draft and an \emph{editing brief}:
 the information Editing and Final draft need from a brief and an outline in~\cite{base}, namely
 the overall thought, the reader's goal, the form, a description of the reader, the sections and
 the key points.
 \req{WT-6} Types \must{} be independent. Adding or changing a type \mustnot{} change the behaviour
 of a run of any other type. A drafting flow \mustnot{} depend on another type's drafting flow.
-\req{WT-7} The harness \should{} be able to list the available types, each with its name, a
-description and the inputs it requires.
+\req{WT-7} The harness \should{} be able to list the available types, each with its name, a description and the sets of a project it requires.
 \end{reqs}
 
-\paragraph{Inputs of the \typ{Persuasive} type.}
+\paragraph{What a project holds for the \typ{Persuasive} type.}
 \begin{reqs}
-\req{IN-1} The run \must{} be given a set of truths $\T$ with $m \ge n_{min}$. Each truth has an
+\req{IN-1} The project \must{} hold a set of truths $\T$ with $m \ge n_{min}$. Each truth has an
 identifier that is stable for the run, one statement, and optionally a source. $\T$ \mustnot{}
 change during the run.
-\req{IN-2} The run \must{} be given at least one benefit, each with an identifier and a statement.
-\req{IN-3} The run \must{} be given at least one persona, each with an identifier, a name and a
+\req{IN-2} The project \must{} hold at least one benefit, each with an identifier and a statement.
+\req{IN-3} The project \must{} hold at least one persona, each with an identifier, a name and a
 non-empty soul document. A soul document \should{} say who the reader is, what they already
 believe, what they need, when they doubt a claim, and what settles such a doubt. The flow
 \mustnot{} require any structure inside a soul document.
-\req{IN-4} The human \may{} fix the benefit, the persona, the starting truth and the requested
-length $n^\ast$ for a run. The Writer \must{} choose whichever of the benefit and the persona was
+\req{IN-4} The benefit, the persona, the starting truth and the requested length $n^\ast$ \may{} be fixed for a run, by the project's defaults or when the run is started (PJ-5). The Writer \must{} choose whichever of the benefit and the persona was
 left open, and \must{} give its reason.
 \end{reqs}
 
@@ -307,8 +346,7 @@ human decisions and random draws, the Controller \must{} be deterministic.
 
 \paragraph{Negotiation.}
 \begin{reqs}
-\req{NG-1} Each start \must{} begin from one \emph{starting truth} $t^\ast$. Unless the human
-named it, $t^\ast$ \must{} be drawn uniformly at random from the truths not yet tried in this
+\req{NG-1} Each start \must{} begin from one \emph{starting truth} $t^\ast$. Unless it was fixed (IN-4), $t^\ast$ \must{} be drawn uniformly at random from the truths not yet tried in this
 run. The draw \must{} be recorded, so that the run can be repeated with the same starting truth.
 \req{NG-2} The Writer \must{} select the truths $S \ni t^\ast$ that best support $t^\ast$ for the
 chosen persona, and \must{} write a thesis $\theta$ which says that this reader can have the
@@ -357,7 +395,7 @@ part. The new order \must{} be recorded.
 human stops the run (WL-11).
 \req{WL-10} \textbf{The pause.} Each time the number of accepted questions $x$ reaches a multiple
 of $X_{max}$, the run \must{} pause and ask the human to choose: \emph{continue}, \emph{wrap up} or
-\emph{stop}. If no human can be asked, or none answers, the choice \must{} be \emph{wrap up}.
+\emph{stop}. A run is \emph{attended} if it was started with a human available to answer, and \emph{unattended} otherwise. In an unattended run, or when the human does not answer, the choice \must{} be \emph{wrap up}.
 \req{WL-11} After \emph{wrap up} the run \mustnot{} consult the Reader again; it \must{} write the
 planned parts that remain and go on to the ending. After \emph{stop} the run \must{} end at once:
 the draft so far is delivered as it stands, with the outcome Partial and no further stage.
@@ -432,7 +470,7 @@ entry and the actor.
 \req{RC-4} The record \must{} be sufficient for replay: from it alone, with no request to a model,
 the article and the outline at every step can be rebuilt.
 \req{RC-5} The record \must{} be kept when a run ends as Rejected, Partial or by a fault.
-\req{RC-6} The report of a run \must{} add to FD-5: the type; the persona, benefit, promise,
+\req{RC-6} The report of a run \must{} add to FD-5: the project and its version; the type; the persona, benefit, promise,
 thesis and starting truth; the negotiation exchange; every question with its ruling; the gaps; the
 value of $x$ and whether the pause was reached; both verdicts with their reasons; the truths per
 paragraph (HO-7); and every answer segment that, after Editing, no longer directly follows the
@@ -471,7 +509,7 @@ questions are expected to add. With the defaults, $8 \times 0.6 - 0.4 = 4.4$, so
 nothing else. No requirement stops the loop at a length. An implementation \should{} replace
 $\hat\alpha$ with the rate it observes in its own run records.
 
-The type is specified for runs with at least $n_{min}$ truths, one benefit and one persona. No
+The type is specified for projects with at least $n_{min}$ truths, one benefit and one persona. No
 upper limit is set on $m$ or on the length of a soul document.
 
 \subsection{Assumptions}
@@ -494,9 +532,9 @@ machine; the record lets a human check it.
 
 \section{Abstract System Architecture}\label{sec:arch}
 
-\subsection{Types in the harness}
+\subsection{Projects and types in the harness}
 
-Figure~\ref{fig:types} shows where a type acts. The type selects the drafting flow. Every drafting
+Figure~\ref{fig:types} shows where a project and a type act. The project supplies everything the run will need, and the type selects the drafting flow. Every drafting
 flow ends at the same hand-over, and the stages after it are shared.
 
 \begin{figure}[H]
@@ -506,7 +544,7 @@ flow ends at the same hand-over, and the stages after it are shared.
   data/.style={font=\small, align=center},
   mode/.style={font=\small\itshape, text=black!65},
   arr/.style={-Stealth, thick}]
-\node[data] (in) at (0,0) {Type and\\inputs};
+\node[data] (in) at (0,0) {Project\\and type};
 \node[box] (sel) at (2.9,0) {Select and\\validate};
 \node[box] (out) at (7.2,1.3) {Planner, Drafter};
 \node[box] (per) at (7.2,-1.3) {Setup, negotiation,\\writing loop, ending};
@@ -546,7 +584,7 @@ Writer & Chooses, proposes the thesis, rules on questions, writes every segment 
 Reader & Plays one persona; gives verdicts and first questions & Judging\\
 Controller & Runs the phases, validates every output, holds the outline, the article and the counters & Deterministic\\
 Recorder & Appends every turn to the record & Deterministic\\
-Human & Owns the truths, benefits and personas; decides at the pause & Outside the system\\
+Human & Prepares the project beforehand; decides at the pause if the run is attended & Outside the system\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -565,8 +603,9 @@ ignorance.
 
 \subsection{An end-to-end scenario}\label{sec:scenario}
 
-\emph{Informative.} A maker of cast-iron pans has written twenty-five truths about its pans, three
-benefits and two personas. The user starts a run of type \typ{Persuasive} and fixes the persona: a
+\emph{Informative.} A maker of cast-iron pans keeps a project: twenty-five truths about its pans,
+three benefits and two personas. A run of type \typ{Persuasive} is started on the project, with the
+persona fixed, and nobody attends it. The persona is a
 home cook who has thrown away two nonstick pans, cooks on induction, and distrusts anything that
 sounds like upkeep.
 
@@ -589,26 +628,25 @@ covers it. Six segments are written.
 convinced and would buy.
 
 \emph{Later stages.} The draft goes through Editing and Final draft unchanged
-from~\cite{base}. The Reader gives a second verdict on the final text. The user receives the
-article, a report that includes the gap, and the record of every turn.
+from~\cite{base}. The Reader gives a second verdict on the final text. When the maker next looks, there is the article, a report that includes the gap, and the record of every turn. The gap tells them which truth to add to the project before the next run.
 Section~\ref{sec:example} traces the same run.
 
 \section{Abstract Data and State Model}\label{sec:data}
 
-\subsection{Inputs}\label{sec:inputs}
+\subsection{The project}\label{sec:inputs}
 
 \begin{table}[H]
 \centering
-\caption{Inputs of a \typ{Persuasive} run.}\label{tab:inputs}
+\caption{What a project holds for a \typ{Persuasive} run.}\label{tab:inputs}
 \begin{tabular}{@{}lp{0.40\linewidth}p{0.30\linewidth}@{}}
 \toprule
-Input & Fields & Valid when\\
+Set or item & Fields & Valid when\\
 \midrule
 Truth & Identifier; statement; optional source & Statement non-empty; identifier unique\\
 Benefit & Identifier; statement & Statement non-empty\\
 Persona & Identifier; name; soul document & Soul document non-empty\\
-Choices & Optional benefit, persona, starting truth; optional $n^\ast$ & Each names an existing item; $n^\ast \ge 1$\\
-Parameters & Table~\ref{tab:params} & Each a positive integer; $0 \le \hat\alpha < 1$\\
+Defaults (optional) & Benefit, persona, starting truth; $n^\ast$ & Each names an existing item; $n^\ast \ge 1$\\
+Parameters (optional) & Table~\ref{tab:params} & Each a positive integer; $0 \le \hat\alpha < 1$\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -618,6 +656,7 @@ Parameters & Table~\ref{tab:params} & Each a positive integer; $0 \le \hat\alpha
 The Controller holds the following, and nothing else decides what happens next.
 
 \begin{itemize}
+\item \emph{The project}: its identifier, its version, and its content as it stood at the start.
 \item \emph{The selection}: the benefit $b$, the persona $p$ with its soul document $\sigma$, the
 promise $\pi$, and the set of starting truths already tried.
 \item \emph{The agreement}: the thesis $\theta$ and the selected truths $S$ in proving order, with
@@ -684,8 +723,8 @@ Figure~\ref{fig:states} gives the states of a \typ{Persuasive} run and the legal
 \node[st] (fv) at (3.2,-2.6) {Final\\verdict};
 \node[st, double] (done) at (0,-2.6) {Delivered};
 \draw[arr] (-1.6,0) -- (setup);
-\draw[arr] (setup) -- node[lab, above]{inputs\\valid} (th);
-\draw[arr] (setup.north) |- node[lab, pos=0.25, left]{inputs\\invalid} (rej.west);
+\draw[arr] (setup) -- node[lab, above, yshift=4mm]{project\\complete} (th);
+\draw[arr] (setup.north) |- node[lab, pos=0.25, left]{project\\incomplete} (rej.west);
 \draw[arr] (th) -- node[lab, above]{yes} (tr);
 \draw[arr] (th) -- node[lab, right]{starts\\used up} (rej);
 \draw[arr] (tr) -- node[lab, above]{yes} (wr);
@@ -735,16 +774,16 @@ Verdict & $\theta$, $\pi$, the whole text & Are you convinced, and would you act
 
 \subsection{A run under a type}\label{sec:runtype}
 
-\emph{Input:} a type and its inputs. \emph{Postcondition:} a result and a record, or Rejected.
+\emph{Input:} a project and a type. \emph{Postcondition:} a result and a record, or Rejected.
 Algorithm~\ref{alg:run} is the whole of what a type changes in the harness. Lines 1 to 3 are new.
 Lines 4 and 5 are the base specification.
 
 \begin{algorithm}[H]
 \caption{A run under a writing type (Controller)}\label{alg:run}
 \begin{algorithmic}[1]
-\Require type $\tau$ (default \typ{Outlined}); the inputs of $\tau$
+\Require type $\tau$ (given, else the project's default, else \typ{Outlined}); project $P$ if $\tau$ requires one
 \Ensure final text, report, record and outcome
-\State record $\tau$; validate the inputs against $\tau$ \Comment{invalid: Rejected (WT-4)}
+\State record $\tau$, $P$ and its version; check that $P$ is complete for $\tau$ \Comment{if not: Rejected (PJ-3)}
 \State $(\mathit{draft}, \mathit{brief}) \gets$ the drafting flow of $\tau$ \Comment{may end the run itself}
 \State hand over $\mathit{draft}$ and $\mathit{brief}$ (WT-5)
 \State run Editing and Final draft of~\cite{base}, under the restrictions of $\tau$
@@ -760,10 +799,9 @@ final verdict.
 
 \subsection{Setup}\label{sec:setup}
 
-\emph{Input:} the validated inputs. \emph{Postcondition:} a benefit, a persona and a promise are
-fixed and recorded.
+\emph{Input:} a project that is complete for the type. \emph{Postcondition:} a benefit, a persona and a promise are fixed and recorded.
 
-The Controller takes the benefit and the persona from the human's choices where they were given.
+The Controller takes the benefit and the persona from the values fixed for the run where there are any (IN-4).
 The Writer chooses whichever is open, seeing all benefits and all soul documents, and states its
 reason (IN-4). The Writer then words the benefit for the chosen persona. That wording is the
 promise $\pi$, and it does not change for the rest of the run.
@@ -782,11 +820,11 @@ they hold (NG-8).
 \begin{algorithm}[H]
 \caption{Negotiate a thesis and a starting outline}\label{alg:negotiate}
 \begin{algorithmic}[1]
-\Require $\T$; $b$; $\pi$; $\sigma$; limits $N_s$, $N_r$; optionally a starting truth named by the human
+\Require $\T$; $b$; $\pi$; $\sigma$; limits $N_s$, $N_r$; optionally a fixed starting truth
 \Ensure $(\theta, S)$ agreed with the Reader, or Rejected
 \For{$\mathit{start} = 1$ \textbf{to} $N_s$}
   \If{every truth has been tried} \textbf{break} \EndIf
-  \State $t^\ast \gets$ the truth the human named (first start only), else a random untried truth
+  \State $t^\ast \gets$ the fixed starting truth (first start only), else a random untried truth
   \State record the draw; mark $t^\ast$ tried
   \State Writer: select $S \ni t^\ast$ and write $\theta$ (NG-2)
   \State $\mathit{agreed} \gets \textbf{false}$
@@ -811,8 +849,7 @@ they hold (NG-8).
 \end{algorithm}
 
 Three points need stating. First, a start that fails in either negotiation is abandoned and the
-next start begins from a different truth; the limits $N_r$ and $N_s$ are separate. Second, a
-starting truth named by the human is used for the first start only, and later starts are drawn at
+next start begins from a different truth; the limits $N_r$ and $N_s$ are separate. Second, a fixed starting truth is used for the first start only, and later starts are drawn at
 random. Third, a failed negotiation is a result, not a fault. It tells the human that these
 truths may not be enough to carry this benefit to this reader, and the exchange shows where the
 Reader stopped believing.
@@ -838,7 +875,7 @@ stopped by the human.
       \State Writer: rule on $q$ by Table~\ref{tab:rulings}; Controller: validate and record
       \State apply the ruling to $O$, $A$, the gaps and $x$ (RU-3 to RU-7)
       \If{the ruling is \rul{Accept} \textbf{and} $x$ is a multiple of $X_{max}$}
-        \State pause; $d \gets$ the human's choice, or \emph{wrap up} if nobody answers (WL-10)
+        \State pause; $d \gets$ the human's choice if attended and answered, else \emph{wrap up} (WL-10)
         \If{$d$ is \emph{wrap up}} $\mathit{consulting} \gets \textbf{false}$ \EndIf
         \If{$d$ is \emph{stop}} \Return $A$, stopped \EndIf
       \EndIf
@@ -1017,7 +1054,7 @@ Ordering & The truths of $S$ in proving order\\
 Ruling & The question; one ruling of Table~\ref{tab:rulings}; the reason; and what the ruling needs: the earlier question (\rul{Strengthen}, \rul{Repeat}), the part to move (\rul{Planned}), or the new parts with their truths (\rul{Accept})\\
 Segment & The part written; the text, with a heading if the part has one; $\beta$\\
 Rewrite & The segment replaced; the new text; the new $\beta$; the cause (\rul{Strengthen} or a revision pass)\\
-Pause & The value of $x$; then the human's choice, or that nobody answered\\
+Pause & The value of $x$; whether the run is attended; the human's choice, or that there was none\\
 Editing brief & Table~\ref{tab:handover}\\
 Record entry & Sequence number; time; kind; actor; the message; the entries it refers to\\
 \bottomrule
@@ -1060,9 +1097,9 @@ appear.}\label{tab:entries}
 \toprule
 Entry & Written when\\
 \midrule
-Run start & The type, the parameters, which model plays each role, and the identifiers of the inputs are fixed\\
+Run start & The project and its version, the type, the parameters and which model plays each role are fixed\\
 Selection & The benefit, persona and promise are fixed\\
-Draw & A starting truth is drawn or taken from the human\\
+Draw & A starting truth is drawn, or taken as fixed\\
 Proposal, decision, ordering & The Writer proposes, revises, abandons or orders\\
 Reader request and answer & Every request of Table~\ref{tab:reader}, with its full content and its answer\\
 Agreement & Both negotiations have ended in \emph{yes}\\
@@ -1125,9 +1162,30 @@ remaining parts are written without consultation. While consulting there is one 
 segment written and one more at the end.
 \end{proof}
 
-With the defaults and $n_0 = 4$, an unattended run writes at most 24 body segments. A run with a
-human present is not bounded by this specification: a human may answer \emph{continue} at every
-pause. That is the design, not an oversight \cite[Section~8]{theory}.
+With the defaults and $n_0 = 4$, an unattended run writes at most 24 body segments. An attended run
+is not bounded by this specification: a human may answer \emph{continue} at every pause. That is
+the design, not an oversight \cite[Section~8]{theory}.
+
+\begin{proposition}[An unattended run ends]\label{prop:unattended}
+An unattended run on a complete project ends without any input from a human. Not counting
+retries, its drafting flow makes at most
+\begin{equation}\label{eq:bound}
+2 N_s N_r + (n_0 + g\,X_{max} + 1) + (N_v + 1)
+\end{equation}
+requests to the Reader, where $n_0 \le m$, and one more for the final verdict.
+\end{proposition}
+\begin{proof}
+The three terms are the negotiation (Proposition~\ref{prop:neg}), the consultations of an
+unattended writing loop (Proposition~\ref{prop:loop}) and the draft verdicts, of which there is
+one before each of at most $N_v$ revision passes and one after the last. Setup needs no human
+because every choice left open is made by the Writer or drawn by the Controller (IN-4, NG-1). The
+pause needs none because an unattended run takes \emph{wrap up} (WL-10). Editing and Final draft
+end by Proposition~1 of~\cite{base}. Every failure in Table~\ref{tab:faults} leads to an end state
+without a human.
+\end{proof}
+
+With the defaults and $n_0 = 5$ the bound is $18 + 26 + 3 = 47$ Reader requests, and 48 with the
+final verdict. This is the property that lets a project be prepared once and then left to run.
 
 \begin{proposition}[Stable context]\label{prop:prefix}
 During the writing loop, every question was asked on a text whose segments are, in the same
@@ -1166,15 +1224,13 @@ sentence's text and creates none (RS-5 of~\cite{base}). Stitching and humanizing
 (FD-2 of~\cite{base}). So no claim enters the text by any other path.
 \end{proof}
 
-\paragraph{What is not guaranteed.} Nothing guarantees that a negotiation succeeds, that a run with
-a human present ends, that the Reader is convinced, or that a person would be. Nothing guarantees
+\paragraph{What is not guaranteed.} Nothing guarantees that a negotiation succeeds, that an attended run ends, that the Reader is convinced, or that a person would be. Nothing guarantees
 that an answer still follows its question after Editing; the report says where it does not.
 Honesty is guaranteed only as far as the Writer's own account of what each segment rests on.
 
 \section{Failure and Recovery Semantics}\label{sec:failure}
 
-A \typ{Persuasive} run ends with one of the four outcomes of~\cite{base}. \emph{Rejected}: no
-article was produced, because the inputs were invalid, negotiation found no agreement, or a
+A \typ{Persuasive} run ends with one of the four outcomes of~\cite{base}. \emph{Rejected}: no article was produced, because the project was incomplete, negotiation found no agreement, or a
 request failed before any segment was written. \emph{Converged}, \emph{Bounded} and
 \emph{Partial} are as in~\cite{base} for a run that reached Editing, and a run is also Partial if
 a fault or a human \emph{stop} cut the drafting flow short. Three facts are reported beside the
@@ -1188,7 +1244,8 @@ was \emph{no}. A run with any of the three \mustnot{} be presented as free of th
 \toprule
 Fault or limit & Detected by & Behaviour\\
 \midrule
-An input is missing or invalid; $m < n_{min}$ & Controller, WT-4 & Rejected before any request, naming the input\\
+The project is incomplete for the type: a set is missing, an item is invalid, or $m < n_{min}$ & Controller, PJ-3 & Rejected before any request, naming the set or item\\
+The project is changed while a run is in progress & Not applicable & No effect: the run uses the content as it stood at the start (PJ-6)\\
 An output is not well formed & Controller, PI-1 & Treated as a failed request\\
 The Reader or the Writer does not answer during negotiation, after $T_{max}$ retries & Controller & Rejected, reason \emph{fault}; the exchange so far is kept\\
 No agreement after $N_s$ starts & Controller, NG-7 & Rejected, reason \emph{no agreement}; the exchange is kept\\
@@ -1197,7 +1254,7 @@ The Writer fails to rule, after retries & Controller & The question is recorded 
 The Writer fails to write a segment or the conclusion, after retries & Controller & Stop writing; hand over the draft as it stands; Partial\\
 A fundamental question has no answer in $\T$ & Writer, RU-7 & \rul{Gap}: recorded and reported; the run carries on. Not a fault\\
 A question returns & Writer, RU-2 & \rul{Strengthen} once, then \rul{Repeat}. Not a fault\\
-$x$ reaches a multiple of $X_{max}$ & Controller, WL-10 & Pause; with nobody to answer, wrap up and report it\\
+$x$ reaches a multiple of $X_{max}$ & Controller, WL-10 & Pause; in an unattended run, or with no answer, wrap up and report it\\
 The draft verdict is \emph{no} after $N_v$ passes & Controller, EN-6 & Proceed to hand-over; report the verdict and its reasons\\
 The Reader fails at a verdict, after retries & Controller & Record the verdict as missing; proceed; report it\\
 Fewer than three body paragraphs at hand-over & Editing & As in~\cite{base}: the split and merge steps are skipped\\
@@ -1219,14 +1276,16 @@ from the first step that has no entry.
 A run conforms if its record passes the checks of Table~\ref{tab:conf}. Every check can be made
 from the record alone, without a request to a model.
 
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering
 \caption{Requirements and the observation that checks each.}\label{tab:conf}
 \begin{tabular}{@{}p{0.18\linewidth}p{0.75\linewidth}@{}}
 \toprule
 Requirements & Check on the run record\\
 \midrule
-WT-1, WT-4 & The first entry names the type; no request to a model precedes the validation of the inputs\\
+PJ-1, PJ-3, WT-1 & The first entry names the project, its version and the type; no request to a model precedes the completeness check\\
+PJ-4 & In an unattended run no entry records a question to a human; in an attended run the only such entries are pauses\\
+PJ-6, PJ-7 & Every truth, benefit and soul document that appears in a request is in the recorded content of the project; no entry records a change to the project\\
 WT-3, WT-6 & The record of an \typ{Outlined} run passes the checks of~\cite{base} and contains no entry of Table~\ref{tab:entries} other than run start and run end\\
 RL-1, RL-2 & Every Reader request holds exactly the content of its kind; none holds an outline, an earlier question, a ruling or an earlier answer\\
 RL-5, RC-4 & Replay: applying the recorded outputs, human choices and draws to the Controller rebuilds the recorded outline and article at every step\\
@@ -1298,7 +1357,7 @@ can add a truth about it or accept that this reader is left with the question.
 draft verdict is \emph{yes} at the first request, so no revision pass is made. After Editing and
 Final draft the final verdict is recorded.
 
-\emph{A run that fails.} Suppose instead the human fixes the benefit \emph{cook without any fat}.
+\emph{A run that fails.} Suppose instead the run is started with the benefit fixed as \emph{cook without any fat}.
 No truth says cast iron needs no fat, and several say seasoning is oil. Each start ends in case
 (c) of NG-4, or runs out of rounds. After three starts the run ends as Rejected with the reason
 \emph{no agreement}. The record holds three theses and the Reader's reasons against each, which is
@@ -1341,6 +1400,9 @@ about 4,500 words, which is small beside the scoring requests of Editing
 \emph{Informative.} Each of these is excluded by a requirement, and each is a natural shortcut.
 
 \begin{itemize}
+\item Asking the person who started the run for a persona, a benefit or a missing fact part-way
+through (PJ-4).
+\item Adding a truth to the project when a gap is found (PJ-7).
 \item Showing the Reader the outline or the truths during writing, ``so its questions are better
 informed'' (RL-1).
 \item Keeping the Reader in one continuing conversation, so that it remembers its questions
@@ -1362,6 +1424,14 @@ last one written (WL-4).
 This section is informative.
 
 \subsection{Why this design}
+
+\paragraph{A project, not a prompt.} The alternative was to ask for the truths, the benefits and
+the personas at the start of each run, as the base harness asks for a brief. That puts a person in
+front of every article. The material is the same from one article to the next, and the flow already
+supplies the variety: a different starting truth, benefit or persona gives a different article from
+the same corpus. So the corpus is prepared once as a project, a run reads it and never writes to
+it, and everything else is made to work with nobody present. What a run learns that the project
+lacks comes back as a report, and the human decides whether to change the project.
 
 \paragraph{A type is a whole flow, not a setting.} The alternative was a flag on the existing
 brief that changes how the Drafter is prompted. A flag cannot carry what differs here: the inputs
@@ -1402,22 +1472,19 @@ required here.
 the Writer recognizing a question it has seen.
 \item \textbf{Editing does not know about questions.} The reshuffle may move an answer away from
 its question. Whether Editing should be told which segment answers which question is open.
-\item \textbf{The worked example is not yet backed by a full sample set.} A set of made-up
-personas, benefits and truths for the same subject is planned, and the example should be redrawn
-from it.
+\item \textbf{The worked example is not yet backed by a sample project.} A made-up project for the same subject is planned, and the example should be redrawn from it.
 \end{itemize}
 
 The following choices were made in writing this specification and are open to the author's
-revision: a human \emph{stop} at the pause ends the run with no further stage (WL-11); the
-conclusion is fixed in last place during Editing (HO-4); a named starting truth applies to the
-first start only; headings are optional and travel with their paragraph (WL-7); the Writer may
+revision: a run reads a snapshot of the project and never changes it (PJ-6, PJ-7); a value given at the start of a run overrides the project's default (PJ-5); a human \emph{stop} at the pause ends the run with no further stage (WL-11); the
+conclusion is fixed in last place during Editing (HO-4); a fixed starting truth applies to the first start only; headings are optional and travel with their paragraph (WL-7); the Writer may
 reorder the planned parts after an \rul{Accept}, as the concept allows, at the cost noted under
 Proposition~\ref{prop:purpose} (WL-8); a Reader fault during writing ends consultation and not the
 run; and the defaults $n^\ast = 8$ and $\hat\alpha = 0.4$.
 
 \subsection{Summary}
 
-A writing type decides how a draft comes to exist and hands it to stages every type shares. The
+A project holds everything a run needs, so that a run can be left to finish on its own. A writing type decides how a draft comes to exist and hands it to stages every type shares. The
 \typ{Persuasive} type drafts by negotiation and question: a Writer agrees a thesis and a proof
 with a simulated Reader, then writes one segment at a time, each for a purpose the Reader set,
 each resting on truths a human vouched for. The run always leaves a record from which every turn
