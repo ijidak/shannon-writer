@@ -15,6 +15,13 @@ Shannon Writer is a Python program (`shannon`) that implements the design specif
 - **Each task gets its own branch and its own git worktree.** Its author commits there and does
   not merge. A reviewer checks the branch, merges it into `main` and pushes. There are no pull
   requests.
+- **Link every roadmap into `roadmaps/`.** Roadmaps for this repo are kept outside it, one folder
+  each, at `~/roadmaps/shannon-writer/<date>-<name>/roadmap.html`. Whenever you create a roadmap
+  for shannon-writer, or work on one that has no link yet, add a symlink to its `roadmap.html` in
+  the `roadmaps/` folder at the root of the main checkout, named after the roadmap's folder:
+  `ln -s ~/roadmaps/shannon-writer/<date>-<name>/roadmap.html roadmaps/<date>-<name>.html`.
+  Create `roadmaps/` if it is missing. It is git-ignored, so the links exist only on the author's
+  machine: put them in the main checkout, not in a task worktree that is removed when the task ends.
 - **Tests never call a real model or the network.** Use the fake clients. A live test must skip
   itself when no key is set.
 - **Never commit, print or log an API key.** Never write the user's text to a log at the default
@@ -45,3 +52,5 @@ uv run shannon --help
   documentation behind the README. `install.sh` is the installer for people without uv or pipx;
   `scripts/` holds the wheel check and the install smoke test that CI uses.
 - `system-design/` and `theory/` are the two papers.
+- `roadmaps/` holds symlinks to the roadmaps for this repo. It is git-ignored and exists only on
+  the author's machine.

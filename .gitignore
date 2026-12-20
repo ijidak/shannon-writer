@@ -32,3 +32,6 @@ credentials.json
 
 # A symlink to the author's private tutorials folder, which exists only on their machine
 tutorials-my-academic-writing-workflow
+
+# Symlinks to the author's roadmaps, which are kept outside this repo and exist only on their machine
+/roadmaps/
