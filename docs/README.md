@@ -22,7 +22,7 @@ pages hold the detail behind it, and the material for people who work on the cod
 |---|---|
 | [`development.md`](development.md) | Setting up, running the tests and the linter, the live tests, testing an install safely, the CI jobs, and making a release |
 | [`walkthrough.md`](walkthrough.md) | One real run traced from the brief to the final text: which code did each step, and the numbers it produced |
-| [`components.md`](components.md) | How each component works: the Restructurer, the Controller, the planner and interview, the measure stage, the drafter, stitcher and humanizer |
+| [`components.md`](components.md) | How each component works: the Restructurer, the Controller, the planner and interview, the measure stage, the drafter, stitcher and humanizer, and the persuasive flow's Reader and Writer |
 | [`python-api.md`](python-api.md) | Using the data model, the Segmenter, the writing-model clients and the scoring model from Python |
 | [`run-record.md`](run-record.md) | The record of a persuasive run: the file, every entry kind with its actor and data, and how to write and read it |
 | [`../architecture/Architecture.md`](../architecture/Architecture.md) | How the program is built, with a diagram of the components and the flow of a run |

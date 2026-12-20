@@ -348,3 +348,81 @@ SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_finalize_live.py -v -rs
 ```
 
 ADR [0013](../architecture/adrs/0013-drafter-stitcher-humanizer.md) records the choices.
+
+## The persuasive flow's Reader and Writer
+
+The persuasive writing type (being built; the design is
+[`system-design/persuasive-writing/`](../system-design/persuasive-writing/persuasive-writing-flow-design-spec.pdf))
+uses two models: a Writer, which proposes, rules and writes, and a simulated Reader, which plays
+one persona. The code is `shannon_writer/persuasive/reader.py` and
+`shannon_writer/persuasive/writer_role.py`. Both write to the run's record
+([`run-record.md`](run-record.md)).
+
+### The Reader
+
+```python
+from shannon_writer.persuasive import Reader, ReaderFault, RecordWriter
+
+with RecordWriter(run_folder / "record.jsonl") as record:
+    reader = Reader(components.reader, persona.soul_document, record, retries=parameters.t_max)
+    reply = reader.thesis(thesis, promise)                 # ReaderVerdict: yes, or no + reasons
+    reply = reader.truths(thesis, promise, truths_in_order) # ReaderVerdict
+    reply = reader.question(thesis, promise, article_so_far) # ReaderQuestion: one, or None
+    reply = reader.verdict(thesis, promise, whole_text)     # ReaderVerdict
+    reply.answer, reply.request_seq, reply.answer_seq, reply.attempts
+```
+
+- **What it is shown.** Each request is a new conversation with one user message: the soul
+  document and the content Table 6 gives for its kind, each in a marked block
+  (`<soul_document>`, `<thesis>`, `<promise>`, and `<truths>`, `<article_so_far>` or
+  `<whole_text>`), and nothing else (RL-1). Never the outline, another truth, the benefits,
+  another persona, an earlier question, a ruling or an earlier answer, and nothing carries over
+  from one request to the next (RL-2). A truth is shown as its statement and its source, without
+  its identifier. `reader_prompt(request)` builds the exact prompt, and
+  `tests/test_persuasive_reader.py` checks the text sent for every kind.
+- **Malformed replies.** A *no* without reasons, more than one question, or a reply that is not
+  JSON is a failed request (PI-1). It is sent again exactly as before, in a new conversation, up
+  to `t_max` times (default 2); the Reader is not shown the reply it gave. Each failed attempt
+  that is tried again adds a `retry` entry. When the tries run out, one `fault` entry is written
+  and `ReaderFault` is raised; the run decides what to do (Table 11 of the specification).
+- **The record.** A `reader_request` entry is written before the request is sent and a
+  `reader_answer` entry, referring to it, after it.
+
+### The Writer
+
+```python
+from shannon_writer.persuasive import Proposal, WriterRole
+
+writer = WriterRole(components.persuasive_writer, record, retries=parameters.t_max)
+proposal = writer.ask(
+    "proposal",                              # the step, as the record names it
+    "writer-propose.md",                     # the request's prompt file
+    {"truths": truths, "soul_document": soul},  # each entry becomes a marked block
+    schema,                                  # the JSON schema of the reply
+    Proposal.from_dict,                      # checks the reply; BadReply or MessageError = unusable
+)
+record.append("proposal", "writer", proposal, refs=[draw_seq])   # the caller records the result
+```
+
+The Writer may be shown everything the run holds (RL-3); what goes in the payload is the
+caller's choice. An unusable reply is asked for again with the reply and the reason, up to
+`t_max` times, each retry recorded; then one `fault` entry and `WriterRoleFault`. A failure of
+the model itself (after the client's own retries of rate limits and network errors) is a fault at
+once. ADR [0024](../architecture/adrs/0024-reader-and-writer-roles.md) records the choices.
+
+- **The prompts** are files in `src/shannon_writer/persuasive/prompts/`: the Reader's `reader.md`
+  (who to be, and that material is data) followed by one file per kind, `reader-thesis.md`,
+  `reader-truths.md`, `reader-question.md` and `reader-verdict.md` (the question and the form of
+  the reply); and the Writer's `writer.md` (its role, the honesty rule, and that material is
+  data), which opens every request to the Writer before the request's own file. Edit them there,
+  or pass `prompts_dir=` to use edited copies from another folder.
+- **Fakes for tests.** `shannon_writer.persuasive.fakes` has `FakeReader` and `FakeWriterRole`:
+  the real classes over a scripted `FakeWriter`, so a test goes through the same prompts, checks,
+  retries and record entries. Script a Reader with `ReaderVerdict` and `ReaderQuestion` objects,
+  the Writer with JSON values, and either with `BAD_REPLY` for a failed attempt.
+
+A live check sends one question request to a real model playing the Reader (off by default):
+
+```bash
+SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_reader_live.py -v -rs
+```
