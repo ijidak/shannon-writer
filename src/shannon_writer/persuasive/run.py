@@ -87,6 +87,7 @@ from shannon_writer.persuasive.report import (
     build_report,
     render_report,
 )
+from shannon_writer.persuasive.stages import stage_of
 from shannon_writer.persuasive.state import RunState, render_article
 from shannon_writer.persuasive.writer_role import WriterRole
 from shannon_writer.projects import check_complete, load_project
@@ -122,6 +123,12 @@ PAUSE_QUESTION = (
     "The Reader has asked {x} questions the Writer accepted. Continue, wrap up or stop? "
     "(continue / wrap up / stop)"
 )
+HARNESS_PAUSE_QUESTION = (
+    "{x} reader questions have been accepted so far. Continue, wrap up or stop?"
+)
+"""What the harness asks at the pause, through the session's own way of asking a question."""
+PAUSE_ANSWERS = "Please answer continue, wrap up or stop."
+NO_PAUSE_ANSWER = "No answer was given, so the run wraps up."
 BRIEF_IGNORED = (
     "--brief and --yes do not apply to --type persuasive: it writes from the project's truths, "
     "benefits and personas, and asks nothing unless --attended is given."
@@ -226,6 +233,7 @@ def run_persuasive(
     should_cancel: Callable[[], bool] | None = None,
     say: Callable[[str], None] = _quiet,
     seed: int | None = None,
+    on_stage: Callable[[str], None] | None = None,
 ) -> PersuasiveRun:
     """Run the persuasive flow on the project in ``root``. See the module docstring.
 
@@ -235,7 +243,9 @@ def run_persuasive(
     run attended: it is asked at each pause and returns ``continue``, ``wrap up`` or ``stop``,
     or ``None`` for no answer; leave it out for an unattended run. ``should_cancel`` is asked
     between steps. ``say`` gets one line of progress per step. ``seed`` seeds every random draw
-    of the run and is recorded in ``run_start``; by default one is drawn.
+    of the run and is recorded in ``run_start``; by default one is drawn. ``on_stage`` gets the
+    name of the run's stage (a state of Figure 2: ``stages.STAGES``) each time it changes; it is
+    worked out from the same record entries the progress lines come from.
     """
     options = options or RunOptions()
     cancelled = should_cancel or _never
@@ -266,7 +276,7 @@ def run_persuasive(
     try:
         for note in components.persuasive_notes:
             say(note)
-        record = _WatchedRecord(run_folder / RECORD_FILE, say)
+        record = _WatchedRecord(run_folder / RECORD_FILE, say, on_stage)
         try:
             return _Run(
                 paths,
@@ -381,6 +391,7 @@ class _Run:
         self.handed: HandoverResult | None = None
         self.final: FinalVerdict | None = None
         self.problems: tuple[str, ...] = ()
+        record.state_of = lambda: self.state
 
     # ------------------------------------------------------------------ the steps
 
@@ -662,9 +673,19 @@ class _WatchedRecord(RecordWriter):
     segment written, the pause, the verdicts. It says nothing of the project's text or the
     article."""
 
-    def __init__(self, path: Path, say: Callable[[str], None]) -> None:
+    def __init__(
+        self,
+        path: Path,
+        say: Callable[[str], None],
+        on_stage: Callable[[str], None] | None = None,
+    ) -> None:
         super().__init__(path)
         self._say = say
+        self._on_stage = on_stage
+        self._stage: str | None = None
+        self._final_verdict_asked = False
+        self.state_of: Callable[[], RunState | None] = lambda: None
+        """Where the run's state is (set by the run once it exists), for the stage."""
         self._requests: dict[int, str] = {}
         self._start = 0
         self._rounds = {"thesis": 0, "truths": 0}
@@ -676,6 +697,8 @@ class _WatchedRecord(RecordWriter):
 
     def append(self, kind: Any, actor: Any, data: Any, refs: Any = ()) -> int:
         seq = super().append(kind, actor, data, refs)
+        entry: EntryKind | None = None
+        content: Mapping[str, Any] = {}
         try:
             entry = EntryKind(kind)
             content = data.to_dict() if hasattr(data, "to_dict") else dict(data)
@@ -684,7 +707,31 @@ class _WatchedRecord(RecordWriter):
             line = None
         if line:
             self._say(line)
+        self._stage_after(entry, content)
         return seq
+
+    def _stage_after(self, kind: EntryKind | None, data: Mapping[str, Any]) -> None:
+        """Tell ``on_stage`` the run's stage if this entry changed it. The stage is the run's
+        state, read now that the entry is written."""
+        if self._on_stage is None:
+            return
+        try:
+            if (
+                kind is EntryKind.READER_REQUEST
+                and data.get("kind") == ReaderRequestKind.VERDICT.value
+                and self._handed_over
+            ):
+                self._final_verdict_asked = True
+            state = self.state_of()
+            stage = stage_of(
+                None if state is None else state.phase,
+                final_verdict_asked=self._final_verdict_asked,
+            )
+            if stage != self._stage:
+                self._stage = stage
+                self._on_stage(stage)
+        except Exception:  # progress must never break the run
+            return
 
     def _line(self, seq: int, kind: EntryKind, data: Mapping[str, Any], refs: tuple[int, ...]):
         if kind is EntryKind.SELECTION:
@@ -821,6 +868,67 @@ def pause_asker(
     return ask
 
 
+def session_pause_asker(session: Any, tries: int = 3) -> Callable[[int], PauseChoice | None]:
+    """The question at the pause in the harness: asked through the session
+    (``Session.ask_and_wait``), which shows it on the screen and takes the next line typed as
+    the answer. An answer that is not one of the three is asked again, up to ``tries`` times.
+    No answer, or the question cancelled with Ctrl-C, is ``None``, and the run wraps up."""
+
+    def ask(x: int) -> PauseChoice | None:
+        for _ in range(tries):
+            answer = session.ask_and_wait(HARNESS_PAUSE_QUESTION.format(x=x))
+            if answer is None:
+                break
+            choice = parse_pause_answer(answer)
+            if choice is not None:
+                return choice
+            session.output.write(PAUSE_ANSWERS)
+        session.output.write(NO_PAUSE_ANSWER)
+        return None
+
+    return ask
+
+
+def preview_lines(
+    content: ProjectContent, fixed: Defaults, parameters: PersuasiveParameters, attended: bool
+) -> list[str]:
+    """What the harness shows before a run starts: what is fixed for it and what the Writer will
+    choose (IN-4), and how the pause will go."""
+    lines = [
+        f"The project {content.name} has {len(content.truths)} truths, "
+        f"{len(content.benefits)} benefits and {len(content.personas)} personas."
+    ]
+    fixed_for_run = {
+        "persona": fixed.persona,
+        "benefit": fixed.benefit,
+        "starting truth": fixed.starting_truth,
+    }
+    set_already = [f"{name} {value}" for name, value in fixed_for_run.items() if value]
+    set_already.append(f"length {parameters.length} segments")
+    lines.append(f"Fixed for this run: {', '.join(set_already)}.")
+    open_choices = {
+        "persona": "the Writer will choose it and say why",
+        "benefit": "the Writer will choose it and say why",
+        "starting truth": "it will be drawn at random",
+    }
+    left = [f"the {name}: {how}" for name, how in open_choices.items() if not fixed_for_run[name]]
+    if left:
+        lines.append(f"Left open: {'; '.join(left)}.")
+    else:
+        lines.append("The persona, the benefit and the starting truth are all fixed.")
+    if attended:
+        lines.append(
+            f"You will be asked at every {parameters.pause_every} accepted questions whether to "
+            "continue, wrap up or stop. Ctrl-C stops the run and keeps its record."
+        )
+    else:
+        lines.append(
+            f"Nobody can be asked at the pause (every {parameters.pause_every} accepted "
+            "questions), so the run wraps up there."
+        )
+    return lines
+
+
 def add_options(adder: OptionAdder) -> None:
     adder.add_argument(
         "--persona",
@@ -895,26 +1003,69 @@ def run(context: RunContext) -> Outcome | None:
         length=given.get("length"),
     )
     ask_pause = None
-    if given.get("attended"):
+    if given.get("attended"):  # shannon run --attended: ask on standard input
         read_line = getattr(session, "read_line", None) or input
         ask_pause = pause_asker(out.write, read_line)
+    elif _in_the_harness(session):  # a run started from the screen is attended (WL-10)
+        ask_pause = session_pause_asker(session)
+    if _in_the_harness(session):
+        for line in _preview(session, run_options, settings, ask_pause is not None):
+            out.write(line)
 
     def work() -> Outcome | None:
-        result = run_persuasive(
-            session.project.root,
-            settings,
-            options=run_options,
-            make_components=_session_factory(session),
-            ask_pause=ask_pause,
-            should_cancel=context.cancel.is_set,
-            say=out.write,
-        )
+        try:
+            result = run_persuasive(
+                session.project.root,
+                settings,
+                options=run_options,
+                make_components=_session_factory(session),
+                ask_pause=ask_pause,
+                should_cancel=context.cancel.is_set,
+                say=out.write,
+                on_stage=session.set_stage,
+            )
+        finally:
+            session.set_stage(None)
         if result.outcome is None:
             session.writing.exit_code = NO_RUN_EXIT_CODE
+        else:
+            session.set_state(_state_after(result.outcome, context.cancel.is_set()))
         return result.outcome
 
     context.start_work(work)
     return None
+
+
+def _in_the_harness(session: Any) -> bool:
+    """Whether the person is at the screen: ``shannon run`` is not interactive, and reads its
+    answers from ``read_line``."""
+    return bool(session.interactive) and getattr(session, "read_line", None) is None
+
+
+def _state_after(outcome: Outcome, cancelled: bool) -> Any:
+    from shannon_writer.tui.session import RunState as SessionState
+
+    if cancelled:
+        return SessionState.READY
+    return SessionState.REJECTED if outcome is Outcome.REJECTED else SessionState.DELIVERED
+
+
+def _preview(session: Any, options: RunOptions, settings: Settings, attended: bool) -> list[str]:
+    """The lines shown before a run starts in the harness. A project that does not load, or
+    limits that are not usable, give none: the run says what is wrong."""
+    try:
+        content = load_project(session.project.root)
+        fixed = fixed_choices(
+            content,
+            benefit=options.benefit,
+            persona=options.persona,
+            starting_truth=options.truth,
+            length=options.length,
+        )
+        parameters = _parameters(content, options, settings)
+    except (_NoRun, NotADirectoryError):
+        return []
+    return preview_lines(content, fixed, parameters, attended)
 
 
 def _session_factory(session: Any) -> Callable[[Settings, Path], Components] | None:

@@ -27,6 +27,7 @@ COMMANDS: tuple[tuple[str, str], ...] = (
     ("types", "list the writing types, what each does and what it needs"),
     ("check", "verify a finished run against the specification"),
     ("project", "check, show or start a project's truths, benefits and personas"),
+    ("record", "print the record of a persuasive run, one turn to a line"),
 )
 
 
@@ -80,6 +81,10 @@ def build_parser() -> argparse.ArgumentParser:
             from shannon_writer.writing_types import commands as types_commands
 
             types_commands.configure_parser(command_parser)
+        elif name == "record":
+            from shannon_writer.persuasive import show
+
+            show.configure_parser(command_parser)
     return parser
 
 
@@ -107,6 +112,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         from shannon_writer.writing_types import commands as types_commands
 
         return types_commands.run(args)
+    if args.command == "record":
+        from shannon_writer.persuasive import show
+
+        return show.run(args)
     if args.command is None:
         from shannon_writer.tui.app import is_interactive, start
 

@@ -14,6 +14,12 @@ Two things a handler can do besides writing to the Output:
   ``shannon run``) the work runs in another thread, so the thread that reads input stays free
   to notice Ctrl-C; it waits with :meth:`Session.wait`. Without it the work runs at once, in
   the caller's thread, which is what tests want.
+
+A third thing is for long work that has to ask in the middle of its work, as the pause of a
+persuasive run does: :meth:`Session.ask_and_wait`. The work, in its own thread, shows the
+question with ``ask`` and waits; the thread that reads input hands the next line to it, even
+though work is running (the screen reads that line instead of waiting). Ctrl-C at such a
+question cancels the question only, and the work goes on without an answer.
 """
 
 from __future__ import annotations
@@ -41,6 +47,7 @@ BUSY = "Still working. Press Ctrl-C to stop it."
 STOPPING = "Stopping after the current step. What was done so far is kept."
 PROMPT = "> "
 QUESTION_PROMPT = "? "
+WAIT_STEP = 0.1  # seconds between looks, while work waits for an answer
 
 # Gets the Session and the line the user typed (the whole line, which may span several lines).
 TextHandler = Callable[["Session", str], None]
@@ -94,6 +101,21 @@ class Question:
 
     prompt: str
     on_answer: AnswerHandler
+    waiter: _Waiter | None = None
+    """Set when long work is waiting for the answer (``ask_and_wait``): the answer is then taken
+    while the work runs, and Ctrl-C cancels the question."""
+
+
+class _Waiter:
+    """Where long work waits for the answer to its question."""
+
+    def __init__(self) -> None:
+        self.done = threading.Event()
+        self.answer: str | None = None
+
+    def give(self, answer: str | None) -> None:
+        self.answer = answer
+        self.done.set()
 
 
 def _describe_piece(session: Session, text: str) -> None:
@@ -159,6 +181,9 @@ class Session:
         self.type_options: dict[str, Any] = dict(type_options or {})
         self.read_line = read_line
         self.state = RunState.READY
+        self.stage: str | None = None
+        """What the status line shows in place of ``state`` while a run of a type that has
+        stages of its own goes on (the persuasive type's, Figure 2); ``None`` otherwise."""
         self.finished = False
         # Set by cancel(); long-running work checks it and stops. Cleared before each input.
         self.cancel_requested = threading.Event()
@@ -179,8 +204,13 @@ class Session:
         m = self.models
         return (
             f"{self.project.name} | writers: {m.writers_label} | scorer: {m.scorer_label}"
-            f" | {self.state.value}"
+            f" | {self.state_label}"
         )
+
+    @property
+    def state_label(self) -> str:
+        """The state of the run as the status line and ``/status`` show it."""
+        return self.stage if self.stage is not None else self.state.value
 
     def command_summaries(self) -> list[tuple[str, str]]:
         """``("/name", description)`` for every command, for completion and /help."""
@@ -201,7 +231,7 @@ class Session:
         in another thread, input is refused with a line saying so.
         """
         if self.busy:
-            self.output.write(BUSY)
+            self._handle_while_busy(line)
             return
         self.cancel_requested.clear()
         text = line.strip()
@@ -216,6 +246,19 @@ class Session:
             question.on_answer(self, line)
         elif text:
             self.text_handler(self, line)
+
+    def _handle_while_busy(self, line: str) -> None:
+        """Work is running. A line is refused, unless the work is waiting for an answer to its
+        question (``ask_and_wait``): then it is the answer, and a slash command shows the
+        question again."""
+        question = self.question
+        if question is None or question.waiter is None:
+            self.output.write(BUSY)
+        elif line.strip().startswith("/"):
+            self.output.write(question.prompt)
+        else:
+            self.question = None
+            question.on_answer(self, line)
 
     def run_command(self, name: str, args: str = "") -> None:
         command = self.registry.get(name)
@@ -232,6 +275,8 @@ class Session:
         Work in another thread stops between steps (it checks ``cancel_requested``), and what
         it has written stays in place.
         """
+        if self.cancel_question():  # the work was waiting for an answer: cancel that, not the run
+            return
         first = not self.cancel_requested.is_set()
         self.cancel_requested.set()
         if not self.busy:
@@ -242,6 +287,10 @@ class Session:
     def set_state(self, state: RunState) -> None:
         self.state = state
 
+    def set_stage(self, stage: str | None) -> None:
+        """Show ``stage`` on the status line in place of the state; ``None`` goes back to it."""
+        self.stage = stage
+
     # Follow-up questions ---------------------------------------------------------------------
 
     def ask(self, prompt: str, on_answer: AnswerHandler) -> None:
@@ -251,6 +300,33 @@ class Session:
         """
         self.question = Question(prompt, on_answer)
         self.output.write(prompt)
+
+    def ask_and_wait(self, prompt: str) -> str | None:
+        """Called by long work: ``ask`` ``prompt`` and wait for the answer.
+
+        Returns the line the person typed, or ``None`` when the question was cancelled (Ctrl-C
+        at it, or the session closed) so that there is no answer. Without a thread of its own
+        for the work (``threaded=False``) nobody could answer, so it returns ``None`` at once.
+        """
+        if not self.threaded:
+            return None
+        waiter = _Waiter()
+        self.question = Question(prompt, lambda _session, text: waiter.give(text), waiter)
+        self.output.write(prompt)
+        while not waiter.done.wait(WAIT_STEP):
+            if self.finished:
+                self.cancel_question()
+        return waiter.answer
+
+    def cancel_question(self) -> bool:
+        """Cancel the question long work is waiting on, so that it goes on with no answer.
+        Returns whether there was one."""
+        question = self.question
+        if question is None or question.waiter is None:
+            return False
+        self.question = None
+        question.waiter.give(None)
+        return True
 
     # Long work -------------------------------------------------------------------------------
 
@@ -275,6 +351,8 @@ class Session:
             work()
         except Exception as error:  # a bug: say so, instead of a thread dying without a word
             self.state = RunState.READY
+            self.stage = None
+            self.cancel_question()
             self.output.write(
                 f"Something went wrong and the work stopped ({type(error).__name__}: "
                 f"{redact(str(error))}). What was written so far is kept."
@@ -289,4 +367,5 @@ class Session:
 
     def close(self) -> None:
         """Release what the session holds (the model clients). Safe to call more than once."""
+        self.cancel_question()
         self.writing.close()

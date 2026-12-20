@@ -13,7 +13,7 @@ Type what you want written in plain words, or a slash command. Plain text starts
 | `/draft` | Write the initial draft from the approved outline, shown as it is written |
 | `/edit` | Measure and reshuffle the draft until it is stable: one line per pass, then the chart |
 | `/final` | Stitch and humanize the edited work into final.md, and write report.md |
-| `/run` | Do everything that is left: plan, draft, edit and finalize, stopping only for the outline's approval. Under a writing type other than `outlined`, it runs that type instead |
+| `/run` | Do everything that is left: plan, draft, edit and finalize, stopping only for the outline's approval. Under a writing type other than `outlined`, it runs that type instead (see [A persuasive run in the harness](#a-persuasive-run-in-the-harness)) |
 | `/type` | Show the writing type of the next run and where it comes from. `/type NAME` chooses one for this session |
 | `/status` | Show the project, the models, the writing type, the state of the run and where the piece is |
 | `/report` | Show the report of the last run (report.md) |
@@ -120,8 +120,8 @@ shannon run --type persuasive --project ~/cast-iron [--persona ID] [--benefit ID
 A value given here wins over the project's, which wins over the settings (PJ-5). An identifier
 that is not in the project is an error before the run starts: nothing is run and the exit code
 is 2. `--brief` and `--yes` do not apply to this type; if they are given the run says so and goes
-on. In the harness, `/type persuasive` then `/run` runs it unattended, with the project's
-defaults.
+on. In the harness, `/type persuasive` then `/run` runs it attended: you answer the pause on
+the screen ([below](#a-persuasive-run-in-the-harness)).
 
 What it does, in order (Algorithm 1 of the specification):
 
@@ -180,3 +180,104 @@ The three facts above are reported beside the outcome and never change it.
 
 `combine_outcome` in `persuasive/run.py` is this table; `tests/test_persuasive_run.py` checks it.
 
+## A persuasive run in the harness
+
+With the type set to `persuasive` (`/type persuasive`, or `type = "persuasive"` in `project.toml`),
+`/run` starts a persuasive run on the project folder. ADR 0032 records the choices on this page.
+
+```
+> /type persuasive
+The writing type is now persuasive for this session. The next /run uses it.
+> /run
+The project Brindlecast Ironware has 25 truths, 3 benefits and 2 personas.
+Fixed for this run: length 8 segments.
+Left open: the persona: the Writer will choose it and say why; the benefit: the Writer will choose it and say why; the starting truth: it will be drawn at random.
+You will be asked at every 20 accepted questions whether to continue, wrap up or stop. Ctrl-C stops the run and keeps its record.
+Setup: the reader is persona induction-cook, and the benefit is B1.
+...
+```
+
+Before the run starts the harness says what is fixed for it (the persona, benefit and starting
+truth that the project's defaults fix, and the length) and what is left to the Writer or to a
+random draw. Then it shows progress as it happens: each round of the negotiation with the Reader's
+answer, each question of the Reader with the Writer's ruling and its reason, each segment as it is
+written, and each verdict. It does not show the project's text or the article. `/report` shows the
+report afterwards, and `shannon record` shows every turn.
+
+**The pause.** A run started from the screen is attended. Every `persuasive.pause_every` accepted
+questions (20 by default) the run stops and asks, on the screen, with the prompt changed to `?`:
+
+```
+20 reader questions have been accepted so far. Continue, wrap up or stop?
+```
+
+| Answer | What happens |
+|---|---|
+| `continue` (or `c`) | The Reader is asked again after each segment |
+| `wrap up` (or `w`) | The Reader is not asked again; the parts that remain are written, then the ending and the edit loop |
+| `stop` (or `s`) | The run ends now and keeps the draft as it stands (outcome Partial, or Rejected if no body segment was written yet) |
+| anything else | "Please answer continue, wrap up or stop." and the question again, up to three times, then wrap up |
+| Ctrl-C at the question | Cancels the question, not the run: the same as no answer, so the run wraps up |
+
+The answer is the `pause` entry of the record (`human` and the choice; `controller` and no choice
+for a question left unanswered). A slash command typed while the question waits shows the question
+again. `shannon run` is different: without `--attended` it asks nothing, and with it it reads the
+answer from standard input.
+
+**The status line** shows where the run is, by the names of the states of Figure 2 of the
+specification: Setup, Thesis negotiation, Truth negotiation, Writing, Paused, Ending, Revising,
+Editing and Final verdict. When the run ends it shows Delivered or Rejected (Ready after a
+Ctrl-C), as an outlined run does. The names come from the run's own state, read as each entry is
+written to the record, which is where the progress lines come from too. `/status` shows the same
+as its State.
+
+**Ctrl-C** with no question waiting stops the run after its current step, as for any run; the
+record is kept and the outcome is as the table above says.
+
+**The commands of the outlined type.** `/brief`, `/plan`, `/draft`, `/edit` and `/final`, and plain
+text (which would start the outlined interview), belong to the outlined type. When the type is
+persuasive each says so in one line and points to `/run` and `/type outlined`. `/report` shows the
+report of the last run of either type.
+
+## Reading a run: `shannon record`
+
+```bash
+shannon record [RUN] [--project DIR] [--json] [--kind KIND ...]
+```
+
+Prints the record of a persuasive run, one entry to a line: its sequence number, its time (UTC),
+its kind, who acted (`writer`, `reader`, `controller` or `human`) and a short summary of what was
+said or decided. It reads `.shannon/runs/<run>/record.jsonl` and calls no model.
+
+```
+$ shannon record
+Record of the run 2026-12-20_16-19-30 (33 entries; times are UTC), in .../record.jsonl
+
+ 1  2026-12-20 16:19:30  run_start       controller  type persuasive; project Brindlecast Ironware (version be81764e089a: 25 truths, ...); unattended; seed 7
+ ...
+14  2026-12-20 16:19:30  reader_answer   reader      asks: Who founded the company?
+15  2026-12-20 16:19:30  ruling          writer      question q1 reject: Beside the point for this reader.
+16  2026-12-20 16:19:30  segment         writer      part p1 is written (9 words, rests on T11)
+...
+```
+
+| Argument | Meaning |
+|---|---|
+| `RUN` | The run: its folder name under `.shannon/runs/`, or the path of its folder or of its `record.jsonl`. Default: the latest run of the project |
+| `--project DIR` | The project folder (default: the current folder) |
+| `--kind KIND` | Show only entries of this kind. Repeat it for several. The kinds are those of [`run-record.md`](run-record.md) |
+| `--json` | Print the raw lines instead, one JSON object per entry, as in the file |
+
+**It does not print the project's text or the article** unless `--json` is given. A segment shows
+its part, its word count and the truths it rests on, and a question, a reason or a thesis is cut
+off after 70 characters. `--json` prints everything, including the snapshot of the project in
+`run_start` and every paragraph, so take care where it goes (the record file is readable by its
+owner only for the same reason).
+
+| Exit code | Meaning |
+|---|---|
+| 0 | The record was printed (a `--kind` that matches nothing too) |
+| 2 | There was no record to print: no such run, no runs, a run folder with no `record.jsonl` (an outlined run keeps its record in `run.json`; `shannon check` reads that one), a record that cannot be read, or a `--kind` that is not a kind |
+
+A record whose last line was cut short (a run that was killed) is printed, followed by a line
+saying so.

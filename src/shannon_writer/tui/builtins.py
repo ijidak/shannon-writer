@@ -33,7 +33,7 @@ def status_command(session: Session, args: str) -> None:
             ("Secondary writer", models.secondary_label),
             ("Scorer", models.scorer_label),
             ("Writing type", describe_session_type(session)),
-            ("State", session.state.value),
+            ("State", session.state_label),
             *session.writing.status_rows(),
         ],
         title="Status",

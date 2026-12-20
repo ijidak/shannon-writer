@@ -41,6 +41,28 @@ def describe_session_type(session: Session) -> str:
         return f"unknown: {problem}"
 
 
+OUTLINED = "outlined"
+
+
+def other_type_in_use(session: Session, command: str) -> bool:
+    """For a command that belongs to the ``outlined`` type (``/brief``, ``/plan``, ``/draft``,
+    ``/edit``, ``/final``, and describing a piece in plain words): when the session's type is
+    another one, say so in one line, point to ``/run``, and return True. With ``outlined``, or
+    when the type cannot be worked out (the command then behaves as it always did), say nothing
+    and return False."""
+    try:
+        name = session_type(session).name
+    except TypeChoiceError:
+        return False
+    if name == OUTLINED:
+        return False
+    session.output.write(
+        f"{command} belongs to the outlined type, and the writing type here is {name}. "
+        f"Type /run to write with {name}, or /type {OUTLINED} to switch to it."
+    )
+    return True
+
+
 def type_command(session: Session, args: str) -> None:
     out = session.output
     name = args.strip()

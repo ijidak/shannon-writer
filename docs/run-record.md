@@ -74,6 +74,8 @@ The Reader (`persuasive.reader.Reader`) writes the `reader_request`, `reader_ans
 `fault` entries of a request to the Writer. The entry of a Writer's result is written by the code
 that asked for it ([`components.md`](components.md#the-persuasive-flows-reader-and-writer)).
 
+To read a record as a person, one entry to a line, run [`shannon record`](harness.md#reading-a-run-shannon-record); it prints a short summary of each entry and no project or article text unless `--json` is given.
+
 `read_record` does not check `data` against the shapes below. To rebuild a message, call its
 `from_dict` on `entry.data`; `reader_answer_from_dict` picks the right one of the Reader's two
 answer messages.

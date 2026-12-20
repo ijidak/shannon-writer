@@ -6,7 +6,9 @@ commands, a status line at the bottom) and rich draws the output. All the logic 
 
 Long work (planning, drafting, the edit loop, the final draft) runs in another thread. While it
 runs the screen does not read input: it shows what the work writes, and waits. Ctrl-C then asks
-the work to stop after its current step, and what was done so far is kept.
+the work to stop after its current step, and what was done so far is kept. The one exception is
+a question the work itself is waiting on (the pause of a persuasive run): the screen then reads
+the answer, and Ctrl-C at it cancels the question and nothing else.
 
 Ctrl-C clears a line that has text in it and cancels a command that is running. Pressed twice on
 an empty prompt, it exits, as do /quit and Ctrl-D.
@@ -129,12 +131,30 @@ class Harness:
         return 0
 
     def _wait_for_work(self) -> None:
-        """Wait while work runs in another thread. Ctrl-C asks it to stop after its step."""
-        while self.session.busy:
+        """Wait while work runs in another thread. Ctrl-C asks it to stop after its step. When
+        the work asks a question and waits for the answer, read the answer here."""
+        session = self.session
+        while session.busy:
+            question = session.question
+            if question is not None and question.waiter is not None:
+                self._read_answer()
+                continue
             try:
-                self.session.wait(WAIT_STEP)
+                session.wait(WAIT_STEP)
             except KeyboardInterrupt:
-                self.session.cancel()
+                session.cancel()
+
+    def _read_answer(self) -> None:
+        """Read one line for the question the work is waiting on. Ctrl-C, Ctrl-D or a closed
+        input cancel the question, and the work goes on without an answer."""
+        try:
+            line = self.prompt.prompt()
+        except (EOFError, KeyboardInterrupt):
+            line = INTERRUPTED
+        if line is INTERRUPTED:
+            self.session.cancel_question()
+        else:
+            self.session.handle(line)
 
 
 def load_models(session: Session) -> None:

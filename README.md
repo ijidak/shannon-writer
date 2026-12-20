@@ -236,7 +236,7 @@ Type `shannon` in the folder that holds (or will hold) your piece. You get a ban
 | `/draft` | Write the initial draft from the approved outline, shown as it is written |
 | `/edit` | Measure and reshuffle the draft until it is stable: one line per pass, then the chart |
 | `/final` | Stitch and humanize the edited work into `final.md`, and write `report.md` |
-| `/run` | Do everything that is left: plan, draft, edit and finalize, stopping only for the outline's approval |
+| `/run` | Do everything that is left: plan, draft, edit and finalize, stopping only for the outline's approval. With the persuasive type it runs that instead (see [Persuasive writing](#persuasive-writing)) |
 | `/type` | Show the writing type of the next run. `/type NAME` chooses one for this session |
 | `/status` | Show the project, the models, the writing type, the state of the run and where the piece is |
 | `/report` | Show the report of the last run (`report.md`) |
@@ -317,6 +317,10 @@ shannon run --type persuasive --project ~/cast-iron  # writes the article; asks 
 - `.shannon/runs/<run>/record.jsonl`, every turn of the run, beside the edit loop's own record.
 
 It never changes `project.toml`, `truths.md`, `benefits.md` or `personas/`. The report starts with the outcome and, when they happened, three facts: the pause was reached, gaps were found, or the Reader said no. It then gives the persona, benefit, promise and thesis, the negotiation, every question with its ruling, the gaps, both verdicts, the truths behind each paragraph and any answer the edit moved away from its question.
+
+**In the harness.** `/type persuasive` (or `type = "persuasive"` in `project.toml`) and then `/run` does the same on the screen, and it is attended: it first says what is fixed for the run and what the Writer will choose, shows each negotiation round, each question of the Reader with the Writer's ruling and its reason, and each segment as it is written, and shows the stage on the status line (Setup, Thesis negotiation, Truth negotiation, Writing, Paused, Ending, Revising, Editing, Final verdict). At the pause it asks "N reader questions have been accepted so far. Continue, wrap up or stop?": *continue* goes on asking the Reader, *wrap up* writes the parts that remain without asking again, *stop* ends the run now and keeps the draft as it stands, and Ctrl-C at the question counts as *wrap up*. `/brief`, `/plan`, `/draft` and `/edit` belong to the outlined type and say so. See [`docs/harness.md`](docs/harness.md#a-persuasive-run-in-the-harness).
+
+**Reading a finished run.** `shannon record` prints the latest run's record, one turn to a line (sequence number, time, kind, who acted and a short summary), without printing your truths or the article; `shannon record RUN` picks another run, `--kind ruling --kind pause` shows only those entries, and `--json` prints the raw lines (text included). See [`docs/harness.md`](docs/harness.md#reading-a-run-shannon-record).
 
 Options: `--persona ID`, `--benefit ID` and `--truth ID` fix a choice the Writer or a random draw would otherwise make (an identifier that is not in the project is an error, and nothing runs); `--length N` asks for N body paragraphs; `--attended` asks you on standard input, at each pause, whether to continue, wrap up or stop. Without `--attended` the run asks nothing and wraps up at the pause. `--brief` and `--yes` do not apply to this type. The exit code is the same as for any run: 0 Converged or Bounded, 1 Partial, 2 Rejected. A run is Rejected when the project is incomplete, when no agreement is found (try another benefit or add truths), or when it fails before a paragraph is written; [`docs/harness.md`](docs/harness.md#the-outcome-of-a-persuasive-run) has the full table. The models that play the Writer and the Reader are `roles.persuasive_writer` and `roles.reader` ([`docs/settings.md`](docs/settings.md)).
 
