@@ -18,17 +18,17 @@ def outline_size(n_star, alpha_hat, n_min, m):
 
 
 def expected_length(n0, alpha):
-    """Equation 3: expected body segments when a consultation is accepted with chance alpha."""
+    """Equation 4: expected body segments when a consultation is accepted with chance alpha."""
     return (n0 + alpha) / (1 - alpha)
 
 
 def reader_requests(r, n, verdicts=2):
-    """Equation 2: negotiation requests, one consultation per segment plus one, and verdicts."""
+    """Equation 3: negotiation requests, one consultation per segment plus one, and verdicts."""
     return r + (n + 1) + verdicts
 
 
 def writer_requests(r, n, strengthens=0):
-    """Equation 2: one per negotiation request, a ruling and a segment per segment, three more."""
+    """Equation 3: one per negotiation request, a ruling and a segment per segment, three more."""
     return r + 2 * n + 3 + strengthens
 
 
@@ -49,6 +49,9 @@ def main():
     for start in (4, 5):
         most = start + g * x_max
         print(f"  unattended run, n0 = {start}: at most {most} segments, {most + 1} consultations")
+
+        reader_most = 2 * n_s * n_r + (5 + g * x_max + 1) + (2 + 1)
+    print(f"  unattended run, n0 = 5: at most {reader_most} Reader requests, {reader_most + 1} with the final verdict")
 
     print("\nSection 9.2  Worked example")
     r, n0, x = 3, 5, 1
