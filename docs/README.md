@@ -13,9 +13,9 @@ pages hold the detail behind it, and the material for people who work on the cod
 | [`harness.md`](harness.md) | The interactive harness and `shannon run` in full: the slash commands, the files a project holds, flags and exit codes |
 | [`brief.md`](brief.md) | The format of `brief.toml` |
 | [`projects.md`](projects.md) | Projects: the files of truths, benefits and personas a persuasive run writes from, and `shannon project check`, `show` and `init` |
+| [`preparing-a-project.md`](preparing-a-project.md) | Instructions to hand to an agent, with your notes, so that it builds a project for you: the questions a project answers, the rules for working from notes, the formats, the steps and the report |
 | [`persuasive-writing.md`](persuasive-writing.md) | The persuasive type in detail: what the Writer and the Reader do, how to write a soul document, a truth and a benefit, the seven rulings, gaps, a failed negotiation, the pause, every option, what a run costs, and how to read the report |
 | [`persuasive-walkthrough.md`](persuasive-walkthrough.md) | One persuasive run from the project to its report, step by step, from a scripted run that follows the specification's worked example (illustrative: not a real model run) |
-| [`first-persuasive-run.md`](first-persuasive-run.md) | Making your first real run |
 | [`review.md`](review.md) | Review by a second writer: the stages, what happens at each, and what the report shows |
 | [`first-persuasive-run.md`](first-persuasive-run.md) | A guide to the first real persuasive run: check the project and the settings, get the request estimate (`--estimate`), run, then read the report, the record and `shannon check` |
 | [`checking-a-run.md`](checking-a-run.md) | `shannon check`: what each of the specification's conformance checks looks at |
