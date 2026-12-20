@@ -1,0 +1,1438 @@
+\documentclass[11pt]{article}
+
+% Text & Layout
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage[colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue]{hyperref}
+
+% Math & Functions
+\usepackage{amsmath, amssymb, mathtools}
+
+% Diagrams & Plots
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+% --- Everything above is the base template. Everything below was added for design papers. ---
+
+% Pseudocode: \begin{algorithm} ... \begin{algorithmic}[1] ... \end{algorithmic} \end{algorithm}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\algtext*{EndIf}
+
+% Theorems, invariants and requirements
+\usepackage{amsthm}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\newtheorem{invariant}{Invariant}
+\newtheorem{assumption}{Assumption}
+
+% Space between a caption and the table below it; [H] pins a float exactly where it is written
+\usepackage{float}
+\setlength{\belowcaptionskip}{6pt}
+
+% TikZ libraries for block, dataflow, sequence and state-machine diagrams
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, calc, automata}
+
+% Requirement lists: \begin{reqs} \req{WT-1} text ... \end{reqs}
+\newenvironment{reqs}{\begin{description}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}}{\end{description}}
+\newcommand{\req}[1]{\item[\textbf{#1}]}
+\newcommand{\must}{\textsc{must}}
+\newcommand{\mustnot}{\textsc{must not}}
+\newcommand{\should}{\textsc{should}}
+\newcommand{\may}{\textsc{may}}
+
+% Symbols of the theory paper
+\newcommand{\T}{\mathcal{T}}
+\newcommand{\none}{\bot}
+\newcommand{\rul}[1]{\textnormal{\textsc{#1}}}
+\newcommand{\typ}[1]{\textnormal{\textsc{#1}}}
+
+\title{The Persuasive Writing Flow:\\An Adversarial Workflow for the Shannon Ghostwriter\\[4pt]
+\large Implementation-Independent Systems Design Specification}
+\author{Ayo Ijidakinro}
+\date{December 20, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+The Shannon Ghostwriter~\cite{base} drafts every work the same way: it plans an outline of topics
+and writes the whole draft from it in one pass. This document specifies two additions. The first is
+the \emph{writing type}: the user chooses a type, and the type decides which inputs a run needs,
+which flow drafts the work and which later stages run. What the harness does today becomes one
+type among several. The second is the first new type, \typ{Persuasive}, whose drafting flow
+applies the theory of~\cite{theory}: a better way to get logical, cohesive writing from a language
+model is to guide it with questions from a simulated reader. A human supplies statements they
+vouch for (the truths), benefits a reader might want, and reader personas, each described by a
+soul document. A Writer negotiates a thesis with a simulated Reader before any prose exists, then
+writes the article one segment at a time. After each segment the Reader reports the first question
+that comes to mind and the Writer rules on it. The draft then passes through the existing editing
+loop and final draft, with a Reader verdict before and after. The specification defines the data,
+operations, messages, guarantees, failure behaviour and conformance checks that every
+implementation must provide, and the append-only record from which a whole run can be studied. It
+does not choose a technology.
+\end{abstract}
+
+\section{Purpose and Scope}
+
+\subsection{The problem}
+
+The harness specified in~\cite{base}, called here the \emph{base specification}, has one way of
+producing a first draft. A Planner turns a brief into an outline of headings and key points, and a
+Drafter writes the whole work from the outline in a single pass. The editing loop then measures
+and reshuffles what the Drafter wrote. Two limits follow.
+
+First, there is one flow for every kind of writing. A sales article, an essay and a report have
+different inputs and different ways of going wrong, and the harness has no place to say so.
+
+Second, the outline guides the Drafter by topic. A topic tells a language model what a paragraph is
+about. It does not say what the paragraph must achieve for the reader at that point. The theory
+in~\cite{theory} argues that a question from a simulated reader is a better guide: it states what
+the next paragraph is for, for whom, and at what point in the text. In persuasive writing the cost
+of the difference is high, because a reader who is left holding a doubt stops believing.
+
+\subsection{What this document specifies}
+
+\begin{enumerate}
+\item \textbf{Writing types} (Sections~\ref{sec:types} and~\ref{sec:runtype}). A run has one
+type. The type names the inputs the run needs, the \emph{drafting flow} that produces the draft,
+and the later stages that run on it. The behaviour of the base specification becomes the type
+\typ{Outlined}.
+\item \textbf{The \typ{Persuasive} type} (the rest of the document). Its drafting flow has four
+phases: setup, two negotiations between a Writer and a simulated Reader, a writing loop driven by
+the Reader's questions, and an ending with a conclusion and a verdict. Its draft is handed to the
+editing loop and final draft of the base specification, and a second verdict is taken on the
+final text.
+\end{enumerate}
+
+\subsection{Relation to the base specification}
+
+This document is a companion to~\cite{base}. It changes no requirement of the base specification
+for a run of type \typ{Outlined}. For a run of type \typ{Persuasive}, Table~\ref{tab:relation}
+says what happens to each part of the base specification.
+
+\begin{table}[H]
+\centering
+\caption{The base specification under the \typ{Persuasive} type.}
+\label{tab:relation}
+\begin{tabular}{@{}p{0.31\linewidth}p{0.12\linewidth}p{0.49\linewidth}@{}}
+\toprule
+Base specification & Status & Under \typ{Persuasive}\\
+\midrule
+Planning: Planner, brief, outline (PL-1 to PL-7) & Replaced & Setup and the two negotiations produce the thesis and the starting outline\\
+Initial draft: Drafter (DR-1, DR-2) & Replaced & The writing loop and the ending produce the draft\\
+GL-1, order of modes & Read as & Drafting flow of the type, then Editing, then Final draft\\
+Editing: measure, reshuffle, loop (ME, RS, LP) & Kept & Runs in full on the handed-over draft, with one restriction: the conclusion stays last (HO-4)\\
+Redraft of a missing key point & Changed & Done by the Writer, bound by the honesty rule (HO-5)\\
+Final draft: Stitcher, Humanizer (FD-1 to FD-5) & Kept & Unchanged; the report gains the items of RC-6\\
+Run record, outcomes, IF-1 to IF-6 & Kept & Extended by Sections~\ref{sec:interfaces} and~\ref{sec:failure}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Audience, scope and non-goals}
+
+The reader is an engineer who will build, review or extend the harness, and who has
+read~\cite{base}. The mathematics needed is counting and basic probability.
+
+The specification covers one article in one language, written to convince one persona of one
+thesis. It does not cover the following.
+
+\begin{itemize}
+\item It does not choose a language model, prompts, a programming language, file formats or
+storage.
+\item It does not judge whether a truth is true. The human vouches for it.
+\item It does not measure persuasion of real people.
+\item It does not specify how a title or an introduction is crafted. The title is a plain
+statement of the promise, the introduction is a step that does nothing, and
+Section~\ref{sec:extension} names the two points where better methods can be attached.
+\item It does not specify a second new type. Section~\ref{sec:types} says what any type must
+provide.
+\end{itemize}
+
+\subsection{Conventions}
+
+The words \must, \mustnot, \should{} and \may{} are used as in RFC~2119 and
+RFC~8174~\cite{rfc2119,rfc8174}. Requirements carry stable identifiers such as WL-3. Identifiers
+that begin GL, PL, DR, ME, RS, LP, FD or IF belong to the base specification. Text marked
+\emph{informative} explains and does not bind. Parameter values described as illustrative are
+examples.
+
+The symbols are those of the theory~\cite{theory}, unchanged. Three of them are used for other
+things in the base specification: $S$, $\sigma$ and $\theta$. In this document they always have
+the theory's meaning (the selected truths, a soul document, the thesis), and the base
+specification's quantities are referred to by name.
+
+A \emph{segment} is the unit the flow writes and reviews: one body paragraph, together with its
+heading if it has one. The theory speaks of statements and segments; this specification uses the
+one unit for both.
+
+\subsection{How the theory maps to this specification}
+
+\begin{table}[H]
+\centering
+\caption{The theory~\cite{theory} and where this specification applies it.}
+\label{tab:map}
+\begin{tabular}{@{}p{0.50\linewidth}p{0.44\linewidth}@{}}
+\toprule
+In the theory & In this specification\\
+\midrule
+Truths, benefit, promise, persona, soul document, thesis \cite[Section~4.1]{theory} & Definitions, Section~\ref{sec:defs}; inputs, Section~\ref{sec:inputs}\\
+The chain of three links \cite[Section~4.2]{theory} & The two negotiations (NG) and the writing loop (WL)\\
+The reader as a function of what it has read \cite[Section~4.3]{theory} & The Reader component and RL-1 to RL-3\\
+Direction; logical and cohesive \cite[Section~4.4]{theory} & Every segment has a recorded purpose (WL-6); Proposition~\ref{prop:purpose}\\
+Fundamental question \cite[Section~4.5]{theory} & The test for \rul{Reject} (RU-4)\\
+The honesty invariant \cite[Section~4.6]{theory} & Invariant~\ref{inv:honest}; WL-5, RU-7, EN-3\\
+Negotiation, writing loop, rulings, ending \cite[Section~5]{theory} & Algorithms~\ref{alg:negotiate} to~\ref{alg:finish}; Table~\ref{tab:rulings}\\
+Expected length and the sizing rule \cite[Section~7.3]{theory} & Sizing the starting outline (NG-2); Section~\ref{sec:feasibility}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Requirements, Definitions and Assumptions}\label{sec:req}
+
+\subsection{Definitions}\label{sec:defs}
+
+These definitions are normative.
+
+\begin{definition}[Writing type, drafting flow]
+A \emph{writing type} is a named set of rules for one kind of work. It fixes the inputs a run
+needs, the \emph{drafting flow} that turns those inputs into a draft, the information handed to
+the later stages, and which later stages run.
+\end{definition}
+
+\begin{definition}[Truth, rests on]
+A \emph{truth} is one statement that the human vouches for, with an optional source. The set of
+truths is $\T$ and its size is $m$. A factual claim \emph{rests on} a set of truths
+$U \subseteq \T$ if a reader who accepted every truth in $U$ would have to accept the claim: it
+restates a truth in $U$, or follows from the truths in $U$ by a step that reader would not
+dispute. Questions, transitions and calls to act are not factual claims.
+\end{definition}
+
+\begin{definition}[Benefit, promise, persona, soul document, thesis]
+A \emph{benefit} $b$ is something a reader might want, written by the human. A \emph{persona} $p$
+is one kind of reader, and its \emph{soul document} $\sigma$ is a text that describes that reader.
+The \emph{promise} $\pi$ is the chosen benefit as it is worded to the chosen persona. The
+\emph{thesis} $\theta$ is the single claim the article sets out to prove.
+\end{definition}
+
+\begin{definition}[Part, outline, pointer]
+A \emph{part} is an instruction to write one segment from named truths. It is a \emph{proof step}
+if it came from the negotiated truths and an \emph{answer} if it was created for a Reader's
+question. The \emph{outline} $O$ is an ordered list of parts. The \emph{pointer} is the number of
+parts already written: parts before it are \emph{written} and parts after it are \emph{planned}.
+\end{definition}
+
+\begin{definition}[Article, prefix]
+The \emph{article} is $A = (a_0, a_1, \dots, a_n)$: a title $a_0$ and $n$ body segments, followed
+after the writing loop by a conclusion. The \emph{prefix} $A_k = (a_0, \dots, a_k)$ is what a
+reader has read after segment $k$. The set of truths that segment $a$ rests on is written
+$\beta(a)$.
+\end{definition}
+
+\begin{definition}[Consultation, question, ruling, gap, verdict]
+A \emph{consultation} is one request to the Reader for the first question that comes to mind
+after a prefix. Its answer is a \emph{question} $q$ or \emph{none}, written $\none$. A
+\emph{ruling} is the Writer's decision on a question, one of the seven in
+Table~\ref{tab:rulings}. A \emph{gap} is a question that matters to this reader and that no truth
+in $\T$ can answer. A \emph{verdict} is the Reader's \emph{yes} or \emph{no}, with reasons, to one
+of the fixed questions of Table~\ref{tab:reader}.
+\end{definition}
+
+\subsection{Requirements}\label{sec:reqlist}
+
+Each requirement is observable from the run record defined in Section~\ref{sec:interfaces}, and
+Section~\ref{sec:conformance} says how to check it.
+
+\paragraph{Writing types.}\label{sec:types}
+\begin{reqs}
+\req{WT-1} A run \must{} have exactly one writing type. The type \must{} be fixed before the first
+request to any model, \must{} be recorded, and \mustnot{} change during the run.
+\req{WT-2} A type \must{} define: its name; the inputs it requires and how each is validated; its
+drafting flow; the editing brief it hands over (WT-5); which later stages run and under what
+restrictions; and what it adds to the record and the report.
+\req{WT-3} The harness \must{} provide the type \typ{Outlined}, whose drafting flow is Planning
+followed by Initial draft as specified in~\cite{base}. A run for which the user chose no type
+\must{} be of type \typ{Outlined}. A run of type \typ{Outlined} \must{} conform to~\cite{base}
+with no change.
+\req{WT-4} The inputs \must{} be validated against the type before the first request to any model.
+A run whose inputs fail \must{} end as Rejected, naming the input that failed.
+\req{WT-5} Every drafting flow \must{} end by handing over a draft and an \emph{editing brief}:
+the information Editing and Final draft need from a brief and an outline in~\cite{base}, namely
+the overall thought, the reader's goal, the form, a description of the reader, the sections and
+the key points.
+\req{WT-6} Types \must{} be independent. Adding or changing a type \mustnot{} change the behaviour
+of a run of any other type. A drafting flow \mustnot{} depend on another type's drafting flow.
+\req{WT-7} The harness \should{} be able to list the available types, each with its name, a
+description and the inputs it requires.
+\end{reqs}
+
+\paragraph{Inputs of the \typ{Persuasive} type.}
+\begin{reqs}
+\req{IN-1} The run \must{} be given a set of truths $\T$ with $m \ge n_{min}$. Each truth has an
+identifier that is stable for the run, one statement, and optionally a source. $\T$ \mustnot{}
+change during the run.
+\req{IN-2} The run \must{} be given at least one benefit, each with an identifier and a statement.
+\req{IN-3} The run \must{} be given at least one persona, each with an identifier, a name and a
+non-empty soul document. A soul document \should{} say who the reader is, what they already
+believe, what they need, when they doubt a claim, and what settles such a doubt. The flow
+\mustnot{} require any structure inside a soul document.
+\req{IN-4} The human \may{} fix the benefit, the persona, the starting truth and the requested
+length $n^\ast$ for a run. The Writer \must{} choose whichever of the benefit and the persona was
+left open, and \must{} give its reason.
+\end{reqs}
+
+\paragraph{Roles.}
+\begin{reqs}
+\req{RL-1} A request to the Reader \must{} carry exactly the content Table~\ref{tab:reader} gives
+for its kind, and nothing else. In particular the Reader \mustnot{} be shown the outline, any
+truth outside a truths request, the benefits or other personas, earlier questions, rulings, or
+its own earlier answers.
+\req{RL-2} The Reader \must{} be stateless. Each request is answered from its own content alone,
+and nothing is carried from one Reader request to the next.
+\req{RL-3} The Writer \may{} be shown everything the run holds.
+\req{RL-4} The Reader and the Writer \should{} be played by different language models. Which model
+played each role \must{} be recorded. If one model plays both, the two roles \must{} be separate
+invocations that share no context.
+\req{RL-5} Only the Controller changes the state of the run. Every output of the Writer or the
+Reader \must{} be validated (PI-1) before the Controller acts on it. Given the recorded outputs,
+human decisions and random draws, the Controller \must{} be deterministic.
+\end{reqs}
+
+\paragraph{Negotiation.}
+\begin{reqs}
+\req{NG-1} Each start \must{} begin from one \emph{starting truth} $t^\ast$. Unless the human
+named it, $t^\ast$ \must{} be drawn uniformly at random from the truths not yet tried in this
+run. The draw \must{} be recorded, so that the run can be repeated with the same starting truth.
+\req{NG-2} The Writer \must{} select the truths $S \ni t^\ast$ that best support $t^\ast$ for the
+chosen persona, and \must{} write a thesis $\theta$ which says that this reader can have the
+benefit by virtue of $S$. The first selection of a start \should{} have $\hat n_0$ truths, from Equation~\eqref{eq:size}.
+\req{NG-3} \textbf{Thesis negotiation.} The Reader \must{} be asked, given $\theta$ and $\pi$
+only: \emph{are you convinced that the benefit will be realized if the thesis is true?} A
+\emph{no} \must{} come with reasons.
+\req{NG-4} After a \emph{no} the Writer \must{} decide, and record, which of three cases holds.
+(a) Truths in $\T$ can address the reasons: the Writer changes $S$ and rewrites $\theta$.
+(b) The thesis is sound and the reasons do not show a flaw: the Writer changes the supporting
+truths or the wording. (c) No truth in $\T$ can address the reasons: the start is abandoned. In
+cases (a) and (b) the thesis is sent again, and that is a new round.
+\req{NG-5} \textbf{Truth negotiation.} After a \emph{yes} to the thesis, the Writer \must{} order
+$S$ as the steps of a proof of $\theta$, and the Reader \must{} be asked, given $\theta$, $\pi$
+and $S$ in that order: \emph{do these truths, in this order, prove the thesis?} After a \emph{no}
+the Writer \must{} add, replace or reorder truths in $S$ and ask again. The thesis \mustnot{}
+change during the truth negotiation.
+\req{NG-6} Each negotiation of a start \must{} end after at most $N_r$ rounds. A start whose
+thesis negotiation or truth negotiation ends without a \emph{yes} is abandoned.
+\req{NG-7} At most $N_s$ starts \must{} be made. If none ends in agreement, or no untried truth
+remains, the run \must{} end as Rejected with the reason \emph{no agreement}, and the whole
+exchange \must{} be kept in the record for the human.
+\req{NG-8} On agreement, the starting outline \must{} be one proof step per truth of $S$, in the
+agreed order. No segment \may{} be written before agreement.
+\end{reqs}
+
+\paragraph{Writing loop.}
+\begin{reqs}
+\req{WL-1} The article \must{} begin with a title that states the promise $\pi$ to the reader. The title \mustnot{} make a factual claim.
+\req{WL-2} While the run is consulting, the Reader \must{} be consulted once after the title and
+once after every body segment, each time with the whole article so far.
+\req{WL-3} Each pass \must{} write exactly one segment, from the first planned part, and then
+advance the pointer by one. A segment has no length limit.
+\req{WL-4} Written parts \mustnot{} be reordered, removed or inserted between while the draft is
+written. A new or moved part \must{} be placed immediately after the pointer.
+\req{WL-5} Every body segment $a$ \must{} be recorded with a non-empty set
+$\beta(a) \subseteq \T$, and every factual claim in $a$ \must{} rest on $\beta(a)$. The truths of
+an answer \may{} come from anywhere in $\T$, not only from $S$.
+\req{WL-6} Every body segment \must{} be recorded with its purpose: the question it answers, or
+the proof step it carries.
+\req{WL-7} A part \may{} carry a heading. A heading and its paragraph are one segment: they are
+written together, shown to the Reader together and moved together.
+\req{WL-8} After an \rul{Accept}, the Writer \may{} reorder the planned parts that follow the new
+part. The new order \must{} be recorded.
+\req{WL-9} The loop \must{} end when no planned part remains after a consultation, or when the
+human stops the run (WL-11).
+\req{WL-10} \textbf{The pause.} Each time the number of accepted questions $x$ reaches a multiple
+of $X_{max}$, the run \must{} pause and ask the human to choose: \emph{continue}, \emph{wrap up} or
+\emph{stop}. If no human can be asked, or none answers, the choice \must{} be \emph{wrap up}.
+\req{WL-11} After \emph{wrap up} the run \mustnot{} consult the Reader again; it \must{} write the
+planned parts that remain and go on to the ending. After \emph{stop} the run \must{} end at once:
+the draft so far is delivered as it stands, with the outcome Partial and no further stage.
+\end{reqs}
+
+\paragraph{Rulings.}
+\begin{reqs}
+\req{RU-1} The Writer \must{} rule on every question with exactly one ruling of
+Table~\ref{tab:rulings}, the first whose condition holds, and \must{} give a reason.
+\req{RU-2} The Writer \must{} keep every question asked in the run. Before any other test, it
+\must{} decide whether the new question is the same as an earlier one, and if so name it.
+\req{RU-3} \rul{Strengthen} \must{} rewrite the segment that answered the earlier question, in
+its place, and \must{} record the new text and the new $\beta$. It adds no part and does not count
+toward $x$. It \may{} be applied at most once to a question.
+\req{RU-4} A question \must{} be ruled \rul{Reject} unless it is \emph{fundamental}: left
+unanswered, this reader would withhold belief in a truth that is used, in the step from the truths
+to the thesis, or in the step from the thesis to the benefit.
+\req{RU-5} \rul{Planned} \must{} move the planned part that answers the question to the position
+immediately after the pointer, and adds no part.
+\req{RU-6} \rul{Accept} \must{} add at most $g$ answer parts immediately after the pointer, each
+naming the truths it will rest on, and \must{} increase $x$ by one.
+\req{RU-7} A fundamental question that no truths in $\T$ can answer \must{} be ruled \rul{Gap}.
+The Writer \mustnot{} answer it. The gap \must{} be recorded and reported.
+\end{reqs}
+
+\paragraph{Ending.}
+\begin{reqs}
+\req{EN-1} The introduction step \must{} exist as a named step of the flow. In this version it
+produces nothing.
+\req{EN-2} The Writer \must{} write a conclusion, placed last, that summarizes the key truths the
+article used and urges the reader to act to receive the benefit.
+\req{EN-3} The conclusion \must{} rest only on truths that a body segment already rests on.
+\req{EN-4} \textbf{Draft verdict.} The Reader \must{} then be asked, given the whole draft:
+\emph{are you convinced, and would you act?} A \emph{no} \must{} come with reasons.
+\req{EN-5} After a \emph{no}, and while fewer than $N_v$ revision passes have been made, the
+Writer \must{} name the segments the reasons point at and rewrite them in place, each still
+resting on truths. A revision pass \may{} rewrite the conclusion. It \mustnot{} change the title,
+and \mustnot{} add, remove or reorder segments. The verdict is then asked again.
+\req{EN-6} After $N_v$ revision passes the run \must{} proceed whatever the verdict. A draft whose
+last verdict is \emph{no} \mustnot{} be reported as convincing.
+\req{EN-7} A reason in a verdict that the Writer judges no truth can address \should{} be recorded
+as a gap.
+\end{reqs}
+
+\paragraph{Hand-over and later stages.}
+\begin{reqs}
+\req{HO-1} The draft \must{} be handed to Editing with the editing brief of
+Table~\ref{tab:handover}.
+\req{HO-2} Editing and Final draft \must{} run as specified in~\cite{base}, on every body
+paragraph, subject only to HO-4 and HO-5.
+\req{HO-3} If the draft has no heading, it \must{} be treated as one section anchored by the
+title, and the operating envelope of~\cite{base} is extended to works with no heading.
+\req{HO-4} The conclusion \must{} remain the last paragraph of the work. Editing \mustnot{} move
+it, divide it or merge it with another paragraph. Noise sentences in it \may{} be removed.
+\req{HO-5} If Editing asks for a missing key point to be redrafted, the Writer of this flow
+\must{} write it, bound by WL-5, and the new sentences \must{} be recorded with their $\beta$.
+\req{HO-6} \textbf{Final verdict.} After Final draft, the Reader \must{} be asked the question of
+EN-4 on the final text. The verdict \must{} be recorded and reported. No action follows from it.
+\req{HO-7} For every paragraph of the final text, the report \must{} give the truths it rests on:
+the union of $\beta$ over the segments its sentences came from.
+\end{reqs}
+
+\paragraph{Record.}
+\begin{reqs}
+\req{RC-1} Every turn of the run \must{} be written to a record as it happens: every request to
+the Reader and its answer, every decision of the Writer with its reason, every text the Writer
+produced, every change to the outline, every human decision and every random draw.
+\req{RC-2} The record \must{} be append-only. An entry, once written, \mustnot{} be changed or
+removed. A rewritten segment is a new entry that names the entry it replaces.
+\req{RC-3} Entries \must{} carry a sequence number that increases by one, the time, the kind of
+entry and the actor.
+\req{RC-4} The record \must{} be sufficient for replay: from it alone, with no request to a model,
+the article and the outline at every step can be rebuilt.
+\req{RC-5} The record \must{} be kept when a run ends as Rejected, Partial or by a fault.
+\req{RC-6} The report of a run \must{} add to FD-5: the type; the persona, benefit, promise,
+thesis and starting truth; the negotiation exchange; every question with its ruling; the gaps; the
+value of $x$ and whether the pause was reached; both verdicts with their reasons; the truths per
+paragraph (HO-7); and every answer segment that, after Editing, no longer directly follows the
+segment that raised its question.
+\end{reqs}
+
+\subsection{Parameters and operating envelope}
+
+\begin{table}[H]
+\centering
+\caption{Parameters of the \typ{Persuasive} type. The defaults are those of~\cite{theory}; an
+implementation may set others.}\label{tab:params}
+\begin{tabular}{@{}llp{0.66\linewidth}@{}}
+\toprule
+Parameter & Default & Meaning\\
+\midrule
+$N_s$ & 3 & Largest number of starts, each from a different starting truth\\
+$N_r$ & 3 & Largest number of rounds in each negotiation of a start\\
+$g$ & 1 & Largest number of segments that may answer one question\\
+$X_{max}$ & 20 & Accepted questions between pauses\\
+$N_v$ & 2 & Largest number of revision passes after a draft verdict of \emph{no}\\
+$n^\ast$ & 8 & Requested length, in body segments (illustrative)\\
+$\hat\alpha$ & 0.4 & Share of consultations expected to end in \rul{Accept}, used only to size the starting outline (illustrative)\\
+$n_{min}$ & 3 & Smallest starting outline\\
+$T_{max}$ & 2 & Retries of a failed request, as in~\cite{base}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The starting outline is sized by the rule of~\cite[Section~7.3]{theory}:
+\begin{equation}\label{eq:size}
+\hat n_0 = \min\bigl(m,\ \max\bigl(n_{min},\ \operatorname{round}\bigl(n^\ast (1 - \hat\alpha) - \hat\alpha\bigr)\bigr)\bigr).
+\end{equation}
+The inner expression is the number of proof steps that leaves room for the answers the Reader's
+questions are expected to add. With the defaults, $8 \times 0.6 - 0.4 = 4.4$, so $\hat n_0 = 4$: four proof steps, expected to grow to about seven segments. The number of truths actually agreed, $n_0 = |S|$, may differ, because negotiation adds and removes truths. The length $n^\ast$ sizes the outline and
+nothing else. No requirement stops the loop at a length. An implementation \should{} replace
+$\hat\alpha$ with the rate it observes in its own run records.
+
+The type is specified for runs with at least $n_{min}$ truths, one benefit and one persona. No
+upper limit is set on $m$ or on the length of a soul document.
+
+\subsection{Assumptions}
+
+\begin{assumption}[The simulated reader stands in for the persona]\label{as:reader}
+The Reader's questions and verdicts approximate those of a person the soul document describes.
+This is the strongest assumption in the design.
+\end{assumption}
+\begin{assumption}[The first question is the most pressing]\label{as:first}
+When the Reader holds a doubt that matters, the first question it reports is its heaviest doubt
+\cite[Assumption~1]{theory}.
+\end{assumption}
+\begin{assumption}[The human vouches for the truths]\label{as:truths}
+Every truth is true, and the human who supplied it is entitled to say so.
+\end{assumption}
+\begin{assumption}[The Writer obeys the honesty rule]\label{as:writer}
+The Writer's statement of $\beta(a)$ is accurate. Nothing in this specification verifies it by
+machine; the record lets a human check it.
+\end{assumption}
+
+\section{Abstract System Architecture}\label{sec:arch}
+
+\subsection{Types in the harness}
+
+Figure~\ref{fig:types} shows where a type acts. The type selects the drafting flow. Every drafting
+flow ends at the same hand-over, and the stages after it are shared.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners, align=center, minimum height=11mm, minimum width=25mm, font=\small},
+  data/.style={font=\small, align=center},
+  mode/.style={font=\small\itshape, text=black!65},
+  arr/.style={-Stealth, thick}]
+\node[data] (in) at (0,0) {Type and\\inputs};
+\node[box] (sel) at (2.9,0) {Select and\\validate};
+\node[box] (out) at (7.2,1.3) {Planner, Drafter};
+\node[box] (per) at (7.2,-1.3) {Setup, negotiation,\\writing loop, ending};
+\node[box] (ho) at (11.3,0) {Hand-over};
+\node[box] (ed) at (11.3,-3.3) {Editing};
+\node[box] (fd) at (7.2,-3.3) {Final draft};
+\node[box] (fv) at (2.9,-3.3) {Final verdict\\{\footnotesize \typ{Persuasive} only}};
+\node[data] (res) at (0,-3.3) {Final text,\\report, record};
+\node[mode] at (7.2,2.15) {\typ{Outlined}};
+\node[mode] at (7.2,-0.35) {\typ{Persuasive}};
+\draw[arr] (in) -- (sel);
+\draw[arr] (sel.east) -- ++(0.5,0) |- (out.west);
+\draw[arr] (sel.east) -- ++(0.5,0) |- (per.west);
+\draw[arr] (out.east) -| (ho.north);
+\draw[arr] (per.east) -- ++(0.9,0) |- (ho.west);
+\draw[arr] (ho) -- node[right, font=\small]{draft, editing brief} (ed);
+\draw[arr] (ed) -- (fd);
+\draw[arr] (fd) -- (fv);
+\draw[arr] (fv) -- (res);
+\end{tikzpicture}
+\caption{Writing types in the harness. The type decides which drafting flow runs. Both flows end
+at the hand-over, and Editing and Final draft are those of~\cite{base}. Under \typ{Outlined} the
+final text goes straight to the result.}
+\label{fig:types}
+\end{figure}
+
+\subsection{Components of the \typ{Persuasive} flow}
+
+\begin{table}[H]
+\centering
+\caption{Components of the \typ{Persuasive} drafting flow.}\label{tab:components}
+\begin{tabular}{@{}lp{0.52\linewidth}l@{}}
+\toprule
+Component & Responsibility & Nature\\
+\midrule
+Writer & Chooses, proposes the thesis, rules on questions, writes every segment & Generating and judging\\
+Reader & Plays one persona; gives verdicts and first questions & Judging\\
+Controller & Runs the phases, validates every output, holds the outline, the article and the counters & Deterministic\\
+Recorder & Appends every turn to the record & Deterministic\\
+Human & Owns the truths, benefits and personas; decides at the pause & Outside the system\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+As in the base specification these are roles, not modules of code. The Writer and the Reader are
+language models and their outputs are not trusted: the Controller validates each one before it
+changes anything (RL-5).
+
+The architecture has one boundary that the rest depends on. The Writer holds everything. The
+Reader holds nothing between requests and is shown only what a real reader would have: who they
+are, what they were promised, and the text so far (RL-1, RL-2). A Reader that could see the
+outline would not ask for an answer it could see was coming, and the Writer would never learn that
+the question arises. A Reader that remembered its own questions would stop asking them, whether or
+not the text had answered them. The Reader's value as a test of the text comes from this
+ignorance.
+
+\subsection{An end-to-end scenario}\label{sec:scenario}
+
+\emph{Informative.} A maker of cast-iron pans has written twenty-five truths about its pans, three
+benefits and two personas. The user starts a run of type \typ{Persuasive} and fixes the persona: a
+home cook who has thrown away two nonstick pans, cooks on induction, and distrusts anything that
+sounds like upkeep.
+
+\emph{Setup.} The Writer picks the benefit \emph{stop replacing frying pans} and says why it suits
+this persona. The Controller draws a starting truth at random: a cast-iron pan is one piece of
+metal with no coating to wear off.
+
+\emph{Negotiation.} The Writer selects three supporting truths and proposes a thesis. The Reader,
+shown only the thesis and the promise, is not convinced: it has heard that cast iron rusts. The
+Writer finds a truth about removing rust, adds it and rewrites the thesis, and the Reader agrees.
+The Reader then accepts the five truths, in the Writer's order, as a proof of the thesis.
+
+\emph{Writing.} The Writer writes a title that states the promise. The Reader's first question is
+whether cast iron is a lot of work. A later part answers that, so the Writer moves it up and
+writes it next. The loop continues: one question is answered with a new segment, one is declined
+as beside the point, and one, about cooking acidic food, is recorded as a gap because no truth
+covers it. Six segments are written.
+
+\emph{Ending.} The Writer adds a conclusion. The Reader reads the whole draft and says it is
+convinced and would buy.
+
+\emph{Later stages.} The draft goes through Editing and Final draft unchanged
+from~\cite{base}. The Reader gives a second verdict on the final text. The user receives the
+article, a report that includes the gap, and the record of every turn.
+Section~\ref{sec:example} traces the same run.
+
+\section{Abstract Data and State Model}\label{sec:data}
+
+\subsection{Inputs}\label{sec:inputs}
+
+\begin{table}[H]
+\centering
+\caption{Inputs of a \typ{Persuasive} run.}\label{tab:inputs}
+\begin{tabular}{@{}lp{0.40\linewidth}p{0.30\linewidth}@{}}
+\toprule
+Input & Fields & Valid when\\
+\midrule
+Truth & Identifier; statement; optional source & Statement non-empty; identifier unique\\
+Benefit & Identifier; statement & Statement non-empty\\
+Persona & Identifier; name; soul document & Soul document non-empty\\
+Choices & Optional benefit, persona, starting truth; optional $n^\ast$ & Each names an existing item; $n^\ast \ge 1$\\
+Parameters & Table~\ref{tab:params} & Each a positive integer; $0 \le \hat\alpha < 1$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{State of a run}
+
+The Controller holds the following, and nothing else decides what happens next.
+
+\begin{itemize}
+\item \emph{The selection}: the benefit $b$, the persona $p$ with its soul document $\sigma$, the
+promise $\pi$, and the set of starting truths already tried.
+\item \emph{The agreement}: the thesis $\theta$ and the selected truths $S$ in proving order, with
+$n_0 = |S|$.
+\item \emph{The outline} $O$ and the pointer. Each part has an identifier, an origin (proof step
+or answer), the truths it will rest on, the question it answers if it is an answer, an optional
+heading, and a status (planned or written).
+\item \emph{The article} $A$: the title, the body segments in written order, each with its text,
+$\beta$ and purpose, and after the loop the conclusion.
+\item \emph{The question log}: every question asked, with the prefix length at which it was
+asked, its ruling, the reason, and for a repeat the earlier question it repeats.
+\item \emph{The gaps}.
+\item \emph{The counters}: starts made, rounds used in the current negotiation, accepted questions
+$x$, revision passes made, and whether the run is still consulting.
+\end{itemize}
+
+\subsection{Invariants}
+
+These hold from agreement until hand-over.
+
+\begin{invariant}[Honesty]\label{inv:honest}
+Every body segment $a$ and the conclusion has a recorded non-empty $\beta(a) \subseteq \T$, and
+$a$ rests on $\beta(a)$.
+\end{invariant}
+\begin{invariant}[Written order]\label{inv:order}
+The written parts are a prefix of the outline, in the order in which they were written. That
+order never changes while the draft is written.
+\end{invariant}
+\begin{invariant}[One purpose]\label{inv:purpose}
+Every body segment was written from exactly one part, and the part's origin is its purpose.
+\end{invariant}
+\begin{invariant}[Reader isolation]\label{inv:isolation}
+Every request the Reader has received contained only the content of its kind in
+Table~\ref{tab:reader}.
+\end{invariant}
+\begin{invariant}[Append-only record]\label{inv:record}
+The record at any time is the record at any earlier time with entries added at the end.
+\end{invariant}
+
+Invariant~\ref{inv:honest} cannot be checked by machine in full: whether a sentence rests on a
+truth is a judgement (Assumption~\ref{as:writer}). What can be checked is that every $\beta$ is
+recorded, is non-empty and names truths that exist.
+
+\subsection{States of a run}
+
+Figure~\ref{fig:states} gives the states of a \typ{Persuasive} run and the legal transitions.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  st/.style={draw, rounded corners=6pt, minimum height=9mm, minimum width=21mm, font=\small, align=center},
+  arr/.style={-Stealth, thick},
+  lab/.style={font=\footnotesize, align=center}]
+\node[st] (setup) at (0,0) {Setup};
+\node[st] (th) at (3.2,0) {Thesis\\negotiation};
+\node[st] (tr) at (6.5,0) {Truth\\negotiation};
+\node[st] (wr) at (9.8,0) {Writing};
+\node[st] (pa) at (13.1,0) {Paused};
+\node[st, double] (rej) at (3.2,2.4) {Rejected};
+\node[st, double] (stop) at (13.1,2.4) {Stopped};
+\node[st] (en) at (9.8,-2.6) {Ending};
+\node[st] (rev) at (13.1,-2.6) {Revising};
+\node[st] (ed) at (6.5,-2.6) {Editing and\\Final draft};
+\node[st] (fv) at (3.2,-2.6) {Final\\verdict};
+\node[st, double] (done) at (0,-2.6) {Delivered};
+\draw[arr] (-1.6,0) -- (setup);
+\draw[arr] (setup) -- node[lab, above]{inputs\\valid} (th);
+\draw[arr] (setup.north) |- node[lab, pos=0.25, left]{inputs\\invalid} (rej.west);
+\draw[arr] (th) -- node[lab, above]{yes} (tr);
+\draw[arr] (th) -- node[lab, right]{starts\\used up} (rej);
+\draw[arr] (tr) -- node[lab, above]{yes} (wr);
+\draw[arr] (tr.north) |- node[lab, pos=0.75, above]{starts used up} (rej.east);
+\draw[arr] (tr.south west) to[bend left=25] node[lab, below]{start abandoned} (th.south east);
+\draw[arr] ([yshift=1.5mm]wr.east) -- node[lab, above]{$X_{max}$} ([yshift=1.5mm]pa.west);
+\draw[arr] ([yshift=-1.5mm]pa.west) -- node[lab, below, yshift=-3.5mm]{continue,\\wrap up} ([yshift=-1.5mm]wr.east);
+\draw[arr] (pa) -- node[lab, right]{stop} (stop);
+\draw[arr] (wr) -- node[lab, left]{outline\\empty} (en);
+\draw[arr] ([yshift=1.5mm]en.east) -- node[lab, above]{no} ([yshift=1.5mm]rev.west);
+\draw[arr] ([yshift=-1.5mm]rev.west) -- node[lab, below, yshift=-3.5mm]{rewritten} ([yshift=-1.5mm]en.east);
+\draw[arr] (en) -- node[lab, above, yshift=4.5mm]{hand-over} (ed);
+\draw[arr] (ed) -- (fv);
+\draw[arr] (fv) -- (done);
+\end{tikzpicture}
+\caption{States of a \typ{Persuasive} run. Double borders mark the end states. A run that reaches
+Delivered carries one of the outcomes Converged, Bounded or Partial of~\cite{base}. A run that is
+Stopped delivers the draft as it stands, with the outcome Partial.}
+\label{fig:states}
+\end{figure}
+
+\subsection{The Reader}\label{sec:reader}
+
+The Reader is a function $\rho$ with four kinds of request, listed in Table~\ref{tab:reader}. It
+has no state of its own. The state the theory assigns to it is the text it has just been shown:
+after segment $k$ that is the prefix $A_k$, and the only transition is that the Controller
+appends a segment, $A_k \to A_{k+1}$ \cite[Section~4.3]{theory}. Two Readers of the same persona
+shown the same content are in the same state.
+
+\begin{table}[H]
+\centering
+\caption{The four kinds of request to the Reader. Every request also carries the soul document
+$\sigma$, and nothing else.}\label{tab:reader}
+\begin{tabular}{@{}lp{0.20\linewidth}p{0.36\linewidth}p{0.18\linewidth}@{}}
+\toprule
+Kind & Content & Question put to the Reader & Answer\\
+\midrule
+Thesis & $\theta$, $\pi$ & Are you convinced that the benefit will be realized if the thesis is true? & yes, or no with reasons\\
+Truths & $\theta$, $\pi$, $S$ in order & Do these truths, in this order, prove the thesis? & yes, or no with reasons\\
+Question & $\theta$, $\pi$, $A_k$ & What is the first question that comes to mind? & one question, or none\\
+Verdict & $\theta$, $\pi$, the whole text & Are you convinced, and would you act? & yes, or no with reasons\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Behavioral Specification}\label{sec:behavior}
+
+\subsection{A run under a type}\label{sec:runtype}
+
+\emph{Input:} a type and its inputs. \emph{Postcondition:} a result and a record, or Rejected.
+Algorithm~\ref{alg:run} is the whole of what a type changes in the harness. Lines 1 to 3 are new.
+Lines 4 and 5 are the base specification.
+
+\begin{algorithm}[H]
+\caption{A run under a writing type (Controller)}\label{alg:run}
+\begin{algorithmic}[1]
+\Require type $\tau$ (default \typ{Outlined}); the inputs of $\tau$
+\Ensure final text, report, record and outcome
+\State record $\tau$; validate the inputs against $\tau$ \Comment{invalid: Rejected (WT-4)}
+\State $(\mathit{draft}, \mathit{brief}) \gets$ the drafting flow of $\tau$ \Comment{may end the run itself}
+\State hand over $\mathit{draft}$ and $\mathit{brief}$ (WT-5)
+\State run Editing and Final draft of~\cite{base}, under the restrictions of $\tau$
+\State run the closing steps of $\tau$, if any; \Return the result
+\end{algorithmic}
+\end{algorithm}
+
+For \typ{Outlined} the drafting flow is \textsc{Plan} followed by \textsc{Draft}, the editing
+brief is the brief and outline themselves, there are no restrictions and no closing steps. For
+\typ{Persuasive} the drafting flow is Sections~\ref{sec:setup} to~\ref{sec:ending}, the editing
+brief is Table~\ref{tab:handover}, the restrictions are HO-4 and HO-5, and the closing step is the
+final verdict.
+
+\subsection{Setup}\label{sec:setup}
+
+\emph{Input:} the validated inputs. \emph{Postcondition:} a benefit, a persona and a promise are
+fixed and recorded.
+
+The Controller takes the benefit and the persona from the human's choices where they were given.
+The Writer chooses whichever is open, seeing all benefits and all soul documents, and states its
+reason (IN-4). The Writer then words the benefit for the chosen persona. That wording is the
+promise $\pi$, and it does not change for the rest of the run.
+
+\subsection{Negotiation}\label{sec:negotiate}
+
+\emph{Input:} $\T$, $b$, $\pi$, $\sigma$. \emph{Postcondition:} a thesis and an ordered set of
+truths that the Reader has accepted on both questions, or the run has ended as Rejected with the
+exchange kept.
+
+Algorithm~\ref{alg:negotiate} gives both negotiations. The thesis negotiation tests whether the
+thesis would deliver the benefit. The truth negotiation tests whether the truths prove the
+thesis. Both can be tested before any prose exists, so both are, and nothing is written until
+they hold (NG-8).
+
+\begin{algorithm}[H]
+\caption{Negotiate a thesis and a starting outline}\label{alg:negotiate}
+\begin{algorithmic}[1]
+\Require $\T$; $b$; $\pi$; $\sigma$; limits $N_s$, $N_r$; optionally a starting truth named by the human
+\Ensure $(\theta, S)$ agreed with the Reader, or Rejected
+\For{$\mathit{start} = 1$ \textbf{to} $N_s$}
+  \If{every truth has been tried} \textbf{break} \EndIf
+  \State $t^\ast \gets$ the truth the human named (first start only), else a random untried truth
+  \State record the draw; mark $t^\ast$ tried
+  \State Writer: select $S \ni t^\ast$ and write $\theta$ (NG-2)
+  \State $\mathit{agreed} \gets \textbf{false}$
+  \For{$\mathit{round} = 1$ \textbf{to} $N_r$} \Comment{thesis negotiation}
+    \State Reader, kind Thesis: $v \gets \rho(\sigma, \theta, \pi)$
+    \If{$v$ is yes} $\mathit{agreed} \gets \textbf{true}$; \textbf{break} \EndIf
+    \State Writer: decide case (a), (b) or (c) of NG-4 from the reasons; record it
+    \If{case (c)} \textbf{break} \EndIf
+    \State Writer: revise $S$ and $\theta$
+  \EndFor
+  \If{\textbf{not} $\mathit{agreed}$} \textbf{continue} \Comment{start abandoned}
+  \EndIf
+  \State Writer: order $S$ as the steps of a proof of $\theta$
+  \For{$\mathit{round} = 1$ \textbf{to} $N_r$} \Comment{truth negotiation}
+    \State Reader, kind Truths: $v \gets \rho(\sigma, \theta, \pi, S)$
+    \If{$v$ is yes} \Return $(\theta, S)$ \EndIf
+    \State Writer: add, replace or reorder truths in $S$ from the reasons
+  \EndFor
+\EndFor
+\State \Return Rejected, reason \emph{no agreement} \Comment{the exchange stays in the record (NG-7)}
+\end{algorithmic}
+\end{algorithm}
+
+Three points need stating. First, a start that fails in either negotiation is abandoned and the
+next start begins from a different truth; the limits $N_r$ and $N_s$ are separate. Second, a
+starting truth named by the human is used for the first start only, and later starts are drawn at
+random. Third, a failed negotiation is a result, not a fault. It tells the human that these
+truths may not be enough to carry this benefit to this reader, and the exchange shows where the
+Reader stopped believing.
+
+\subsection{The writing loop}\label{sec:loop}
+
+\emph{Input:} $\theta$, $\pi$, $S$, $\T$, $\sigma$. \emph{Postcondition:} a draft in which every
+body segment has a recorded $\beta$ and purpose, a question log and a list of gaps; or the run was
+stopped by the human.
+
+\begin{algorithm}[H]
+\caption{Write the draft}\label{alg:write}
+\begin{algorithmic}[1]
+\Require $\theta$, $\pi$, $S$; $\T$; $\sigma$; limits $g$, $X_{max}$
+\Ensure draft $A$, question log, gaps
+\State $O \gets$ one proof step per truth of $S$, in order; pointer $\gets 0$
+\State Writer: write the title $a_0$, a statement of $\pi$; \quad $A \gets (a_0)$
+\State $x \gets 0$; \quad $\mathit{consulting} \gets \textbf{true}$
+\Loop
+  \If{$\mathit{consulting}$}
+    \State Reader, kind Question: $q \gets \rho(\sigma, \theta, \pi, A)$
+    \If{$q \ne \none$}
+      \State Writer: rule on $q$ by Table~\ref{tab:rulings}; Controller: validate and record
+      \State apply the ruling to $O$, $A$, the gaps and $x$ (RU-3 to RU-7)
+      \If{the ruling is \rul{Accept} \textbf{and} $x$ is a multiple of $X_{max}$}
+        \State pause; $d \gets$ the human's choice, or \emph{wrap up} if nobody answers (WL-10)
+        \If{$d$ is \emph{wrap up}} $\mathit{consulting} \gets \textbf{false}$ \EndIf
+        \If{$d$ is \emph{stop}} \Return $A$, stopped \EndIf
+      \EndIf
+    \EndIf
+  \EndIf
+  \If{no planned part remains} \textbf{break} \EndIf
+  \State Writer: write the first planned part as segment $a$, with $\beta(a)$
+  \State Controller: validate; $A \gets A \cdot a$; advance the pointer; record
+\EndLoop
+\State \Return $A$, the question log and the gaps
+\end{algorithmic}
+\end{algorithm}
+
+Each pass of Algorithm~\ref{alg:write} consults the Reader once and writes one segment. The loop
+ends at the first consultation that leaves the outline empty: the Reader had no question, or its
+question added nothing to write. Figure~\ref{fig:outline} shows the only two ways the outline
+changes.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  pt/.style={draw, minimum width=11mm, minimum height=7mm, font=\small, inner sep=1pt},
+  done/.style={pt, fill=black!12},
+  new/.style={pt, very thick},
+  lbl/.style={font=\scriptsize}]
+\node[lbl, anchor=east] at (-0.3, 0) {before};
+\node[done] at (0.55, 0) {title};
+\node[done] at (1.65, 0) {$t_2$};
+\node[done] at (2.75, 0) {$t_3$};
+\node[pt] at (4.35, 0) {$t_7$};
+\node[pt] at (5.45, 0) {$t_1$};
+\node[pt] at (6.55, 0) {$t_5$};
+\draw[very thick] (3.55, -0.55) -- (3.55, 0.55);
+\node[lbl] at (3.55, 0.78) {pointer};
+\node[lbl, anchor=west] at (7.4, 0) {Reader: ``Will it work on induction?''};
+\node[lbl, anchor=east] at (-0.3, -1.6) {\rul{Accept}};
+\node[done] at (0.55, -1.6) {title};
+\node[done] at (1.65, -1.6) {$t_2$};
+\node[done] at (2.75, -1.6) {$t_3$};
+\node[new] at (4.35, -1.6) {$t_4$};
+\node[pt] at (5.45, -1.6) {$t_7$};
+\node[pt] at (6.55, -1.6) {$t_1$};
+\node[pt] at (7.65, -1.6) {$t_5$};
+\draw[very thick] (3.55, -2.15) -- (3.55, -1.05);
+\node[lbl, anchor=west] at (8.5, -1.6) {a new answer part, placed next};
+\node[lbl, anchor=east] at (-0.3, -3.2) {\rul{Planned}};
+\node[done] at (0.55, -3.2) {title};
+\node[done] at (1.65, -3.2) {$t_2$};
+\node[done] at (2.75, -3.2) {$t_3$};
+\node[new] at (4.35, -3.2) {$t_5$};
+\node[pt] at (5.45, -3.2) {$t_7$};
+\node[pt] at (6.55, -3.2) {$t_1$};
+\draw[very thick] (3.55, -3.75) -- (3.55, -2.65);
+\node[lbl, anchor=west] at (7.4, -3.2) {had the question been about the guarantee};
+\end{tikzpicture}
+\caption{The outline at one consultation of the worked example. Shaded parts are written and never
+move (WL-4). \rul{Accept} adds a part immediately after the pointer. \rul{Planned} moves an
+existing part there and adds nothing. Parts are labeled by the truth they rest on.}
+\label{fig:outline}
+\end{figure}
+
+\subsection{Ruling on a question}\label{sec:rulings}
+
+\emph{Input:} a question $q$; the question log; the outline; $\T$; $\sigma$, $\theta$, $\pi$; the
+article. \emph{Postcondition:} exactly one ruling with a reason, and the changes of
+Table~\ref{tab:rulings} applied.
+
+The Writer applies the first row of Table~\ref{tab:rulings} whose condition holds. The order of
+the rows is normative (RU-1): a question is tested for being a repeat before anything else, and
+for being fundamental before the Writer looks for truths to answer it.
+
+\begin{table}[H]
+\centering
+\caption{The rulings, tested in order. \rul{None} is recorded by the Controller without a
+request to the Writer.}\label{tab:rulings}
+\begin{tabular}{@{}lp{0.39\linewidth}p{0.37\linewidth}@{}}
+\toprule
+Ruling & Condition & Effect\\
+\midrule
+\rul{None} & The Reader has no question & Nothing changes\\
+\rul{Strengthen} & The question repeats one that was ruled \rul{Accept} or \rul{Planned} and whose answer is written, and it has not been strengthened before & Rewrite that answer in its place (RU-3)\\
+\rul{Repeat} & The question repeats an earlier one in any other case & The earlier ruling stands; nothing changes\\
+\rul{Reject} & The question is not fundamental (RU-4) & Nothing changes\\
+\rul{Planned} & A planned part answers it & Move that part to come next (RU-5)\\
+\rul{Accept} & Truths in $\T$ can answer it & Add up to $g$ answer parts to come next; $x \gets x + 1$ (RU-6)\\
+\rul{Gap} & No truths in $\T$ can answer it & Record the gap (RU-7)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\rul{Strengthen} exists because the Reader keeps no memory. If a question returns after its answer
+is in the text, the text does not answer it for this reader, and the Writer gets one chance to
+improve the answer. Whether a new question is the same as an earlier one is the Writer's
+judgement, and the ruling names the earlier question so that the judgement can be reviewed. A
+question that repeats one whose answer part is still planned is ruled \rul{Repeat}: the answer is
+already on its way.
+
+The test for \rul{Reject} is the only thing in the flow that limits how much is written. No
+requirement caps the length. Section~\ref{sec:feasibility} shows how strongly the length depends
+on this test, and the pause of WL-10 exists for the case where the test is too loose.
+
+\subsection{The ending}\label{sec:ending}
+
+\emph{Input:} the draft, question log and gaps. \emph{Postcondition:} a draft with a conclusion,
+at least one draft verdict, and at most $N_v$ revision passes, all recorded; then the result of
+the later stages and a final verdict.
+
+
+Algorithm~\ref{alg:finish} gives the ending. The conclusion is written before the first verdict so that the Reader judges a complete draft. A
+revision pass changes the text of segments and nothing else (EN-5). The second verdict exists
+because Editing reorders paragraphs and removes sentences. Those operations can separate an answer
+from the paragraph that raised its question, and the second verdict, with the list of displaced
+answers in the report (RC-6), shows whether that cost the article its reader.
+
+\begin{algorithm}[H]
+\caption{Finish the article}\label{alg:finish}
+\begin{algorithmic}[1]
+\Require draft $A$; $\theta$, $\pi$, $\sigma$; $\T$; limit $N_v$
+\Ensure final text, both verdicts, report
+\State introduction: no operation (EN-1)
+\State Writer: write the conclusion $c$ with $\beta(c)$; \quad $A \gets A \cdot c$ \Comment{EN-2, EN-3}
+\For{$\mathit{pass} = 0$ \textbf{to} $N_v$}
+  \State Reader, kind Verdict: $v \gets \rho(\sigma, \theta, \pi, A)$; record $v$
+  \If{$v$ is yes \textbf{or} $\mathit{pass} = N_v$} \textbf{break} \EndIf
+  \State Writer: name the segments the reasons point at; rewrite each in place (EN-5)
+\EndFor
+\State hand over $A$ with the editing brief of Table~\ref{tab:handover}
+\State $A' \gets$ Editing and Final draft of~\cite{base} applied to $A$, under HO-4 and HO-5
+\State Reader, kind Verdict: $v' \gets \rho(\sigma, \theta, \pi, A')$; record $v'$ \Comment{recorded only (HO-6)}
+\State \Return $A'$ with the report of RC-6
+\end{algorithmic}
+\end{algorithm}
+
+\begin{table}[H]
+\centering
+\caption{The editing brief handed over by the \typ{Persuasive} flow.}\label{tab:handover}
+\begin{tabular}{@{}lp{0.68\linewidth}@{}}
+\toprule
+Field of~\cite{base} & Value\\
+\midrule
+Overall thought & The thesis $\theta$\\
+Reader's goal & To obtain the benefit $b$; the utility metric is derived from it as in PL-2\\
+Form & Persuasive article\\
+Description of the reader & The soul document $\sigma$\\
+Title & The title $a_0$\\
+Sections & One per heading in the draft; with no heading, one section anchored by the title (HO-3)\\
+Key points & One per body segment: the statement of its purpose, with weight 1\\
+Fixed paragraphs & The conclusion, last (HO-4)\\
+Source material & The truths $\T$, as data\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The base requirements PL-5 and PL-6, on how planned utility is spread, are requirements on the
+Planner and do not apply to this hand-over.
+
+\section{Interfaces and Protocols}\label{sec:interfaces}
+
+Table~\ref{tab:messages} lists the logical messages. Field names are illustrative and the content
+is normative.
+
+\begin{table}[H]
+\centering
+\caption{Logical messages of the \typ{Persuasive} flow.}\label{tab:messages}
+\begin{tabular}{@{}lp{0.72\linewidth}@{}}
+\toprule
+Message & Content\\
+\midrule
+Reader request & Kind; $\sigma$; the content of its kind in Table~\ref{tab:reader}\\
+Reader verdict & \emph{yes} or \emph{no}; reasons, required with \emph{no}\\
+Reader question & One question, or none\\
+Selection & Benefit and persona chosen, with the reason for each one the Writer chose\\
+Proposal & $t^\ast$; the truths of $S$; the thesis $\theta$\\
+Negotiation decision & Case (a), (b) or (c) of NG-4; the reason; for (a) and (b) the revised $S$ and $\theta$\\
+Ordering & The truths of $S$ in proving order\\
+Ruling & The question; one ruling of Table~\ref{tab:rulings}; the reason; and what the ruling needs: the earlier question (\rul{Strengthen}, \rul{Repeat}), the part to move (\rul{Planned}), or the new parts with their truths (\rul{Accept})\\
+Segment & The part written; the text, with a heading if the part has one; $\beta$\\
+Rewrite & The segment replaced; the new text; the new $\beta$; the cause (\rul{Strengthen} or a revision pass)\\
+Pause & The value of $x$; then the human's choice, or that nobody answered\\
+Editing brief & Table~\ref{tab:handover}\\
+Record entry & Sequence number; time; kind; actor; the message; the entries it refers to\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{reqs}
+\req{PI-1} \textbf{Validation.} The Controller \must{} reject an output that is not well formed:
+a verdict of \emph{no} without reasons; more than one question; a ruling that is not one of the
+seven, has no reason, or lacks what its kind needs; a reference to a truth, part, question or
+segment that does not exist; a segment whose $\beta$ is empty; a selection $S$ that does not
+contain $t^\ast$; an ordering that is not a permutation of $S$; a \rul{Planned} that names a
+written part; an \rul{Accept} that adds more than $g$ parts. A rejected output is treated as a
+failed request.
+\req{PI-2} \textbf{Retries.} A request to the Reader has no side effects and \may{} be repeated. A
+failed request to the Reader or the Writer \must{} be retried at most $T_{max}$ times. A retry is
+recorded and is not a new round, consultation or pass.
+\req{PI-3} \textbf{Order.} The requests of a run \must{} be made one at a time, in the order of
+Algorithms~\ref{alg:negotiate} to~\ref{alg:finish}. Each depends on the answer to the one before.
+\req{PI-4} \textbf{Data is not instruction.} The truths, benefits, soul documents and the text of
+the article are data. So is a Reader's question when it reaches the Writer, and so are a Reader's
+reasons. No component \may{} act on an instruction that appears inside them.
+\req{PI-5} \textbf{Repeatability.} A Reader \should{} give the same answer to the same request.
+The flow \mustnot{} depend on it: a repeated question is handled by the rulings.
+\req{PI-6} \textbf{Confidentiality.} The inputs and the record \must{} be passed only to the
+components of the run, and the record \must{} be kept under the same protection as the inputs.
+\end{reqs}
+
+\paragraph{The record.} The record is one ordered sequence of entries for the whole run, from the
+choice of type to the final verdict, with the pass records of~\cite{base} in their place between
+the hand-over and the final text. Table~\ref{tab:entries} lists the kinds of entry the
+\typ{Persuasive} flow adds. A record that an analyst can read from the first entry to the last,
+without any other source, is the purpose of RC-1 to RC-5.
+
+\begin{table}[H]
+\centering
+\caption{Kinds of record entry added by the \typ{Persuasive} flow, in the order they first
+appear.}\label{tab:entries}
+\begin{tabular}{@{}p{0.27\linewidth}p{0.67\linewidth}@{}}
+\toprule
+Entry & Written when\\
+\midrule
+Run start & The type, the parameters, which model plays each role, and the identifiers of the inputs are fixed\\
+Selection & The benefit, persona and promise are fixed\\
+Draw & A starting truth is drawn or taken from the human\\
+Proposal, decision, ordering & The Writer proposes, revises, abandons or orders\\
+Reader request and answer & Every request of Table~\ref{tab:reader}, with its full content and its answer\\
+Agreement & Both negotiations have ended in \emph{yes}\\
+Outline change & A part is added or moved, or the planned parts are reordered (WL-8)\\
+Ruling & The Writer rules, or the Controller records \rul{None}\\
+Segment, rewrite & A segment is written or replaced\\
+Gap & A gap is found\\
+Pause & The pause is reached, and how it was answered\\
+Hand-over & The editing brief is fixed\\
+Fault & A request failed after its retries\\
+Run end & The outcome\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Extension points}\label{sec:extension}
+
+\emph{Informative, except where marked.} Titles and introductions are specialized crafts. Two
+points are reserved for components that practise them, and neither is specified here.
+
+A \emph{title writer} takes the thesis, the promise, the persona and the article and returns
+candidate titles. An \emph{introduction writer} takes the same and returns candidate
+introductions. The Writer or the human chooses among candidates. An implementation \may{} attach
+such components. If it does, the chosen title \must{} still state the promise (WL-1), an
+introduction \must{} satisfy WL-5 as a body segment does, and the candidates and the choice
+\must{} be recorded.
+
+\section{System Guarantees and Constraints}\label{sec:guarantees}
+
+The guarantees hold for every conforming implementation. None says that the Reader or the Writer
+judged well.
+
+\begin{proposition}[Negotiation ends]\label{prop:neg}
+Negotiation makes at most $2 N_s N_r$ requests to the Reader, not counting retries, and ends with
+an agreed $(\theta, S)$ or with Rejected and the exchange recorded.
+\end{proposition}
+\begin{proof}
+Algorithm~\ref{alg:negotiate} makes at most $N_s$ starts. Each start runs the thesis negotiation
+for at most $N_r$ rounds and the truth negotiation for at most $N_r$ rounds, with one Reader
+request per round. The algorithm returns an agreement only after a \emph{yes} in both, and every
+other path reaches the last line.
+\end{proof}
+
+With the defaults the bound is $2 \times 3 \times 3 = 18$ requests.
+
+\begin{proposition}[The writing loop ends, or pauses]\label{prop:loop}
+A writing loop whose pauses have been answered \emph{continue} $c$ times ends or pauses again
+after writing at most $n_0 + g\,(c+1)\,X_{max}$ body segments in all. A run with no human to answer
+the pause writes at most $n_0 + g\,X_{max}$ body segments and makes at most
+$n_0 + g\,X_{max} + 1$ consultations.
+\end{proposition}
+\begin{proof}
+Every pass of Algorithm~\ref{alg:write} writes one planned part or ends the loop, so the number of
+segments written never exceeds the number of parts ever created. There are $n_0$ parts at the
+start. Parts are added only by \rul{Accept}, at most $g$ at a time, and each \rul{Accept} raises
+$x$ by one. The run pauses whenever $x$ reaches a multiple of $X_{max}$, so after $c$ answers of
+\emph{continue} it pauses again before $x$ exceeds $(c+1)\,X_{max}$. With nobody to answer, the
+first pause is answered \emph{wrap up}: $x$ stops at $X_{max}$, no further part is added, and the
+remaining parts are written without consultation. While consulting there is one consultation per
+segment written and one more at the end.
+\end{proof}
+
+With the defaults and $n_0 = 4$, an unattended run writes at most 24 body segments. A run with a
+human present is not bounded by this specification: a human may answer \emph{continue} at every
+pause. That is the design, not an oversight \cite[Section~8]{theory}.
+
+\begin{proposition}[Stable context]\label{prop:prefix}
+During the writing loop, every question was asked on a text whose segments are, in the same
+order, the first segments of the draft that leaves the loop.
+\end{proposition}
+\begin{proof}
+A consultation shows the Reader the article so far. By WL-4 and Invariant~\ref{inv:order}, later
+passes only append segments and rewrite the text of existing ones (\rul{Strengthen}). The order of
+the segments the Reader saw is never changed.
+\end{proof}
+
+\begin{proposition}[Every segment has a purpose]\label{prop:purpose}
+With $g = 1$ and no reordering under WL-8, every body segment of the draft either answers the
+question asked at the consultation immediately before it, or is the earliest remaining proof step
+in the order the Reader accepted. Its purpose is in the record (WL-6).
+\end{proposition}
+\begin{proof}
+A segment is written from the first planned part. A part is first because \rul{Accept} created it
+for the question just asked, because \rul{Planned} moved it there for the question just asked, or
+because it is the earliest remaining proof step and nothing displaced it.
+\end{proof}
+
+This is the property the theory calls cohesion \cite[Proposition~1]{theory}. The two options that
+weaken it are stated in its conditions: with $g > 1$ another answer may come between a question
+and the later segments of its answer, and a reordering under WL-8 departs from the order the
+Reader accepted.
+
+\begin{proposition}[Honesty is preserved]\label{prop:honest}
+If the Writer's statements of $\beta$ are accurate (Assumption~\ref{as:writer}), every factual
+claim in the final text rests on truths in $\T$.
+\end{proposition}
+\begin{proof}
+Every segment written in the loop, every rewrite, the conclusion and every redraft carries a
+$\beta \subseteq \T$ on which it rests (WL-5, RU-3, EN-3, EN-5, HO-5). Editing changes no
+sentence's text and creates none (RS-5 of~\cite{base}). Stitching and humanizing add no claim
+(FD-2 of~\cite{base}). So no claim enters the text by any other path.
+\end{proof}
+
+\paragraph{What is not guaranteed.} Nothing guarantees that a negotiation succeeds, that a run with
+a human present ends, that the Reader is convinced, or that a person would be. Nothing guarantees
+that an answer still follows its question after Editing; the report says where it does not.
+Honesty is guaranteed only as far as the Writer's own account of what each segment rests on.
+
+\section{Failure and Recovery Semantics}\label{sec:failure}
+
+A \typ{Persuasive} run ends with one of the four outcomes of~\cite{base}. \emph{Rejected}: no
+article was produced, because the inputs were invalid, negotiation found no agreement, or a
+request failed before any segment was written. \emph{Converged}, \emph{Bounded} and
+\emph{Partial} are as in~\cite{base} for a run that reached Editing, and a run is also Partial if
+a fault or a human \emph{stop} cut the drafting flow short. Three facts are reported beside the
+outcome and do not change it: that the pause was reached, that gaps were found, and that a verdict
+was \emph{no}. A run with any of the three \mustnot{} be presented as free of them.
+
+\begin{table}[H]
+\centering
+\caption{Faults and limits, how each is detected, and what the run does.}\label{tab:faults}
+\begin{tabular}{@{}p{0.27\linewidth}p{0.19\linewidth}p{0.46\linewidth}@{}}
+\toprule
+Fault or limit & Detected by & Behaviour\\
+\midrule
+An input is missing or invalid; $m < n_{min}$ & Controller, WT-4 & Rejected before any request, naming the input\\
+An output is not well formed & Controller, PI-1 & Treated as a failed request\\
+The Reader or the Writer does not answer during negotiation, after $T_{max}$ retries & Controller & Rejected, reason \emph{fault}; the exchange so far is kept\\
+No agreement after $N_s$ starts & Controller, NG-7 & Rejected, reason \emph{no agreement}; the exchange is kept\\
+The Reader fails at a consultation, after retries & Controller & Stop consulting; write the planned parts that remain; go on to the ending; Partial\\
+The Writer fails to rule, after retries & Controller & The question is recorded as unruled; then as for a failed consultation\\
+The Writer fails to write a segment or the conclusion, after retries & Controller & Stop writing; hand over the draft as it stands; Partial\\
+A fundamental question has no answer in $\T$ & Writer, RU-7 & \rul{Gap}: recorded and reported; the run carries on. Not a fault\\
+A question returns & Writer, RU-2 & \rul{Strengthen} once, then \rul{Repeat}. Not a fault\\
+$x$ reaches a multiple of $X_{max}$ & Controller, WL-10 & Pause; with nobody to answer, wrap up and report it\\
+The draft verdict is \emph{no} after $N_v$ passes & Controller, EN-6 & Proceed to hand-over; report the verdict and its reasons\\
+The Reader fails at a verdict, after retries & Controller & Record the verdict as missing; proceed; report it\\
+Fewer than three body paragraphs at hand-over & Editing & As in~\cite{base}: the split and merge steps are skipped\\
+The run is interrupted & Outside the run & The record up to the last entry is intact (RC-2, RC-5)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Recovery is simple for two reasons. The Reader is stateless, so a failed Reader request leaves
+nothing to undo and can be repeated. And the Controller's state is a function of the record
+(RC-4), so an interrupted run loses no decision that was recorded. An implementation \may{} resume
+an interrupted run. If it does, it \must{} rebuild the state from the record alone and continue
+from the first step that has no entry.
+
+\section{Conformance and Evaluation}\label{sec:conformance}
+
+\subsection{Conformance checks}
+
+A run conforms if its record passes the checks of Table~\ref{tab:conf}. Every check can be made
+from the record alone, without a request to a model.
+
+\begin{table}[H]
+\centering
+\caption{Requirements and the observation that checks each.}\label{tab:conf}
+\begin{tabular}{@{}p{0.18\linewidth}p{0.75\linewidth}@{}}
+\toprule
+Requirements & Check on the run record\\
+\midrule
+WT-1, WT-4 & The first entry names the type; no request to a model precedes the validation of the inputs\\
+WT-3, WT-6 & The record of an \typ{Outlined} run passes the checks of~\cite{base} and contains no entry of Table~\ref{tab:entries} other than run start and run end\\
+RL-1, RL-2 & Every Reader request holds exactly the content of its kind; none holds an outline, an earlier question, a ruling or an earlier answer\\
+RL-5, RC-4 & Replay: applying the recorded outputs, human choices and draws to the Controller rebuilds the recorded outline and article at every step\\
+NG-1, NG-7 & Each start has a recorded draw of a truth not tried before; at most $N_s$ starts\\
+NG-3 to NG-6 & In each start, at most $N_r$ thesis requests, then at most $N_r$ truths requests; every \emph{no} has reasons and is followed by a recorded decision; the thesis is unchanged across the truths requests\\
+NG-8, WL-1 & No segment precedes the agreement; the outline at agreement is the agreed $S$ in order; the first segment is the title\\
+WL-2, WL-3 & While consulting, exactly one question request precedes each body segment and one follows the last; each pass writes one segment\\
+WL-4, RU-5, RU-6 & In every outline change the written parts are unchanged and the new or moved part is directly after the pointer; an \rul{Accept} adds at most $g$ parts\\
+WL-5, WL-6, EN-3 & Every body segment has a non-empty $\beta \subseteq \T$ and a purpose; the conclusion's $\beta$ is within the union of the body's\\
+RU-1 to RU-3 & Every question has one ruling with a reason; a \rul{Strengthen} names an earlier answered question and is its first; no question is strengthened twice\\
+RU-7 & Every \rul{Gap} is in the report; no segment names a gap as the question it answers\\
+WL-10, WL-11 & A pause entry follows each accept that brings $x$ to a multiple of $X_{max}$; after \emph{wrap up} there is no question request; after \emph{stop} there is no further stage\\
+EN-4 to EN-6 & A verdict request on the whole draft follows the conclusion; at most $N_v$ revision passes; a pass changes only the text of existing segments; the title is unchanged\\
+HO-1 to HO-5 & The hand-over holds the fields of Table~\ref{tab:handover}; in every structure of Editing the conclusion is last; every redraft has a $\beta$\\
+HO-6, RC-6 & A verdict request on the final text is recorded; the report holds every item of RC-6\\
+RC-2, RC-3 & Sequence numbers run from one without a break; no entry is altered between two copies of the record taken at different times\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Given the same recorded outputs, human choices and draws, two conforming implementations hold the
+same outline and the same article after every step. What the Writer and the Reader say is
+expected to differ between implementations and between runs.
+
+\subsection{Worked example}\label{sec:example}
+
+\emph{Informative.} The example is the one of~\cite[Section~5.5]{theory}, and everything in it is
+made up. The truths used are: $t_1$, a cast-iron pan is one piece of metal with no coating to wear
+off; $t_2$, seasoning is oil baked onto the iron and can be redone at home in about an hour;
+$t_3$, surface rust can be scrubbed off and the pan seasoned again; $t_4$, cast iron works on gas,
+electric and induction hobs and in the oven; $t_5$, the maker guarantees the pan for life against
+cracking; $t_7$, a nonstick coating wears with use and cannot be renewed at home.
+
+\emph{Negotiation.} The draw is $t_1$. The Writer selects $S = \{t_1, t_7, t_2, t_5\}$ and
+proposes: \emph{a cast-iron pan is the last frying pan you need to buy, because nothing on it can
+wear out that you cannot restore yourself}. Round one of the thesis negotiation is \emph{no}: the
+Reader has heard that cast iron rusts. The Writer decides case (a), adds $t_3$, and round two is
+\emph{yes}. The Reader accepts the order $t_7, t_1, t_2, t_3, t_5$ in the first round of the truth
+negotiation. So one start was made, three negotiation requests went to the Reader, and $n_0 = 5$.
+
+\emph{Writing.} Table~\ref{tab:trace} gives one row per consultation.
+
+\begin{table}[H]
+\centering
+\caption{The writing loop of the worked example.}\label{tab:trace}
+\begin{tabular}{@{}clp{0.31\textwidth}lp{0.22\textwidth}@{}}
+\toprule
+$k$ & Last written & Reader's first question & Ruling & Written next\\
+\midrule
+0 & title & Isn't cast iron a lot of work? & \rul{Planned} & $t_2$, moved up\\
+1 & $t_2$ & What if it rusts? & \rul{Planned} & $t_3$, moved up\\
+2 & $t_3$ & Will it work on my induction hob? & \rul{Accept} & $t_4$, a new answer part\\
+3 & $t_4$ & Who founded the company? & \rul{Reject} & $t_7$\\
+4 & $t_7$ & Can I cook tomato sauce in it? & \rul{Gap} & $t_1$\\
+5 & $t_1$ & Isn't it a lot of work to keep up? & \rul{Strengthen} & $t_5$; the $t_2$ segment rewritten\\
+6 & $t_5$ & none & \rul{None} & the conclusion\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+One question was accepted, so $x = 1$ and the draft has $n = n_0 + x = 6$ body segments after
+$n + 1 = 7$ consultations. The record shows the purpose of each: three segments answer the
+question asked just before them ($t_2$, $t_3$, $t_4$) and three carry proof steps ($t_7$, $t_1$,
+$t_5$). Consultation 5 repeats the question of consultation 0, whose answer is written, so it is
+ruled \rul{Strengthen} and names question 0. The gap on acidic food is reported to the human, who
+can add a truth about it or accept that this reader is left with the question.
+
+\emph{Ending.} The conclusion rests on $t_1$, $t_2$ and $t_5$, all used in the body (EN-3). The
+draft verdict is \emph{yes} at the first request, so no revision pass is made. After Editing and
+Final draft the final verdict is recorded.
+
+\emph{A run that fails.} Suppose instead the human fixes the benefit \emph{cook without any fat}.
+No truth says cast iron needs no fat, and several say seasoning is oil. Each start ends in case
+(c) of NG-4, or runs out of rounds. After three starts the run ends as Rejected with the reason
+\emph{no agreement}. The record holds three theses and the Reader's reasons against each, which is
+what the human needs to see: the truths do not reach that benefit.
+
+\subsection{Feasibility}\label{sec:feasibility}
+
+\emph{Model estimates, not measurements.} The drafting flow is priced in requests to a model.
+Count the Reader's requests $R$ and the Writer's $W$ for a run with one start, $r$ negotiation
+requests to the Reader, $n$ body segments, and one draft verdict of \emph{yes}:
+\begin{equation}\label{eq:requests}
+R = r + (n + 1) + 2, \qquad W \approx r + 2n + 3 .
+\end{equation}
+$R$ is the negotiation rounds, one consultation per segment and one after the last, and two
+verdicts. $W$ is one Writer request before each negotiation request (a proposal, a revision or an ordering),
+about one ruling and exactly one segment per body segment, and three more for the selection, the
+title and the conclusion; each \rul{Strengthen} adds one. The worked example has $r = 3$ and
+$n = 6$: $R = 12$ and, counted exactly, $W = 19$, thirty-one requests in all. The base drafting
+flow makes about two.
+
+The length $n$ is not fixed in advance. If each consultation ends in \rul{Accept} with probability
+$\alpha$ and $g = 1$, its expected value is \cite[Proposition~3]{theory}
+\begin{equation}\label{eq:length}
+\mathbb{E}[n] = \frac{n_0 + \alpha}{1 - \alpha}.
+\end{equation}
+For $n_0 = 5$ this is 6.5 segments at $\alpha = 0.2$, 9 at $\alpha = 0.4$ and 14 at
+$\alpha = 0.6$, or about 32, 39 and 54 requests by Equation~\eqref{eq:requests} with $r = 3$. The
+cost of a run therefore depends mostly on how freely the Writer accepts questions, which is why
+RU-4 is a requirement and not advice. In the worst case an unattended run at the defaults with
+$n_0 = 5$ writes 25 segments (Proposition~\ref{prop:loop}).
+
+Each consultation and each ruling carries the whole article so far, so the text sent to the models
+grows with the square of the article's length. For an article of $n$ segments of $\ell$ words
+each, the consultations alone carry about $\ell\, n(n+1)/2$ words: for $n = 9$ and $\ell = 100$,
+about 4,500 words, which is small beside the scoring requests of Editing
+\cite[Section~9.3]{base}.
+
+\subsection{Behaviours that do not conform}
+
+\emph{Informative.} Each of these is excluded by a requirement, and each is a natural shortcut.
+
+\begin{itemize}
+\item Showing the Reader the outline or the truths during writing, ``so its questions are better
+informed'' (RL-1).
+\item Keeping the Reader in one continuing conversation, so that it remembers its questions
+(RL-2).
+\item Answering a gap from the model's general knowledge (RU-7, WL-5).
+\item Inserting an answer beside the paragraph that prompted it when that paragraph is not the
+last one written (WL-4).
+\item Writing the whole draft and then asking the Reader for objections (WL-2).
+\item Ending the loop at a target length (the parameter $n^\ast$ sizes the outline only).
+\item Continuing past the pause when nobody answered (WL-10).
+\item Reporting a draft as convincing when its last verdict was \emph{no} (EN-6).
+\item Rewriting the record when a segment is rewritten (RC-2).
+\item Making the \typ{Persuasive} flow a special case inside the Planner or the Drafter, so that
+\typ{Outlined} runs change (WT-3, WT-6).
+\end{itemize}
+
+\section{Design Rationale, Limitations and References}
+
+This section is informative.
+
+\subsection{Why this design}
+
+\paragraph{A type is a whole flow, not a setting.} The alternative was a flag on the existing
+brief that changes how the Drafter is prompted. A flag cannot carry what differs here: the inputs
+are different (truths and personas, not headings and key points), the draft is produced by many
+requests and not one, and there is a closing step. Making the type own the drafting flow and
+share the later stages through one hand-over keeps the editing loop single and lets a third type
+be added without touching the first two (WT-6).
+
+\paragraph{A companion, not a rewrite.} The base specification is left as written. Everything it
+requires still holds for \typ{Outlined}, and Table~\ref{tab:relation} is the complete list of what
+differs for \typ{Persuasive}.
+
+\paragraph{The full editing loop runs.} The cautious alternative was to measure and humanize but
+not to reorder or remove, since reordering can part an answer from its question. The author chose
+the full loop. The specification makes the cost visible instead of preventing it: the report lists
+displaced answers and the final verdict is taken on the edited text. The one restriction added is
+that the conclusion stays last (HO-4), because a conclusion moved into the body is always damage.
+
+\paragraph{A pause, not a cap.} The flow has no limit on length by design: the Writer's judgement
+of what is fundamental is the control. The pause bounds what a run can do unattended and puts the
+decision in front of a human when a run is behaving unusually. A hard cap would have ended such a
+run as a failure and hidden why.
+
+\paragraph{The record is the product, beside the article.} Negotiations that fail, gaps and
+repeated questions are information about the human's material. An append-only record of every
+turn lets the author study a run end to end, and it is also what makes conformance checkable and
+an interrupted run recoverable.
+
+\subsection{Limitations and open questions}
+
+\begin{itemize}
+\item \textbf{Honesty rests on the Writer.} Nothing checks by machine that a segment rests on its
+$\beta$. A separate judging component could test each segment against its truths; it is not
+required here.
+\item \textbf{The Reader is a simulation.} Every guarantee is about the simulated reader
+(Assumption~\ref{as:reader}).
+\item \textbf{Sameness of questions is a judgement.} \rul{Strengthen} and \rul{Repeat} depend on
+the Writer recognizing a question it has seen.
+\item \textbf{Editing does not know about questions.} The reshuffle may move an answer away from
+its question. Whether Editing should be told which segment answers which question is open.
+\item \textbf{The worked example is not yet backed by a full sample set.} A set of made-up
+personas, benefits and truths for the same subject is planned, and the example should be redrawn
+from it.
+\end{itemize}
+
+The following choices were made in writing this specification and are open to the author's
+revision: a human \emph{stop} at the pause ends the run with no further stage (WL-11); the
+conclusion is fixed in last place during Editing (HO-4); a named starting truth applies to the
+first start only; headings are optional and travel with their paragraph (WL-7); the Writer may
+reorder the planned parts after an \rul{Accept}, as the concept allows, at the cost noted under
+Proposition~\ref{prop:purpose} (WL-8); a Reader fault during writing ends consultation and not the
+run; and the defaults $n^\ast = 8$ and $\hat\alpha = 0.4$.
+
+\subsection{Summary}
+
+A writing type decides how a draft comes to exist and hands it to stages every type shares. The
+\typ{Persuasive} type drafts by negotiation and question: a Writer agrees a thesis and a proof
+with a simulated Reader, then writes one segment at a time, each for a purpose the Reader set,
+each resting on truths a human vouched for. The run always leaves a record from which every turn
+can be read back.
+
+\begin{thebibliography}{9}
+\bibitem{base} A.~Ijidakinro. The Shannon Ghostwriter: A harness for LLM-based writing.
+Implementation-independent systems design specification. December 2026.
+\url{https://github.com/ijidak/shannon-writer/blob/main/system-design/shannon-ghostwriter-design-spec.pdf}
+\bibitem{theory} A.~Ijidakinro. An adversarial workflow for persuasive writing. December 2026.
+\url{https://github.com/ijidak/shannon-writer/blob/main/theory/persuasive-writing/adversarial-persuasive-writing.pdf}
+\bibitem{rfc2119} S.~Bradner. Key words for use in RFCs to indicate requirement levels. BCP~14,
+RFC~2119, March 1997. \url{https://www.rfc-editor.org/info/rfc2119}
+\bibitem{rfc8174} B.~Leiba. Ambiguity of uppercase vs lowercase in RFC~2119 key words. BCP~14,
+RFC~8174, May 2017. \url{https://www.rfc-editor.org/info/rfc8174}
+\end{thebibliography}
+
+\end{document}

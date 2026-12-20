@@ -12,6 +12,10 @@ All notable changes to Shannon Writer are listed here, newest first. The format 
   `theory/persuasive-writing/`. It argues that questions from a simulated reader are a better way than an outline of topics to
   guide a language model toward logical, cohesive writing, and is the theory for a persuasive
   writing flow that is planned and not built yet.
+- A draft design specification, "The Persuasive Writing Flow: An Adversarial Workflow for the
+  Shannon Ghostwriter", in `system-design/persuasive-writing/`. It specifies writing types (the
+  user's choice of type picks the drafting flow) and the persuasive flow as the first new type.
+  Nothing in the program changes yet.
 - A walk-through of one real run, traced through the code pass by pass, with the numbers each
   step produced: `docs/walkthrough.md`.
 - Licenses. The program is under the MIT License (`LICENSE`). The two papers in `theory/` and
