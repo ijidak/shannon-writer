@@ -23,6 +23,11 @@ All notable changes to Shannon Writer are listed here, newest first. The format 
   `shannon project init` writes starter files without overwriting any; `/project` shows the same
   in the harness. See `docs/projects.md`. The persuasive flow that reads a project is not built
   yet, and nothing here calls a model.
+- Writing types. Every run has one, which decides how the draft is written; `outlined`, the
+  default, is the run the program has always made, unchanged. `shannon types` lists the types,
+  `shannon run --type NAME` and `/type NAME` in the harness choose one, and a `type` key in a
+  `project.toml` in the project folder sets the folder's default. An outlined run's `run.json`
+  now records `"type": "outlined"`; older records read as outlined and still pass `shannon check`.
 - A second theory paper, "An Adversarial Workflow for Persuasive Writing", in
   `theory/persuasive-writing/`. It argues that questions from a simulated reader are a better way than an outline of topics to
   guide a language model toward logical, cohesive writing, and is the theory for a persuasive

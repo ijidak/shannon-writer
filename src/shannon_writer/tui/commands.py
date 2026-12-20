@@ -29,6 +29,7 @@ BUILTIN_COMMANDS: tuple[tuple[str, str], ...] = (
     ("edit", "Measure and reshuffle the draft until it is stable"),
     ("final", "Stitch and humanize the edited work into final.md"),
     ("run", "Plan, draft, edit and finalize in one go"),
+    ("type", "Show or choose the writing type of the next run"),
     ("status", "Show the project, the models and the state of the run"),
     ("report", "Show the report of the last run (report.md)"),
     ("project", "Show the project's truths, benefits and personas"),
@@ -88,12 +89,12 @@ class CommandRegistry:
 
 def default_registry() -> CommandRegistry:
     """The built-in commands with their handlers."""
-    from shannon_writer.tui import builtins, settings_commands, writing
+    from shannon_writer.tui import builtins, settings_commands, type_commands, writing
 
     registry = CommandRegistry()
     for name, summary in BUILTIN_COMMANDS:
         registry.add(name, summary, builtins.HANDLERS.get(name))
-    for handlers in (settings_commands.HANDLERS, writing.HANDLERS):
+    for handlers in (settings_commands.HANDLERS, writing.HANDLERS, type_commands.HANDLERS):
         for name, handler in handlers.items():
             registry.attach(name, handler)
     return registry

@@ -107,6 +107,9 @@ RECORD_FORMAT = 1
 TOLERANCE = 1e-9
 """Slack on the stability test, so a change exactly on its tolerance counts as within it."""
 
+OUTLINED_TYPE = "outlined"
+"""The writing type ``run.json`` records when it names none: the base flow (WT-3)."""
+
 RUN_FILE = "run.json"
 BRIEF_FILE = "brief.json"
 PARAMETERS_FILE = "parameters.json"
@@ -358,6 +361,9 @@ class Controller:
     ``r_max = 0``. One Controller can run many pieces; it keeps nothing between runs.
     """
 
+    writing_type: str = OUTLINED_TYPE
+    """The writing type ``run.json`` records as ``type`` (WT-1, ADR 0021)."""
+
     def __init__(
         self,
         *,
@@ -533,6 +539,7 @@ class _Run:
         self.used_paragraphs: set[str] = set()
         self.journal: dict[str, Any] = {
             "format": RECORD_FORMAT,
+            "type": controller.writing_type,
             "status": "running",
             "state": self.state.value,
             "states": [],
@@ -1391,6 +1398,11 @@ class RunRecord:
     final: dict[str, Any] | None
     """``final.json`` as written (``text``, ``measurement``, ``notes``, ``pass``,
     ``delivered``), or ``None`` when no text was delivered."""
+
+    @property
+    def writing_type(self) -> str:
+        """The run's writing type. A record written before types existed has none: outlined."""
+        return self.journal.get("type") or OUTLINED_TYPE
 
     @property
     def final_text(self) -> str | None:

@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from shannon_writer.tui.type_commands import describe_session_type
+
 if TYPE_CHECKING:
     from shannon_writer.tui.session import Session
 
@@ -30,6 +32,7 @@ def status_command(session: Session, args: str) -> None:
             ("Primary writer", models.primary_label),
             ("Secondary writer", models.secondary_label),
             ("Scorer", models.scorer_label),
+            ("Writing type", describe_session_type(session)),
             ("State", session.state.value),
             *session.writing.status_rows(),
         ],
