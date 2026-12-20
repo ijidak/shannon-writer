@@ -16,6 +16,7 @@ Type what you want written in plain words, or a slash command. Plain text starts
 | `/run` | Do everything that is left: plan, draft, edit and finalize, stopping only for the outline's approval |
 | `/status` | Show the project, the models, the state of the run and where the piece is |
 | `/report` | Show the report of the last run (report.md) |
+| `/project` | Show the project's truths, benefits and personas (the same as `shannon project show`; see [projects.md](projects.md)) |
 | `/config` | Show the settings and where each one came from |
 | `/model` | Show or change the writing and scoring models |
 | `/clear` | Clear the screen |

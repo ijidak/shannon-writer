@@ -1,7 +1,7 @@
 """Command-line entry point: the ``shannon`` program.
 
-``setup``, ``doctor``, ``config``, ``run`` and ``check`` work. A command added to the list
-before its code exists prints "Not built yet." and exits with code 2. ``shannon`` with no
+``setup``, ``doctor``, ``config``, ``run``, ``check`` and ``project`` work. A command added to
+the list before its code exists prints "Not built yet." and exits with code 2. ``shannon`` with no
 command opens the interactive harness, after running setup first if nothing is configured yet.
 """
 
@@ -25,6 +25,7 @@ COMMANDS: tuple[tuple[str, str], ...] = (
     ("config", "show or change settings"),
     ("run", "write a piece from a brief without the interactive screen"),
     ("check", "verify a finished run against the specification"),
+    ("project", "check, show or start a project's truths, benefits and personas"),
 )
 
 
@@ -66,6 +67,10 @@ def build_parser() -> argparse.ArgumentParser:
             setup_commands.configure_doctor_parser(command_parser)
         elif name == "check":
             check_commands.configure_parser(command_parser)
+        elif name == "project":
+            from shannon_writer.projects import commands as project_commands
+
+            project_commands.configure_parser(command_parser)
         elif name == "run":
             from shannon_writer.tui import run_command
 
@@ -85,6 +90,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return setup_commands.run_doctor_command(args)
     if args.command == "check":
         return check_commands.run(args)
+    if args.command == "project":
+        from shannon_writer.projects import commands as project_commands
+
+        return project_commands.run(args)
     if args.command == "run":
         from shannon_writer.tui import run_command
 

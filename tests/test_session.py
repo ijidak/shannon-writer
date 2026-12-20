@@ -37,6 +37,7 @@ def test_the_command_list_is_the_planned_one():
         "run",
         "status",
         "report",
+        "project",
         "config",
         "model",
         "clear",

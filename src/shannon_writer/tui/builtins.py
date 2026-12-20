@@ -45,9 +45,19 @@ def quit_command(session: Session, args: str) -> None:
     session.finished = True
 
 
+def project_command(session: Session, args: str) -> None:
+    """Show the same as ``shannon project show``."""
+    from shannon_writer.projects.commands import describe_project
+    from shannon_writer.projects.loader import load_project
+
+    for line in describe_project(load_project(session.project.root)):
+        session.output.write(line)
+
+
 HANDLERS = {
     "help": help_command,
     "status": status_command,
     "clear": clear_command,
     "quit": quit_command,
+    "project": project_command,
 }

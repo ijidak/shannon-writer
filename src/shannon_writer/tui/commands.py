@@ -31,6 +31,7 @@ BUILTIN_COMMANDS: tuple[tuple[str, str], ...] = (
     ("run", "Plan, draft, edit and finalize in one go"),
     ("status", "Show the project, the models and the state of the run"),
     ("report", "Show the report of the last run (report.md)"),
+    ("project", "Show the project's truths, benefits and personas"),
     ("config", "Show the settings and where each one came from"),
     ("model", "Show or change the writing and scoring models"),
     ("clear", "Clear the screen"),

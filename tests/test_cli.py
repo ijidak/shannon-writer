@@ -11,7 +11,7 @@ COMMAND_NAMES = [name for name, _ in COMMANDS]
 
 
 def test_command_list_matches_the_plan():
-    assert COMMAND_NAMES == ["setup", "doctor", "config", "run", "check"]
+    assert COMMAND_NAMES == ["setup", "doctor", "config", "run", "check", "project"]
 
 
 def test_help_lists_every_command(capsys):
@@ -43,7 +43,7 @@ def test_each_command_has_help(name, capsys):
 # Every command is built: see test_config_commands.py, test_setup_wizard.py, test_doctor.py,
 # test_check_command.py and test_end_to_end.py. A command listed before its code exists would
 # print "Not built yet." and exit with code 2.
-BUILT = {"config", "setup", "doctor", "check", "run"}
+BUILT = {"config", "setup", "doctor", "check", "run", "project"}
 
 
 def test_every_command_is_built():

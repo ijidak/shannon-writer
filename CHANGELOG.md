@@ -16,6 +16,13 @@ All notable changes to Shannon Writer are listed here, newest first. The format 
   second writer the primary one plays the Reader, and a note says so. `shannon doctor` now says which
   model plays each of the two roles and warns when it is the same one. Nothing runs the flow yet, and
   runs of the existing type are unchanged. See `docs/settings.md`.
+- Projects: the corpus a persuasive run writes from, prepared in advance. A project is the folder
+  you already have, with `project.toml`, `truths.md`, `benefits.md` and `personas/<id>.md` at the
+  top. `shannon project check` lists what is missing or wrong, one line per problem, and exits 2
+  if the project is not complete; `shannon project show` prints what it holds and its version;
+  `shannon project init` writes starter files without overwriting any; `/project` shows the same
+  in the harness. See `docs/projects.md`. The persuasive flow that reads a project is not built
+  yet, and nothing here calls a model.
 - A second theory paper, "An Adversarial Workflow for Persuasive Writing", in
   `theory/persuasive-writing/`. It argues that questions from a simulated reader are a better way than an outline of topics to
   guide a language model toward logical, cohesive writing, and is the theory for a persuasive

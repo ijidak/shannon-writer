@@ -48,6 +48,7 @@ expect "shannon " "$shannon" --version
 expect "usage: shannon" "$shannon" --help
 expect "--offline" "$shannon" doctor --help
 expect "Table 6" "$shannon" check --help
+expect "persona" "$shannon" project --help
 expect "--route" "$shannon" setup --help
 expect "--brief" "$shannon" run --help
 expect "<subcommand>" "$shannon" config --help

@@ -12,6 +12,7 @@ pages hold the detail behind it, and the material for people who work on the cod
 | [`setup-and-doctor.md`](setup-and-doctor.md) | `shannon setup` and `shannon doctor` in full: the questions, every flag, scripted setup, the failures `doctor` names |
 | [`harness.md`](harness.md) | The interactive harness and `shannon run` in full: the slash commands, the files a project holds, flags and exit codes |
 | [`brief.md`](brief.md) | The format of `brief.toml` |
+| [`projects.md`](projects.md) | Projects: the files of truths, benefits and personas a persuasive run writes from, and `shannon project check`, `show` and `init` |
 | [`review.md`](review.md) | Review by a second writer: the stages, what happens at each, and what the report shows |
 | [`checking-a-run.md`](checking-a-run.md) | `shannon check`: what each of the specification's conformance checks looks at |
 
