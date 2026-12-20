@@ -4,6 +4,16 @@ How the `shannon` program is laid out. The behaviour is defined by the specifica
 `system-design/shannon-ghostwriter-design-spec.pdf`; this page only says where each part lives.
 Keep it current whenever a package gains a module.
 
+## Visual documentation
+
+[The visual guide](../docs/index.html) is a static companion to the Markdown documents in
+`docs/`. It runs directly from a checkout, independently of the Python package. The index
+corresponds to `docs/README.md`. Other pages use the same stem as their Markdown source.
+Shared styles in `docs/guide.css` lay out the diagrams and `docs/art/` holds local SVGs.
+`docs/guide.js` adds search and interactive examples. It uses only the content on the page.
+Keep the corresponding overview current when a change affects a diagram or example.
+`tests/test_visual_docs.py` checks coverage and local links.
+
 ## Components of the specification (its Table 3)
 
 The specification's nine components are roles, not modules. This is the package each one will

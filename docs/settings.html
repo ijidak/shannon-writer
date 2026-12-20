@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Settings &amp; models · Shannon Writer</title>
+  <link rel="icon" href="art/feather.svg">
+  <link rel="stylesheet" href="guide.css">
+  <script src="guide.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <nav class="wrap" aria-label="Documentation">
+    <a class="brand" href="index.html"><img src="art/feather.svg" width="36" height="36" alt="">Shannon Writer</a>
+    <a class="home" href="index.html#guides"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z"/></svg>All guides</a>
+    <a class="source" href="settings.md"><span>View </span>Markdown <b aria-hidden="true">↗</b></a>
+  </nav>
+</header>
+<main id="main" class="wrap chapter">
+  <section class="intro">
+    <div>
+      <div class="eyebrow">Guide 04 &nbsp; / &nbsp; Using Shannon</div>
+      <h1>Settings &amp; models</h1>
+      <p>Every setting has its own source. You can change one value for a project and keep the rest of your personal defaults.</p>
+    </div>
+    <div class="plate blue"><img src="art/settings.svg" alt=""></div>
+  </section>
+  <figure>
+    <figcaption>Fig. 04 &nbsp; / &nbsp; Settings precedence</figcaption>
+    <h2>Which value wins?</h2>
+    <p><code>scorer.max_concurrency</code> limits the number of scoring requests in flight. The first active source from the top sets the limit. <span id="try-layers" hidden>Toggle the example overrides to see it change.</span></p>
+    <div class="layers">
+      <div>
+        <label><input type="checkbox" autocomplete="off" checked disabled><span>Environment<small>SHANNON_SCORER_<wbr>MAX_CONCURRENCY</small></span><b>2</b></label>
+        <label><input type="checkbox" autocomplete="off" checked disabled><span>Project<small>.shannon/config.toml</small></span><b>4</b></label>
+        <label><input type="checkbox" autocomplete="off" checked disabled><span>User<small>config.toml</small></span><b>6</b></label>
+        <label><input type="checkbox" checked disabled><span>Built-in default<small>Always available</small></span><b>8</b></label>
+      </div>
+      <output aria-live="polite"><span>Environment</span><strong>2</strong>concurrent requests</output>
+    </div>
+    <p>Only the built-in value is a default. These switches illustrate the lookup order and leave your settings untouched.</p>
+  </figure>
+  <section>
+    <h2>Follow a value back to its source</h2>
+    <pre><span>shannon config</span> path
+<span>shannon config</span> show
+<span>shannon config</span> get scorer.max_concurrency
+<span>shannon config</span> set --project scorer.max_concurrency 4</pre>
+    <p>Use <code>path</code> to locate the files and <code>show</code> to see the source of every value. Shannon looks for the project file in this folder and its parents. Omit <code>--project</code> to write to the user file. An environment override still wins.</p>
+  </section>
+  <section>
+    <h2>What belongs where?</h2>
+    <details open><summary>Writers, roles, and the scorer</summary><p>The primary writer plans, drafts, stitches, and humanizes by default. Set <code>roles</code> to delegate jobs to a second writer. With no scorer settings Shannon uses the primary provider and key with that provider’s default scoring model.</p></details>
+    <details><summary>Credentials and key names</summary><p>Use <code>key_env</code> to name a variable. Shannon looks there first, then in <code>credentials.toml</code> beside the user file. Keep key values out of settings. <code>SHANNON_CONFIG_DIR</code> moves both user files together.</p></details>
+    <details><summary>Review and editing limits</summary><p><code>review.enabled</code> starts off false. With a second writer, turn it on for <a href="review.html">review</a>. Under <code>parameters</code>, <code>k_max</code> caps reshuffles at five by default. <code>eps_r</code> sets the minimum improvement needed to <a href="walkthrough.html">reorder paragraphs</a>.</p></details>
+  </section>
+  <nav class="pager" aria-label="Read in order">
+    <a href="harness.html"><small>← Previous</small>The writing harness</a>
+    <a href="review.html"><small>Next →</small>Second-writer review</a>
+  </nav>
+</main>
+<footer class="wrap"><span>Shannon Writer &nbsp; / &nbsp; Documentation</span><a href="#main">Back to top ↑</a></footer>
+</body>
+</html>

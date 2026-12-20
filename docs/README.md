@@ -1,5 +1,9 @@
 # Documentation
 
+For illustrated overviews, open [the visual guide](index.html) in a local browser. Search by
+topic or command, or use the links at the foot of each guide to read in order. The Markdown
+pages below give the full details.
+
 The [top-level README](../README.md) is the user guide: what the program does, how to install it,
 set it up and use it, what leaves your machine, and what to do when something goes wrong. These
 pages hold the detail behind it, and the material for people who work on the code.

@@ -414,6 +414,11 @@ The settings folder is `~/.config/shannon/` on macOS and Linux (or `$XDG_CONFIG_
 
 ## More documentation
 
+Open [the visual guide](docs/index.html) in a browser from a local checkout. No server or build
+is needed. Start with [setup](docs/setup-and-doctor.html) or
+[trace a real run](docs/walkthrough.html) and try changing the reorder margin. Each guide
+links to its full Markdown reference at the top.
+
 - [`docs/`](docs/README.md): settings reference, the brief format, the harness and `shannon run` in full, `shannon setup` and `shannon doctor` in full, review by a second writer, checking a run, a walk-through of one real run traced through the code, how each component works, using the code from Python, and developing the program.
 - [`architecture/Architecture.md`](architecture/Architecture.md): how the program is built, with a diagram of the components and the flow of a run, and [`architecture/adrs/`](architecture/adrs/), the decision records.
 - [`system-design/`](system-design/README.md) and [`theory/`](theory/README.md): the two papers.

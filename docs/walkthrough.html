@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A run, traced · Shannon Writer</title>
+  <link rel="icon" href="art/feather.svg">
+  <link rel="stylesheet" href="guide.css">
+  <script src="guide.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <nav class="wrap" aria-label="Documentation">
+    <a class="brand" href="index.html"><img src="art/feather.svg" width="36" height="36" alt="">Shannon Writer</a>
+    <a class="home" href="index.html#guides"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z"/></svg>All guides</a>
+    <a class="source" href="walkthrough.md"><span>View </span>Markdown <b aria-hidden="true">↗</b></a>
+  </nav>
+</header>
+<main id="main" class="wrap chapter">
+  <section class="intro">
+    <div>
+      <div class="eyebrow">Guide 07 &nbsp; / &nbsp; Under the hood</div>
+      <h1>A run, traced</h1>
+      <p>A real 300-word assignment, “How to season a cast-iron pan,” went through three passes. Follow the recorded edits, then try the same decision with today’s rule.</p>
+    </div>
+    <div class="plate mint"><img src="art/walkthrough.svg" alt=""></div>
+  </section>
+  <figure data-examples="Select an edit pass">
+    <figcaption>Fig. 07 &nbsp; / &nbsp; Recorded run · 7 Dec 2026</figcaption>
+    <h2>What changed on each pass?</h2>
+    <div class="panel">
+      <h3>Pass 1 · Prune</h3>
+      <div class="stats"><div><strong>21</strong>body sentences</div><div><strong>5</strong>noise sentences</div><div><strong>36</strong>total signal</div><div><strong>0.46</strong>signal smoothness</div></div>
+      <p>Five sentences scored zero or below. Shannon cut them, then split paragraph 7 because its signal of 12 exceeded the upper threshold of 10.</p>
+      <div class="split">
+        <small>One paragraph · 12 signal points</small>
+        <div><b>3</b><b>2</b><b>2</b><b>3</b><b>2</b></div>
+        <span class="down">↓</span>
+        <div><b>3</b><b>2</b><b>2</b><b>3</b><b>2</b></div>
+        <div><span>p7.1 · 5</span><span>p7.2 · 7</span></div>
+      </div>
+      <p>Each block is one sentence, sized by its utility. Cutting after the second sentence gives two paragraphs inside the allowed band of 2.5 to 10.</p>
+    </div>
+    <div class="panel">
+      <h3>Pass 2 · Reorder</h3>
+      <div class="stats"><div><strong>16</strong>body sentences</div><div><strong>0</strong>noise sentences</div><div><strong>34</strong>total signal</div><div><strong>0.13</strong>signal smoothness</div></div>
+      <p>Removing sentences changed the context for later scores. Smoothness moved by 0.33, well over the 0.05 tolerance. The loop tried another reshuffle.</p>
+      <div class="sequence"><small>Before · cost 1.8</small><span>Wash</span><span>Oil</span><span class="mint">Bake</span><span class="peach">Cool</span></div>
+      <div class="sequence"><small>After · cost 1.7</small><span>Wash</span><span>Oil</span><span class="peach">Cool</span><span class="mint">Bake</span></div>
+      <p>The scorer preferred the transition from baking to the next heading. Saving 0.1 put the cooling instruction first.</p>
+    </div>
+    <div class="panel">
+      <h3>Pass 3 · Stop</h3>
+      <div class="stats"><div><strong>16</strong>body sentences</div><div><strong>0</strong>noise sentences</div><div><strong>35</strong>total signal</div><div><strong>0.11</strong>signal smoothness</div></div>
+      <div class="flow">
+        <div class="node mint"><small>Mean disjointedness</small><strong>0.39 → 0.38</strong>Change of 0.01 within the 0.02 limit.</div>
+        <div class="node mint"><small>Signal smoothness</small><strong>0.13 → 0.11</strong>Change of 0.02 within the 0.05 limit.</div>
+        <div class="node mint"><small>Noise</small><strong>0 remaining</strong>All three conditions hold. The run converges.</div>
+      </div>
+      <p>The Controller stopped before another reshuffle. After stitching and polishing, the final text had 11 paragraphs, 36 signal points, and no measured noise.</p>
+    </div>
+  </figure>
+  <section>
+    <h2>Why the rules changed</h2>
+    <p>The two new paragraphs explained baking and cooling. On pass two the program moved cooling ahead of baking for a tiny improvement in the score. The saved run passed all twelve conformance checks.</p>
+    <figure>
+      <figcaption>Replay &nbsp; / &nbsp; Reorder margin</figcaption>
+      <p>The original rule accepted any saving. Today a new order must save <strong>more than 0.3</strong> by default. The recorded saving was 0.1. Try changing the margin below.</p>
+      <div class="meter"><label for="margin">Reorder margin <code>eps_r</code></label><output for="margin">0.3</output>
+        <input id="margin" type="range" min="0" max="0.5" step="0.1" value="0.3" autocomplete="off" disabled>
+        <div><span>0 · original</span><span>0.5</span></div>
+      </div>
+      <div class="sequence" id="order" aria-live="polite"><small>Keep · cost 1.8</small><span>Wash</span><span>Oil</span><span class="mint">Bake</span><span class="peach">Cool</span></div>
+      <p>With the default margin, pass two changes nothing. The loop would stop there, with baking still ahead of cooling.</p>
+    </figure>
+  </section>
+  <section>
+    <h2>Trace it in the checkout</h2>
+    <p>Claude Sonnet 5.5 wrote the article. Cerebras hosted the scorer, <code>gpt-oss-120b</code>. The writer made four requests. The scorer made 93 and reused 61 cached answers. You can <a href="checking-a-run.html">verify the record</a> without either model.</p>
+    <pre><span>uv run shannon check</span> tests/fixtures/reorder-margin-run</pre>
+    <p>Look in <code>passes/pass-002.json</code> for the move. The record predates <code>eps_r</code>, so replay uses a margin of zero. The Markdown walkthrough maps every operation to its code.</p>
+  </section>
+  <nav class="pager" aria-label="Read in order">
+    <a href="checking-a-run.html"><small>← Previous</small>Checking a run</a>
+    <a href="components.html"><small>Next →</small>How the parts fit</a>
+  </nav>
+</main>
+<footer class="wrap"><span>Shannon Writer &nbsp; / &nbsp; Documentation</span><a href="#main">Back to top ↑</a></footer>
+</body>
+</html>

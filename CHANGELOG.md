@@ -8,6 +8,9 @@ All notable changes to Shannon Writer are listed here, newest first. The format 
 
 ### Added
 
+- An offline [visual guide](docs/index.html) with a searchable index, diagrams, and interactive
+  examples for the documentation.
+
 - A walk-through of one real run, traced through the code pass by pass, with the numbers each
   step produced: `docs/walkthrough.md`.
 - Licenses. The program is under the MIT License (`LICENSE`). The two papers in `theory/` and

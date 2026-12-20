@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The visual guide · Shannon Writer</title>
+  <link rel="icon" href="art/feather.svg">
+  <link rel="stylesheet" href="guide.css">
+  <script src="guide.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <nav class="wrap" aria-label="Documentation">
+    <a class="brand" href="index.html"><img src="art/feather.svg" width="36" height="36" alt="">Shannon Writer</a>
+    <a class="home" href="index.html#guides"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z"/></svg>All guides</a>
+    <a class="source" href="README.md"><span>View </span>Markdown <b aria-hidden="true">↗</b></a>
+  </nav>
+</header>
+<main id="main" class="wrap">
+  <section class="hero">
+    <div>
+      <div class="eyebrow">Documentation</div>
+      <h1>The visual <em>guide</em><i>.</i></h1>
+      <p>See how Shannon Writer turns a brief into a finished piece, from the first outline to the final edit.</p>
+      <div class="actions">
+        <a class="primary" href="setup-and-doctor.html">Start with setup <b aria-hidden="true">→</b></a>
+        <a href="walkthrough.html">Trace a real run <b aria-hidden="true">→</b></a>
+      </div>
+    </div>
+    <img src="art/typewriter.svg" alt="">
+  </section>
+  <section id="guides" aria-label="Guides">
+    <div class="toolbar" hidden>
+      <div class="tabs" role="group" aria-label="Filter by topic">
+        <button aria-pressed="true" data-filter="all">All guides <span>10</span></button>
+        <button aria-pressed="false" data-filter="using">Using Shannon <span>6</span></button>
+        <button aria-pressed="false" data-filter="code">Under the hood <span>4</span></button>
+      </div>
+      <label class="search">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.8" fill="none"><circle cx="8" cy="8" r="6"/><path d="M13 13l5 5"/></svg>
+        <input type="search" placeholder="Search guides" aria-label="Search guides" aria-keyshortcuts="/">
+        <kbd>/</kbd>
+      </label>
+    </div>
+    <div class="cards">
+      <a class="card" href="setup-and-doctor.html" data-group="using" data-terms="api key credentials openrouter google gemini anthropic cerebras install wizard offline authentication">
+        <div class="plate mint"><small>01</small><img src="art/setup-and-doctor.svg" alt=""></div>
+        <h2>Setup &amp; doctor <b aria-hidden="true">→</b></h2>
+        <p>Connect a provider, choose your models, and check that they respond.</p>
+      </a>
+      <a class="card" href="brief.html" data-group="using" data-terms="brief.toml headings key points derived reader_goal reader_knows reader_wants source material interview">
+        <div class="plate peach"><small>02</small><img src="art/brief.svg" alt=""></div>
+        <h2>Writing a brief <b aria-hidden="true">→</b></h2>
+        <p>Tell Shannon who’s reading, what they know, and what the piece needs to say.</p>
+      </a>
+      <a class="card" href="harness.html" data-group="using" data-terms="cli shannon run slash commands project folder files plan draft edit final.md report.md prompt --yes exit codes">
+        <div class="plate lilac"><small>03</small><img src="art/harness.svg" alt=""></div>
+        <h2>The writing harness <b aria-hidden="true">→</b></h2>
+        <p>Run a project step by step in the terminal or write from a saved brief.</p>
+      </a>
+      <a class="card" href="settings.html" data-group="using" data-terms="config.toml environment variables parameters eps_r scorer max_concurrency roles provider api key">
+        <div class="plate blue"><small>04</small><img src="art/settings.svg" alt=""></div>
+        <h2>Settings &amp; models <b aria-hidden="true">→</b></h2>
+        <p>See which settings win and how to change them for a single project.</p>
+      </a>
+      <a class="card" href="review.html" data-group="using" data-terms="reviewer critique secondary outline draft final report">
+        <div class="plate sand"><small>05</small><img src="art/review.svg" alt=""></div>
+        <h2>Second-writer review <b aria-hidden="true">→</b></h2>
+        <p>See where another model can suggest revisions and where it can only leave notes.</p>
+      </a>
+      <a class="card" href="checking-a-run.html" data-group="using" data-terms="shannon check conformance pass fail n/a json record verification exit codes">
+        <div class="plate rose"><small>06</small><img src="art/checking-a-run.svg" alt=""></div>
+        <h2>Checking a run <b aria-hidden="true">→</b></h2>
+        <p>Replay the recorded edits offline and learn how to read the twelve checks.</p>
+      </a>
+      <a class="card" href="walkthrough.html" data-group="code" data-terms="walkthrough example real run fixture measurement signal noise reorder margin eps_r">
+        <div class="plate mint"><small>07</small><img src="art/walkthrough.svg" alt=""></div>
+        <h2>A run, traced <b aria-hidden="true">→</b></h2>
+        <p>Follow three passes on a cast-iron pan article and see why a step moved.</p>
+      </a>
+      <a class="card" href="components.html" data-group="code" data-terms="controller planner architecture drafter segmenter humanizer restructurer stitcher scoring model utility disjointedness edit loop outcomes">
+        <div class="plate lilac"><small>08</small><img src="art/components.svg" alt=""></div>
+        <h2>How the parts fit <b aria-hidden="true">→</b></h2>
+        <p>Meet the components that plan, measure, rearrange, and finish a draft.</p>
+      </a>
+      <a class="card" href="python-api.html" data-group="code" data-terms="library shannon_writer MarkdownSegmenter fake writer scoring sdk cache code">
+        <div class="plate blue"><small>09</small><img src="art/python-api.svg" alt=""></div>
+        <h2>The Python API <b aria-hidden="true">→</b></h2>
+        <p>Work with structures, writing clients, and typed scores from Python.</p>
+      </a>
+      <a class="card" href="development.html" data-group="code" data-terms="uv pytest ruff ci wheel install tests release contributing live">
+        <div class="plate peach"><small>10</small><img src="art/development.svg" alt=""></div>
+        <h2>Development <b aria-hidden="true">→</b></h2>
+        <p>Set up a checkout, test with fake models, and check an install in isolation.</p>
+      </a>
+    </div>
+    <div role="status" class="sr"></div>
+    <div id="empty" hidden>No guides match this search. <button>Show all guides</button></div>
+  </section>
+</main>
+<footer class="wrap"><span>Shannon Writer &nbsp; / &nbsp; Documentation</span><a href="#main">Back to top ↑</a></footer>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Writing a brief · Shannon Writer</title>
+  <link rel="icon" href="art/feather.svg">
+  <link rel="stylesheet" href="guide.css">
+  <script src="guide.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <nav class="wrap" aria-label="Documentation">
+    <a class="brand" href="index.html"><img src="art/feather.svg" width="36" height="36" alt="">Shannon Writer</a>
+    <a class="home" href="index.html#guides"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z"/></svg>All guides</a>
+    <a class="source" href="brief.md"><span>View </span>Markdown <b aria-hidden="true">↗</b></a>
+  </nav>
+</header>
+<main id="main" class="wrap chapter">
+  <section class="intro">
+    <div>
+      <div class="eyebrow">Guide 02 &nbsp; / &nbsp; Using Shannon</div>
+      <h1>Writing a brief</h1>
+      <p>The brief tells Shannon what counts as useful to your reader. Write it in <code>brief.toml</code> or answer the questions in the terminal.</p>
+    </div>
+    <div class="plate peach"><img src="art/brief.svg" alt=""></div>
+  </section>
+  <figure data-examples="Choose a reader">
+    <figcaption>Fig. 02 &nbsp; / &nbsp; Reader knowledge</figcaption>
+    <h2>Is this sentence worth keeping?</h2>
+    <blockquote>“Entering one invoice by hand takes 12 minutes.”</blockquote>
+    <div class="panel">
+      <h3>New owner</h3>
+      <div class="flow">
+        <div class="node"><small>reader_knows</small><strong>Late fees add up</strong>The owner knows the cost of paying late.</div>
+        <div class="node blue"><small>reader_wants</small><strong>Time per invoice</strong>How much staff time could they save?</div>
+        <div class="node mint"><small>Possible signal</small><strong>Keep the number</strong>Twelve minutes gives the owner a starting point for a calculation.</div>
+      </div>
+      <p>The fact helps this reader estimate the cost of manual entry. At 50 invoices a month, that’s ten hours of work.</p>
+    </div>
+    <div class="panel">
+      <h3>Experienced bookkeeper</h3>
+      <div class="flow">
+        <div class="node"><small>reader_knows</small><strong>12 minutes each</strong>The bookkeeper has already timed the process.</div>
+        <div class="node blue"><small>reader_wants</small><strong>Payback period</strong>When would the service pay for itself?</div>
+        <div class="node peach"><small>Noise · known</small><strong>Cut the reminder</strong>The sentence repeats a fact this reader already knows.</div>
+      </div>
+      <p>Give the bookkeeper the price and expected time saved instead. The reader’s starting point changes what counts as progress.</p>
+    </div>
+    <p>These examples illustrate the scoring rule. The scorer also sees the text before the sentence.</p>
+  </figure>
+  <section>
+    <h2>Build the brief around one decision</h2>
+    <div class="columns">
+      <pre><span>form</span> = "advertorial"
+<span>target_length</span> = 400
+<span>overall_thought</span> = "Automation can pay for itself in saved time."
+<span>reader_goal</span> = "Decide if the service is worth its price."
+<span>reader</span> = "A small business owner"
+<span>source_material</span> = "Manual entry takes 12 minutes per invoice."
+
+<i>[[headings]]</i>
+<span>text</span> = "Where the money goes"
+<span>key_points</span> = ["Time per invoice", "Late fees"]</pre>
+      <div>
+        <h3>What you want to say</h3>
+        <p>Use <code>overall_thought</code> for the single idea the piece should leave behind. Add notes or evidence in <code>source_material</code>.</p>
+        <h3>What the reader needs</h3>
+        <p>Use <code>reader_goal</code> for the decision or skill the reader should come away with. List familiar facts in <code>reader_knows</code> and open questions in <code>reader_wants</code>.</p>
+        <h3>What must appear</h3>
+        <p>Repeat <code>[[headings]]</code> for each section. The Planner keeps your wording and order. Give each key point a claim a single sentence could express.</p>
+      </div>
+    </div>
+  </section>
+  <section>
+    <h2>Who supplied an answer?</h2>
+    <p>Skip a question and the Planner tries to fill the gap. Use <code>/brief</code> in the <a href="harness.html">harness</a> to see the result before drafting.</p>
+    <dl>
+      <div class="row"><dt>You</dt><dd>Unmarked answers belong to you. The Planner leaves them alone.</dd></div>
+      <div class="row"><dt>Planner</dt><dd>For a field such as <code>reader_goal</code>, its name appears in the top-level <code>derived</code> list. Individual headings and key points use <code>origin = "derived"</code>.</dd></div>
+      <div class="row"><dt>Your revision</dt><dd>Remove the corresponding mark when you replace an inferred answer. Save the brief and plan again.</dd></div>
+    </dl>
+  </section>
+  <nav class="pager" aria-label="Read in order">
+    <a href="setup-and-doctor.html"><small>← Previous</small>Setup &amp; doctor</a>
+    <a href="harness.html"><small>Next →</small>The writing harness</a>
+  </nav>
+</main>
+<footer class="wrap"><span>Shannon Writer &nbsp; / &nbsp; Documentation</span><a href="#main">Back to top ↑</a></footer>
+</body>
+</html>

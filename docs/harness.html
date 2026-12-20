@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The writing harness · Shannon Writer</title>
+  <link rel="icon" href="art/feather.svg">
+  <link rel="stylesheet" href="guide.css">
+  <script src="guide.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <nav class="wrap" aria-label="Documentation">
+    <a class="brand" href="index.html"><img src="art/feather.svg" width="36" height="36" alt="">Shannon Writer</a>
+    <a class="home" href="index.html#guides"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z"/></svg>All guides</a>
+    <a class="source" href="harness.md"><span>View </span>Markdown <b aria-hidden="true">↗</b></a>
+  </nav>
+</header>
+<main id="main" class="wrap chapter">
+  <section class="intro">
+    <div>
+      <div class="eyebrow">Guide 03 &nbsp; / &nbsp; Using Shannon</div>
+      <h1>The writing harness</h1>
+      <p>A project is a folder for one piece. Open a terminal there and type <code>shannon</code>. Describe a new piece in plain language, or type <code>/run</code> if you already have a brief.</p>
+    </div>
+    <div class="plate lilac"><img src="art/harness.svg" alt=""></div>
+  </section>
+  <figure>
+    <figcaption>Fig. 03 &nbsp; / &nbsp; The command path</figcaption>
+    <h2>One run, four places to pause</h2>
+    <div class="terminal"><span>&gt;</span> /run<br><span>?</span> Approve this outline? <i>(yes / edit / re-plan)</i></div>
+    <div class="flow">
+      <div class="node mint"><small>01 · Outline</small><strong><code>/plan</code></strong>Check inferred answers and approve the outline.</div>
+      <div class="node"><small>02 · Prose</small><strong><code>/draft</code></strong>Watch the first draft appear as the writer works.</div>
+      <div class="node lilac"><small>03 · Passes</small><strong><code>/edit</code></strong>Measure, rearrange, and compare. Read the chart.</div>
+      <div class="node"><small>04 · Delivery</small><strong><code>/final</code></strong>Repair joins, polish the prose, and check the result.</div>
+    </div>
+    <div class="bracket">/run completes the remaining steps</div>
+    <p>At approval, <code>yes</code> accepts the outline, <code>edit</code> opens the brief, and <code>re-plan</code> asks for a new outline. Changing the brief invalidates the old plan and draft.</p>
+  </figure>
+  <section>
+    <h2>Find your work</h2>
+    <div class="columns">
+      <div class="tree">
+        <strong>my-piece/</strong>
+        <div>brief.toml <span>Your instructions</span></div>
+        <div>final.md <span>Delivered text</span></div>
+        <div>report.md <span>Scores and decisions</span></div>
+        <div>.shannon/
+          <div>briefs/ <span>Earlier briefs</span></div>
+          <div>runs/ <span>One record per run</span></div>
+        </div>
+      </div>
+      <div>
+        <h3>While you write</h3>
+        <p>Use <code>/brief edit</code> to change the instructions and <code>/status</code> to check progress. A <code>?</code> means Shannon is waiting for an answer. Slash commands leave that question open.</p>
+        <h3>When you finish</h3>
+        <p>Read <code>/report</code>, then use <code>/quit</code> to exit. Starting <code>/new</code> archives the previous brief. Use a fresh folder to keep each piece’s output separate.</p>
+      </div>
+    </div>
+  </section>
+  <section>
+    <h2>Run from a script</h2>
+    <pre><span>shannon run</span> --brief notes/brief.toml --project pieces/basil --yes</pre>
+    <p><code>--brief</code> points to the instructions and <code>--project</code> sets the output folder. Use <code>--yes</code> only if you want automatic approval of the outline and inferred answers. Without approval, drafting never starts.</p>
+    <dl>
+      <div class="row"><dt>Exit 0</dt><dd>Converged or Bounded. The loop finished or reached a limit.</dd></div>
+      <div class="row"><dt>Exit 1</dt><dd>Partial. Read the report for gaps or faults in the delivered text.</dd></div>
+      <div class="row"><dt>Exit 2</dt><dd>Rejected or unable to start. Check the brief, approval, settings, and keys.</dd></div>
+    </dl>
+    <p class="note">Press Ctrl-C once while writing to stop between steps. Shannon keeps the record and delivers the text if a measurement exists. In a script a second interrupt quits immediately.</p>
+  </section>
+  <nav class="pager" aria-label="Read in order">
+    <a href="brief.html"><small>← Previous</small>Writing a brief</a>
+    <a href="settings.html"><small>Next →</small>Settings &amp; models</a>
+  </nav>
+</main>
+<footer class="wrap"><span>Shannon Writer &nbsp; / &nbsp; Documentation</span><a href="#main">Back to top ↑</a></footer>
+</body>
+</html>

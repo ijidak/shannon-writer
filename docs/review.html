@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Second-writer review · Shannon Writer</title>
+  <link rel="icon" href="art/feather.svg">
+  <link rel="stylesheet" href="guide.css">
+  <script src="guide.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <nav class="wrap" aria-label="Documentation">
+    <a class="brand" href="index.html"><img src="art/feather.svg" width="36" height="36" alt="">Shannon Writer</a>
+    <a class="home" href="index.html#guides"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z"/></svg>All guides</a>
+    <a class="source" href="review.md"><span>View </span>Markdown <b aria-hidden="true">↗</b></a>
+  </nav>
+</header>
+<main id="main" class="wrap chapter">
+  <section class="intro">
+    <div>
+      <div class="eyebrow">Guide 05 &nbsp; / &nbsp; Using Shannon</div>
+      <h1>Second-writer review</h1>
+      <p>A second writing model can challenge the plan and the prose. Review starts off disabled. When you enable it, the outline and draft each get one round by default.</p>
+    </div>
+    <div class="plate sand"><img src="art/review.svg" alt=""></div>
+  </section>
+  <figure data-examples="Review stage">
+    <figcaption>Fig. 05 &nbsp; / &nbsp; Review stages</figcaption>
+    <h2>When can a critique change the piece?</h2>
+    <div class="panel">
+      <h3>Outline</h3>
+      <div class="flow">
+        <div class="node sand"><small>Reviewer</small><strong>Check the brief</strong>“The opening gives away the whole argument.”</div>
+        <div class="node"><small>Planner</small><strong>Revise the outline</strong>Move a point to the section that explains it.</div>
+        <div class="node mint"><small>Validation</small><strong>Check the plan again</strong>Keep a valid revision. Otherwise retain the original.</div>
+      </div>
+      <p>You see the critique and the resulting outline before approval. The opening normally gets at most 20% of the planned weight.</p>
+    </div>
+    <div class="panel">
+      <h3>Draft</h3>
+      <div class="flow">
+        <div class="node sand"><small>Reviewer</small><strong>Compare with the plan</strong>“The payback section gives a price but no timeline.”</div>
+        <div class="node"><small>Drafter</small><strong>Revise the text</strong>Use the supplied figures to explain when savings catch up.</div>
+        <div class="node mint"><small>Validation</small><strong>Check the headings</strong>Keep the original draft if the title or heading sequence changed.</div>
+      </div>
+      <p>Draft review happens before the first measurement. A later redraft to fill a missing key point bypasses review.</p>
+    </div>
+    <div class="panel">
+      <h3>Final · optional</h3>
+      <div class="flow">
+        <div class="node mint"><small>Finalizer</small><strong>Check the final text</strong>The finished piece is ready for delivery.</div>
+        <div class="node sand"><small>Reviewer</small><strong>Leave a note</strong>“Double-check that the monthly price includes support.”</div>
+        <div class="node"><small>Report</small><strong>Flag it for you</strong>The note goes into <code>report.md</code>. The text stays as delivered.</div>
+      </div>
+      <p>Add <code>"final"</code> to the configured stages to request this read. You decide which suggestions to act on.</p>
+    </div>
+    <div class="timeline"><span>Outline</span><span>Draft</span><span>Edit loop<br><small>No review</small></span><span>Final</span></div>
+  </figure>
+  <section>
+    <h2>Try it on one piece</h2>
+    <div class="columns">
+      <div><pre><span>shannon</span> setup
+<span>shannon run</span> --review</pre>
+        <p>Add a second writer from another provider during setup. Use <code>--review</code> or <code>--no-review</code> to override your preference for one run. In the harness, <code>/model</code> shows who reviews.</p>
+      </div>
+      <div><pre><i>[review]</i>
+<span>enabled</span> = true
+<span>stages</span> = ["outline", "draft", "final"]
+<span>rounds</span> = 1</pre>
+        <p>For future runs, put this in <code>config.toml</code> after setting up the second writer. This example includes final notes.</p>
+      </div>
+    </div>
+  </section>
+  <section>
+    <h2>Read the decision</h2>
+    <p>Open “Review by the second writer” in <code>report.md</code> to see what the reviewer said. The run’s <code>review/</code> folder keeps the originals and revisions alongside <code>review.json</code>. If the reviewer fails, the run continues and records why. If no second writer is configured, Shannon warns you and continues without review.</p>
+    <p class="note">The edit loop works on recorded scores. Keeping review outside that loop means <a href="checking-a-run.html">the checker</a> can reproduce each structural edit.</p>
+  </section>
+  <nav class="pager" aria-label="Read in order">
+    <a href="settings.html"><small>← Previous</small>Settings &amp; models</a>
+    <a href="checking-a-run.html"><small>Next →</small>Checking a run</a>
+  </nav>
+</main>
+<footer class="wrap"><span>Shannon Writer &nbsp; / &nbsp; Documentation</span><a href="#main">Back to top ↑</a></footer>
+</body>
+</html>

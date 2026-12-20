@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Development · Shannon Writer</title>
+  <link rel="icon" href="art/feather.svg">
+  <link rel="stylesheet" href="guide.css">
+  <script src="guide.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <nav class="wrap" aria-label="Documentation">
+    <a class="brand" href="index.html"><img src="art/feather.svg" width="36" height="36" alt="">Shannon Writer</a>
+    <a class="home" href="index.html#guides"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z"/></svg>All guides</a>
+    <a class="source" href="development.md"><span>View </span>Markdown <b aria-hidden="true">↗</b></a>
+  </nav>
+</header>
+<main id="main" class="wrap chapter">
+  <section class="intro">
+    <div>
+      <div class="eyebrow">Guide 10 &nbsp; / &nbsp; Under the hood</div>
+      <h1>Development</h1>
+      <p>Use Python 3.11 or newer and uv. Keep the checkout, the test models, and any trial install separate from the copy you use for writing.</p>
+    </div>
+    <div class="plate peach"><img src="art/development.svg" alt=""></div>
+  </section>
+  <figure>
+    <figcaption>Fig. 10 &nbsp; / &nbsp; From checkout to release</figcaption>
+    <h2>Two jobs check a change</h2>
+    <div class="hub">Checkout &nbsp; → &nbsp; uv sync</div>
+    <div class="branches parallel">
+      <div class="node mint">
+        <small>CI · test</small><strong>Does it work?</strong>
+        <ol>
+          <li>Lint with Ruff.</li>
+          <li>Run pytest with fake clients and temporary settings.</li>
+          <li>Check both the oldest supported Python and the latest.</li>
+        </ol>
+      </div>
+      <div class="node peach">
+        <small>CI · install</small><strong>Can someone install it?</strong>
+        <ol>
+          <li>Build a wheel and check the prompt files.</li>
+          <li>Try the wheel, Git address, and installer in fresh environments.</li>
+          <li>Run version and help commands on each copy.</li>
+        </ol>
+      </div>
+    </div>
+    <div class="hub">Review both results</div>
+    <p>A reviewer merges the branch into <code>main</code>. The install commands in the user guide follow that branch.</p>
+  </figure>
+  <section>
+    <h2>Work in a checkout</h2>
+    <pre><span>git clone</span> https://github.com/ijidak/shannon-writer.git
+<span>cd</span> shannon-writer
+<span>uv sync</span>
+<span>uv run</span> shannon --help
+<span>uv run</span> pytest
+<span>uv run</span> ruff check</pre>
+    <p>Run the last four commands from your worktree if you already have one. The regular tests exercise the harness and command line without a network connection or live keys.</p>
+    <p class="note"><strong>Live tests are opt-in.</strong> They require both <code>SHANNON_LIVE_TESTS=1</code> and the provider’s key. They send sample text to real models and can incur charges.</p>
+  </section>
+  <section>
+    <h2>Test an install in isolation</h2>
+    <p>Run this from the checkout. The parentheses keep the environment changes inside a subshell. The test copy and settings stay in a fresh temporary directory.</p>
+    <pre>(
+  T=$(mktemp -d) || exit 1
+  export UV_TOOL_DIR="$T/tools" UV_TOOL_BIN_DIR="$T/bin"
+  export SHANNON_CONFIG_DIR="$T/config"
+  <span>uv tool install</span> . &amp;&amp; <span>sh</span> scripts/smoke-test.sh "$T/bin/shannon"
+)</pre>
+    <p>For a release, update <code>version</code> in <code>pyproject.toml</code> and add a changelog entry. The installed package supplies the value printed by <code>shannon --version</code>.</p>
+  </section>
+  <nav class="pager" aria-label="Read in order">
+    <a href="python-api.html"><small>← Previous</small>The Python API</a>
+    <a href="index.html"><small>Next →</small>All guides</a>
+  </nav>
+</main>
+<footer class="wrap"><span>Shannon Writer &nbsp; / &nbsp; Documentation</span><a href="#main">Back to top ↑</a></footer>
+</body>
+</html>
