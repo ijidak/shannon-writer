@@ -29,6 +29,15 @@ behaviour and conformance checks. It does not choose a model, a language or any 
 | `shannon-ghostwriter-design-spec.tex` | Its LaTeX source, including the diagrams. |
 | `worked-example.py` | Recomputes every number in the specification's worked example. |
 
+## A companion: writing types and the persuasive flow
+
+[`persuasive-writing/`](persuasive-writing/README.md) holds **The Persuasive Writing Flow: An
+Adversarial Workflow for the Shannon Ghostwriter** (December 20, 2026; 27 pages; a draft). It adds
+writing types to this harness, so that the user's choice of type picks the flow that drafts the
+piece, and it specifies the first new type: a persuasive flow in which a simulated reader's
+questions decide what is written next. It changes nothing in this document for a run of the
+default type. It has its own README, LaTeX source and numbers script.
+
 ## Where to look
 
 | If you want | Go to |

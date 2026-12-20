@@ -40,3 +40,11 @@ references:
     year: 2026
     url: "https://github.com/ijidak/shannon-writer/blob/main/system-design/shannon-ghostwriter-design-spec.pdf"
     license: CC-BY-4.0
+  - type: report
+    title: "The Persuasive Writing Flow: An Adversarial Workflow for the Shannon Ghostwriter"
+    authors:
+      - family-names: Ijidakinro
+        given-names: Ayo
+    year: 2026
+    url: "https://github.com/ijidak/shannon-writer/blob/main/system-design/persuasive-writing/persuasive-writing-flow-design-spec.pdf"
+    license: CC-BY-4.0
