@@ -14,7 +14,8 @@ loop (Algorithm 3): the title, then one consultation, one ruling and one segment
 ``ending`` is the last phase of drafting: the conclusion, the Reader's verdicts, the revision
 passes and the verdict on the final text. ``handover`` hands the finished draft to the edit loop
 and the final draft of the base specification and traces each final paragraph to its truths
-(Section 5.6).
+(Section 5.6). ``conformance`` checks a finished run against Table 12 from its record alone
+(``shannon check``); import it from ``shannon_writer.persuasive.conformance``.
 """
 
 from shannon_writer.persuasive.ending import (
