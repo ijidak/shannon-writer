@@ -383,9 +383,20 @@ rest of it is written against (ADR 0022). Neither calls a model.
 | `persuasive.messages` | One frozen dataclass per message of Table 9: `ReaderRequest`, `ReaderVerdict`, `ReaderQuestion`, `Selection`, `Proposal`, `NegotiationDecision`, `Ordering`, `Ruling` (with `RulingKind`, the seven rulings, and `NewPart`), `Segment`, `Rewrite`, `Pause`, `EditingBrief`; also `Part` (a part of the outline), `TruthText` and the reserved part identifiers `TITLE` and `CONCLUSION`. Each refuses to be built when not well formed (the first half of PI-1) by raising `MessageError` |
 | `persuasive.record` | `RecordWriter(path, clock)`, which appends one JSON line per entry to `record.jsonl` and flushes it, and `read_record(path)`, which checks the sequence and reports a last line cut short (`RecordContents`). `EntryKind` (twenty kinds), `Actor`, `Entry`, `RecordError` |
 | `persuasive.parameters` | `PersuasiveParameters`, the limits of Table 3 |
+| `persuasive.reader` | `Reader(writer, soul_document, record, retries)`, the simulated Reader of one persona, with its four requests `thesis`, `truths`, `question` and `verdict` (Table 6). Each returns a `ReaderReply` (the answer and its record entries). `reader_prompt(request)` builds the exact prompt of a request: a fixed system prompt for the kind and a user message of the soul document and the kind's content as marked material, nothing else (RL-1, RL-2). A reply that is not well formed is asked again as it was first sent, up to `t_max` times; `ReaderFault` when the tries run out |
+| `persuasive.writer_role` | `WriterRole(writer, record, retries)`, whose `ask(name, prompt_file, payload, schema, read)` is how every part of the flow asks the Writer for anything: `writer.md` and the request's prompt file as the system prompt, the payload as marked material, the reply checked by `read` and asked for again with the reason up to `t_max` times; `WriterRoleFault` when the tries run out |
+| `persuasive.fakes` | `FakeReader` and `FakeWriterRole`, the two roles over a scripted `FakeWriter`, for tests |
+| `persuasive/prompts/` | The Reader's `reader.md` and `reader-thesis.md`, `reader-truths.md`, `reader-question.md`, `reader-verdict.md`, and the Writer's `writer.md`, as editable Markdown files |
 
 `docs/run-record.md` lists every entry kind with its actor, its data and what its `refs` name. It
 is the contract between the parts of the flow that write the record and those that read it.
+
+The Reader and `WriterRole` are the only parts of the flow that call a model, and both go
+through `modes._prompting.ask_json`. The Reader writes the `reader_request` entry before each
+request and the `reader_answer` after it; both write a `retry` entry for each failed attempt that
+is tried again and one `fault` entry when a request fails for good, and leave what to do about it
+to the caller (Table 11). The entry of a Writer's result (a `proposal`, a `ruling`, a `segment`)
+is written by the caller, which knows its refs. ADR 0024 records the choices.
 
 ## Settings and credentials (`shannon_writer.config`)
 
@@ -489,7 +500,7 @@ cache answers the second. ADR 0010 records the scale, the anchors and the other 
 |---|---|
 | `modes.drafter` | `ModelDrafter` (the `Drafter` interface): `draft(outline, brief, feedback=())` streams the whole piece as Markdown to an `on_text` callback (DR-1, DR-2); the feedback is a `HeadingFault`'s lines. `redraft(key_points, section, surrounding_text, brief)` writes the fewest sentences that state the key points (one short paragraph, ADR 0016), heading lines removed |
 | `modes.finalize` | `ModelStitcher` and `ModelHumanizer` (the `Stitcher` and `Humanizer` interfaces), which get one text per body paragraph from the model as JSON and put the Markdown together in code. `structural_faults`, `measured_faults` and `final_check` (FD-4). `Finalizer`, the one callable the Controller is given: stitch, humanize, check, retry up to `t_max`, fall back to the stitched text; returns `FinalDraft(text, measurement, notes)` |
-| `modes._prompting` | Shared by every generating mode: `load_prompt`, `material` (marked blocks, IF-6), `json_object`, `ask_json` (checked JSON replies, asked again with the reason) |
+| `modes._prompting` | Shared by every generating mode: `load_prompt`, `material` (marked blocks, IF-6), `json_object`, `ask_json` (checked JSON replies, asked again with the reason; `on_unusable` reports each unusable reply, which the persuasive flow records) |
 | `modes.review` | Review by a second writer (ADR 0017). `ModelReviewer` asks the reviewer's writing model for a `Critique` (summary and points, JSON) of an outline, a first draft or the final text. `ReviewingPlanner`, `ReviewingDrafter` and `ReviewingFinalizer` wrap the components the Controller is handed: the first two revise once per round through `ModelPlanner.revise` and `ModelDrafter.revise` and keep the original when the revision fails its checks or changes a heading; the third adds a note and changes no text. `redraft` and the Measurer are never wrapped, so no review happens inside the edit loop. `ReviewLog` keeps every round and writes `review/` |
 | `modes/prompts/` | `drafter-draft.md`, `drafter-redraft.md`, `drafter-revise.md`, `stitcher.md`, `humanizer.md`, the editable list of machine-sounding patterns `humanizer-patterns.md`, and the reviewer's `reviewer-outline.md`, `reviewer-draft.md` and `reviewer-final.md` |
 
@@ -504,8 +515,8 @@ The program is distributed from its GitHub repository, not from a package index.
 it as a tool in its own environment, with `uv tool install git+https://github.com/ijidak/shannon-writer`
 or `pipx install git+https://github.com/ijidak/shannon-writer`; `install.sh` at the repo root
 does the same for people with neither, by choosing uv or pipx and running one command. The wheel
-is built by hatchling and must carry the prompt files under `modes/prompts/` and
-`models/prompts/`, which the program reads at run time.
+is built by hatchling and must carry the prompt files under `modes/prompts/`,
+`models/prompts/` and `persuasive/prompts/`, which the program reads at run time.
 
 | File | Holds |
 |---|---|
@@ -566,4 +577,7 @@ given, and that an `outlined` run records its type as a field of `run.json`. 002
 persuasive flow: what a message checks itself, the identifiers, the title and conclusion as
 segments, the record file, and how a line cut short is read. 0023 records how the edit loop keeps a paragraph fixed in last place (a mark
 on the paragraph, so that replay still needs only the pass record) and what a work with no
-heading needed, both for the persuasive writing flow.
+heading needed, both for the persuasive writing flow. 0024 records the Reader and the Writer of the
+persuasive flow: what the Reader is shown and how a test checks it, why a failed Reader request is
+repeated unchanged while a failed Writer request is asked again with the reason, how a model's
+own failure counts, and what each role writes to the record.

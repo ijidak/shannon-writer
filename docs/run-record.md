@@ -69,6 +69,11 @@ contents.complete         # False if the last line was cut short; its text is co
   `cut_short`, and is not an error, even if its text happens to be a whole entry. Two reads of a
   growing record agree on every entry they both hold.
 
+The Reader (`persuasive.reader.Reader`) writes the `reader_request`, `reader_answer`, `retry` and
+`fault` entries of its own requests, and `persuasive.writer_role.WriterRole` the `retry` and
+`fault` entries of a request to the Writer. The entry of a Writer's result is written by the code
+that asked for it ([`components.md`](components.md#the-persuasive-flows-reader-and-writer)).
+
 `read_record` does not check `data` against the shapes below. To rebuild a message, call its
 `from_dict` on `entry.data`; `reader_answer_from_dict` picks the right one of the Reader's two
 answer messages.

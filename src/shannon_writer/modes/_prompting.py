@@ -86,6 +86,7 @@ def ask_json(
     temperature: float | None = None,
     max_tokens: int | None = None,
     log_name: str = "mode",
+    on_unusable: Callable[[int, str, str | None], None] | None = None,
 ) -> Any:
     """Send a JSON request; parse and check the reply with ``read``; ask again up to ``tries``.
 
@@ -93,6 +94,10 @@ def ask_json(
     An unusable reply is asked for again with the reply and the reason in the conversation. After
     ``tries`` unusable replies, ``exhausted(message)`` is raised. A failure of the model itself
     (a ``WriterError``) becomes ``WritingFault`` naming what was being done (``doing``).
+
+    ``on_unusable``, if given, is called after every unusable reply, the last one included, with
+    the number of the try, the reason and the raw reply text (``None`` if there was none), before
+    the next try or ``exhausted``. The persuasive flow uses it to record each retry (PI-2).
     """
     messages: list[Message] = [Message("user", request.user)]
     problem = ""
@@ -117,6 +122,8 @@ def ask_json(
         log.warning(
             "%s: unusable reply for %s (try %d of %d)", log_name, request.what, number, tries
         )
+        if on_unusable is not None:
+            on_unusable(number, problem, raw)
         messages = [
             Message("user", request.user),
             Message("assistant", raw or "(empty)"),

@@ -4,9 +4,10 @@ Usage: python scripts/check_wheel.py PATH/TO/shannon_writer-VERSION-py3-none-any
 
 The program reads its prompts from files next to its code, so a wheel that leaves one out
 installs cleanly and then fails the first time it plans, drafts or scores. This checks that every
-file under ``src/shannon_writer/modes/prompts/`` and ``src/shannon_writer/models/prompts/`` is in
-the wheel, and that the ``shannon`` command is declared. It exits 0 when all is well and 1
-otherwise. Run it from anywhere; it finds the repo from its own location.
+file under ``src/shannon_writer/modes/prompts/``, ``src/shannon_writer/models/prompts/`` and
+``src/shannon_writer/persuasive/prompts/`` is in the wheel, and that the ``shannon`` command is
+declared. It exits 0 when all is well and 1 otherwise. Run it from anywhere; it finds the repo
+from its own location.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 PACKAGE = REPO / "src" / "shannon_writer"
-PROMPT_FOLDERS = ("modes/prompts", "models/prompts")
+PROMPT_FOLDERS = ("modes/prompts", "models/prompts", "persuasive/prompts")
 
 
 def problems(wheel: Path) -> list[str]:
