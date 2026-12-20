@@ -43,6 +43,12 @@ All notable changes to Shannon Writer are listed here, newest first. The format 
   writing types (the user's choice of type picks the drafting flow) and the persuasive flow as the
   first new type.
   Nothing in the program changes yet.
+- Groundwork for the persuasive writing flow in the edit loop. A run can be told to keep the last
+  paragraph of its draft (a conclusion) in last place: the edit loop then never moves it, divides
+  it or merges it, though it still removes noise sentences from it, and `shannon check` adds a
+  check that it stayed last. A draft with no headings is edited as one section under its title.
+  Both are reached from Python only for now (`Controller.run(..., fix_last_paragraph=True)`);
+  nothing changes for a piece written today, and its record is the same byte for byte (ADR 0023).
 - A walk-through of one real run, traced through the code pass by pass, with the numbers each
   step produced: `docs/walkthrough.md`.
 - Licenses. The program is under the MIT License (`LICENSE`). The two papers in `theory/` and

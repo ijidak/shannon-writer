@@ -63,6 +63,11 @@ the letter would damage the work.
    operation; the notes say so, with the order and the cost it would have reached. This departs
    from the letter of RS-1 for small sections; ADR 0019 records why.
 
+10. **A paragraph fixed in last place** (added by ADR 0023). A structure may mark its last
+    paragraph as fixed. Step 1 then orders the other paragraphs of its section before it and
+    counts the link into it; steps 3 and 4 never divide it or join it to a neighbour; step 2
+    treats it like any other paragraph. With no paragraph fixed, nothing differs.
+
 ## Consequences
 
 - The worked example of Section 9.2 is reproduced exactly (`tests/test_core_restructurer.py`).

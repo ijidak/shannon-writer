@@ -112,7 +112,8 @@ two places following Table 5 to the letter would break GL-1, so the choice is re
     pair table, `reshuffle(record.structure, record.measurement, record.pair_table, parameters)`
     equals the next pass's structure once `without_scores()` is applied to both, except where
     `run.json` lists a redraft after that pass (the redraft's paragraphs follow), and for the
-    last pass of the loop.
+    last pass of the loop. (ADR 0023 keeps this true for a run that fixes its last paragraph:
+    the mark is on the paragraph in the recorded structure, not a fifth input.)
 
 ## Consequences
 

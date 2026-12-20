@@ -177,17 +177,17 @@ interface. Import them from `shannon_writer.core`.
 |---|---|
 | `core.brief` | `Brief` with its headings and key points, each answer marked supplied or derived (`Origin`). Reads and writes `brief.toml`. Carries `reader_knows` and `reader_wants` (ADR 0002) |
 | `core.outline` | `Metric` (statement, scale, version), `UTILITY_SCALE` (the scale utilities are scored on, -1 to 3), `Outline` (the metric plus one `OutlineSection` per section, opening first, each with its `KeyPoint`s and length budget) and `Plan` (what the Planner returns) |
-| `core.structure` | `Structure`: the sentence sequence and the paragraph sequence, each `Paragraph` pointing at its slice of the sentences. The four editing operations, the check for Invariants 1 to 5, `same_as` and `stable_hash`. Also `Sentence`, `UtilityScore` and `Reason` |
+| `core.structure` | `Structure`: the sentence sequence and the paragraph sequence, each `Paragraph` pointing at its slice of the sentences. The four editing operations, the check for Invariants 1 to 5, `same_as` and `stable_hash`. A paragraph can be marked `fixed` in last place (`with_last_paragraph_fixed`, ADR 0023). Also `Sentence`, `UtilityScore` and `Reason` |
 | `core.measurement` | The derived quantities of the specification's Section 4.5 as plain functions, `Measurement` (a scored structure plus all of them) and `PairTable` (the links the reorder step reads) |
 | `core.parameters` | `Parameters`: the specification's Table 2, with the same field names as the settings file |
 | `core.record` | `Operation`, `PassRecord`, `Report` and `Outcome`: the record of a run (the specification's Table 4) |
 | `core.interfaces` | One `typing.Protocol` per component: `Planner`, `Drafter`, `Segmenter`, `UtilityScorer`, `DisjointednessScorer`, `Measurer`, `Restructurer`, `Stitcher`, `Humanizer` |
-| `core.restructurer` | The Restructurer, stage 2 of the edit loop (Algorithm 3): `reshuffle` (the interface's `(structure, operations)`), `reshuffle_in_detail` (also the notes and the thresholds, as a `ReshuffleResult`) and `DefaultRestructurer`. Reorder by Held-Karp up to `r_exact` paragraphs and by local search above it, prune, split, merge. Plain arithmetic on the scores; calls no model (ADR 0008) |
+| `core.restructurer` | The Restructurer, stage 2 of the edit loop (Algorithm 3): `reshuffle` (the interface's `(structure, operations)`), `reshuffle_in_detail` (also the notes and the thresholds, as a `ReshuffleResult`) and `DefaultRestructurer`. Reorder by Held-Karp up to `r_exact` paragraphs and by local search above it, prune, split, merge. Plain arithmetic on the scores; calls no model (ADR 0008). A paragraph marked `fixed` stays last: it is never moved, divided or merged, only pruned (ADR 0023) |
 | `core.controller` | The Controller: `Controller` and `run` (Algorithm 1, the loop control of Section 5.5, the faults of Table 5), the `Finalizer` interface it is handed for final draft mode, `Progress` events, `RunResult`, and `RunRecord`, which reads a record folder back. Also `is_stable` (Equation 4) and `best_seen`. Deterministic, no model (ADR 0012) |
 | `core.errors` | The faults a component raises: `PlanningFault`, `HeadingFault`, `ScoringFault`, `WritingFault` |
 | `core.jsonio` | `JsonRecord`: every type above saves to JSON and loads back unchanged |
 | `core.segmenter` | `MarkdownSegmenter`, the Segmenter (ME-1): Markdown or plain text to an unmeasured `Structure`, checking the title and headings against the outline (raises `HeadingFault`), and `render` back to Markdown. Also `split_sentences`. Deterministic, no model (ADR 0007) |
-| `core.conformance` | The conformance checks of the specification's Table 6, made from a record folder alone: `check_record`, `check_run`, `CHECKS`, and the results (`Conformance`, `CheckResult`, `Finding`, `Status`). Replays the Restructurer, re-derives each reshuffle step and the stopping condition, and checks the final text. Calls no model (ADR 0015) |
+| `core.conformance` | The conformance checks of the specification's Table 6, made from a record folder alone: `check_record`, `check_run`, `CHECKS`, `FIXED_PARAGRAPH_CHECK` (made only for a run that fixed a paragraph, ADR 0023), and the results (`Conformance`, `CheckResult`, `Finding`, `Status`). Replays the Restructurer, re-derives each reshuffle step and the stopping condition, and checks the final text. Calls no model (ADR 0015) |
 
 How the types fit together:
 
@@ -239,12 +239,20 @@ all-or-nothing, and only ever builds a text from a structure that has its own va
 Every run ends as Converged, Bounded, Partial or Rejected. It reports each state change, each
 pass and the outcome to the `progress` callback, and asks `should_cancel` between steps.
 
+`controller.run(..., fix_last_paragraph=True)` keeps the last paragraph of the draft (a
+conclusion) the last paragraph of the work for the whole edit loop. The Controller marks that
+paragraph `fixed` in the structure and names it in `run.json`; the Restructurer reads the mark
+and never moves, divides or merges the paragraph, though it still removes noise from it; a
+redraft for its section goes in before it. No run sets the option today: it is there for the
+persuasive writing flow, whose draft ends with a conclusion and may have no heading. A run
+without it writes the same record as before, byte for byte (ADR 0023).
+
 The record folder is all JSON and holds nothing that depends on the clock, so the same scripted
 components write the same bytes:
 
 | File | Holds |
 |---|---|
-| `run.json` | The journal: the writing type (`type`, `outlined`; a record without it reads as `outlined`, ADR 0021), status (`running`, `finished`, `cancelled`, `failed`), the states entered, why the loop stopped and which pass it compared with, every planning and drafting attempt with its feedback, every redraft with its text and new identifiers, every abandoned step, every pass the loop carried on from with key points still missing (`carried_on`, ADR 0016), the hash of each structure the loop had seen |
+| `run.json` | The journal: the writing type (`type`, `outlined`; a record without it reads as `outlined`, ADR 0021), status (`running`, `finished`, `cancelled`, `failed`), the states entered, why the loop stopped and which pass it compared with, every planning and drafting attempt with its feedback, every redraft with its text and new identifiers, every abandoned step, every pass the loop carried on from with key points still missing (`carried_on`, ADR 0016), the hash of each structure the loop had seen. Only in a run that fixed its last paragraph: `fixed_paragraph`, that paragraph's identifier (ADR 0023) |
 | `brief.json`, `parameters.json`, `outline.json` | The brief the run used, Table 2, and the accepted outline with its metric |
 | `passes/pass-001.json`, ... | One `PassRecord` per measurement of the loop: the structure before, every score and statistic, the pair table, the operations applied, notes |
 | `final.json` | The final text, its own measurement (FD-4), the finalizer's notes, and the pass whose structure it was built from |
@@ -268,6 +276,12 @@ They follow the program as built where its ADRs depart from the letter of the
 specification. `shannon_writer.check.commands` is the command line: it finds the newest run under
 `.shannon/runs/` when no folder is given, prints one line per check or JSON, and exits 0, 1 or 2.
 ADR 0015 records how each row is read.
+
+A record that fixed its last paragraph gets one more check after those, `fixed-paragraph` (HO-4
+of the persuasive writing flow's specification): the paragraph is the last one in every structure
+of the edit loop. The reorder and the split and merge checks then leave that paragraph out of
+what they expect to be moved, divided or joined. An outline with no heading has one section, so
+the plan-spread check does not apply the cap on the opening's share to it (ADR 0023).
 
 ## Running a piece (`shannon_writer.runner`)
 
@@ -550,4 +564,6 @@ run writes into the folder do not break PJ-7. 0021 records writing types: how a 
 chosen (`--type` or `/type`, then `project.toml`, then `outlined`), what a type's run function is
 given, and that an `outlined` run records its type as a field of `run.json`. 0022 records the messages and the run record of the
 persuasive flow: what a message checks itself, the identifiers, the title and conclusion as
-segments, the record file, and how a line cut short is read.
+segments, the record file, and how a line cut short is read. 0023 records how the edit loop keeps a paragraph fixed in last place (a mark
+on the paragraph, so that replay still needs only the pass record) and what a work with no
+heading needed, both for the persuasive writing flow.
