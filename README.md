@@ -48,6 +48,7 @@ To accomplish this, I do the following:
 ## What Is In This Repo
 
 - [`theory/`](theory/README.md): the paper version of the pleasantness theory, ["An Information-Theoretic Theory of Pleasantness in Art"](theory/information-theoretic-pleasantness.pdf), with its LaTeX source and a script that recomputes its numbers.
+- [`theory/persuasive-writing/`](theory/persuasive-writing/README.md): a second theory paper, ["A Question-Driven Theory of Persuasive Writing"](theory/persuasive-writing/question-driven-persuasion.pdf). It is the theory for a persuasive writing flow that is planned and not built yet: a simulated reader's first question after each paragraph decides what is written next.
 - [`system-design/`](system-design/README.md): the design of the Shannon Ghostwriter as an implementation-independent specification, ["A Harness for LLM-Based Writing"](system-design/shannon-ghostwriter-design-spec.pdf). It applies the theory to a writing harness with a planning mode, an initial draft mode and an editing loop, followed by a final draft.
 
 ## What the program does
@@ -416,13 +417,13 @@ The settings folder is `~/.config/shannon/` on macOS and Linux (or `$XDG_CONFIG_
 
 - [`docs/`](docs/README.md): settings reference, the brief format, the harness and `shannon run` in full, `shannon setup` and `shannon doctor` in full, review by a second writer, checking a run, a walk-through of one real run traced through the code, how each component works, using the code from Python, and developing the program.
 - [`architecture/Architecture.md`](architecture/Architecture.md): how the program is built, with a diagram of the components and the flow of a run, and [`architecture/adrs/`](architecture/adrs/), the decision records.
-- [`system-design/`](system-design/README.md) and [`theory/`](theory/README.md): the two papers.
+- [`system-design/`](system-design/README.md) and [`theory/`](theory/README.md): the papers.
 - [`CHANGELOG.md`](CHANGELOG.md): what changed in each version.
 - [`AGENTS.md`](AGENTS.md): the rules for coding agents working in this repo.
 
 ## License
 
 - **The program** (everything outside the two paper folders, plus the `worked-example.py` scripts inside them) is under the [MIT License](LICENSE), © 2026 Ayo Ijidakinro. You may use, change and redistribute it, as long as the copyright notice and the license text stay with every copy or substantial part of it.
-- **The two papers** (the `.tex` and `.pdf` files in [`theory/`](theory/README.md) and [`system-design/`](system-design/README.md)) are under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/) (CC BY 4.0). You may share and adapt them as long as you credit the author, link to the license and say whether you changed anything. Each folder's README gives a suitable credit line.
+- **The papers** (the `.tex` and `.pdf` files in [`theory/`](theory/README.md) and [`system-design/`](system-design/README.md)) are under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/) (CC BY 4.0). You may share and adapt them as long as you credit the author, link to the license and say whether you changed anything. Each folder's README gives a suitable credit line.
 
 If you build on this work, please cite it: [`CITATION.cff`](CITATION.cff) has the details, and GitHub shows them under "Cite this repository".

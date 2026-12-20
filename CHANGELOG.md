@@ -8,6 +8,9 @@ All notable changes to Shannon Writer are listed here, newest first. The format 
 
 ### Added
 
+- A second theory paper, "A Question-Driven Theory of Persuasive Writing", in
+  `theory/persuasive-writing/`. It is the theory for a persuasive writing flow that is planned and
+  not built yet.
 - A walk-through of one real run, traced through the code pass by pass, with the numbers each
   step produced: `docs/walkthrough.md`.
 - Licenses. The program is under the MIT License (`LICENSE`). The two papers in `theory/` and
