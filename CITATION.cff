@@ -25,6 +25,14 @@ references:
     url: "https://github.com/ijidak/shannon-writer/blob/main/theory/information-theoretic-pleasantness.pdf"
     license: CC-BY-4.0
   - type: report
+    title: "A Question-Driven Theory of Persuasive Writing"
+    authors:
+      - family-names: Ijidakinro
+        given-names: Ayo
+    year: 2026
+    url: "https://github.com/ijidak/shannon-writer/blob/main/theory/persuasive-writing/question-driven-persuasion.pdf"
+    license: CC-BY-4.0
+  - type: report
     title: "The Shannon Ghostwriter: A Harness for LLM-Based Writing"
     authors:
       - family-names: Ijidakinro

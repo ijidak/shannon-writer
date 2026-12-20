@@ -1,0 +1,69 @@
+# Theory: persuasive writing
+
+The theory behind the persuasive writing flow, the first writing type planned for Shannon Writer.
+The flow is not built yet; this paper is the first step toward it.
+
+## The paper
+
+**A Question-Driven Theory of Persuasive Writing** by Ayo Ijidakinro (December 20, 2026). 18 pages.
+
+A persuasive article is written against a simulated reader. A human supplies statements they
+vouch for (the truths), benefits a reader might want, and a description of the reader. A writer
+first negotiates a thesis with the reader, then writes one paragraph at a time. After each
+paragraph the reader reports the first question that comes to mind, and the writer rules on it:
+answer it next, bring forward the part that already answers it, record that no truth can answer
+it, or decline it. The writer may claim only what rests on a truth.
+
+The paper defines the method and shows five properties: the negotiation always ends; the
+article's expected length is `(n0 + a) / (1 - a)` paragraphs, where `n0` is the size of the
+starting outline and `a` is the chance that a question is accepted; answering the most pressing
+doubt first minimizes the doubt a reader carries; every question was asked in the context the
+draft gives its reader; and no factual claim enters without a truth behind it. It is a proposed
+method and an analysis of it, not an empirical finding.
+
+It builds on the first paper, [An Information-Theoretic Theory of Pleasantness in
+Art](../README.md), and on the [Shannon Ghostwriter specification](../../system-design/README.md),
+whose measure-and-edit loop runs on this flow's output.
+
+| File | What it is |
+|---|---|
+| `question-driven-persuasion.pdf` | The paper. Read this. |
+| `question-driven-persuasion.tex` | Its LaTeX source. |
+| `worked-example.py` | Recomputes every number in the paper, and checks the length formula by simulation. |
+
+## Check the numbers
+
+```
+python3 worked-example.py
+python3 worked-example.py --help
+```
+
+It needs only Python 3, takes no input and writes no files. The simulation is seeded, so the
+output is the same on every run. Compare it with Sections 5.5, 7.1, 7.2, 7.3 and 7.6, Table 5 and
+Figure 4.
+
+## Rebuild the PDF
+
+The paper was written with the `hal:write-technical-paper` skill (Analytical style). After editing
+the `.tex`, rebuild with that skill's build script:
+
+```
+~/git/hal/hal-plugin/skills/write-technical-paper/scripts/build-paper --open question-driven-persuasion.tex
+~/git/hal/hal-plugin/skills/write-technical-paper/scripts/build-paper --clean question-driven-persuasion.tex
+```
+
+`--clean` deletes the build leftovers and keeps the PDF. Plain
+`latexmk -pdf question-driven-persuasion.tex` also works.
+
+## License
+
+The paper (the `.tex` source and the `.pdf`) is © 2026 Ayo Ijidakinro and is licensed under the
+[Creative Commons Attribution 4.0 International License](https://creativecommons.org/licenses/by/4.0/)
+(CC BY 4.0). The full text is in [`../LICENSE`](../LICENSE), which covers this folder. A suitable
+credit:
+
+> Ayo Ijidakinro, "A Question-Driven Theory of Persuasive Writing", 2026.
+> https://github.com/ijidak/shannon-writer. Licensed under CC BY 4.0.
+
+`worked-example.py` is code and is under the MIT License in the repo's root
+[`LICENSE`](../../LICENSE).

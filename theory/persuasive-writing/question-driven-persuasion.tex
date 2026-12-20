@@ -1,0 +1,1038 @@
+\documentclass[11pt]{article}
+
+% Text & Layout
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage[colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue]{hyperref}
+
+% Math & Functions
+\usepackage{amsmath, amssymb, mathtools}
+
+% Diagrams & Plots
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+% --- Everything above is the base template. Everything below was added for design papers. ---
+
+% Pseudocode: \begin{algorithm} ... \begin{algorithmic}[1] ... \end{algorithmic} \end{algorithm}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\algtext*{EndIf}% indentation shows where an if ends
+
+% Theorems, invariants and requirements
+\usepackage{amsthm}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\newtheorem{invariant}{Invariant}
+\newtheorem{assumption}{Assumption}
+
+% Space between a caption and the table below it; [H] pins a float where it is written
+\usepackage{float}
+\setlength{\belowcaptionskip}{6pt}
+
+% TikZ libraries for block, dataflow, sequence and state-machine diagrams
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, calc, automata}
+
+\newcommand{\T}{\mathcal{T}}
+\newcommand{\none}{\bot}
+\newcommand{\rul}[1]{\textnormal{\textsc{#1}}}
+
+\title{A Question-Driven Theory of Persuasive Writing}
+\author{Ayo Ijidakinro}
+\date{December 20, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A reader who is being asked to believe something reads with questions, and stops believing, or
+stops reading, when the text walks past them. This paper turns that observation into a method for
+writing a persuasive article against a simulated reader. A human supplies statements they vouch
+for (the \emph{truths}), benefits a reader might want, and a description of the reader. A writer
+proposes a thesis and negotiates it with the simulated reader before any prose exists: first
+whether the thesis would deliver the benefit, then whether the chosen truths prove the thesis. The
+article is then written one paragraph at a time. After each paragraph the reader, who is shown only
+what a real reader would have read so far, reports the first question that comes to mind, and the
+writer rules on it: answer it next, bring forward the part that already answers it, record that no
+truth can answer it, or decline it. We define the quantities, give the algorithms, and show five
+properties: the negotiation always ends; the article's expected length is
+$(n_0+\alpha)/(1-\alpha)$ paragraphs and is finite only while questions are accepted at a rate
+below one per paragraph; answering the most pressing doubt first minimizes the doubt a reader
+carries; each question was asked in the context the finished draft gives its reader; and no
+factual claim enters that does not rest on a truth. The theory is a proposal, not an empirical
+finding.
+\end{abstract}
+
+\section{Introduction}
+
+A salesman facing one customer does not recite a speech. He says something, watches the
+customer's face, and answers the objection he sees forming before he goes on. Hopkins built his
+account of advertising on this picture: an advertisement is salesmanship addressed to one typical
+buyer, and it should say what a good salesman would say to that buyer in person~\cite{hopkins}.
+A written article has lost the face. The writer must guess what the reader is asking at each
+point, and a writer who knows the subject well guesses badly, because the questions of someone who
+does not yet believe are hard to recall once you do.
+
+This paper proposes putting the face back. A language model is given a description of one reader
+and plays that reader. The writer shows it the article so far and asks one thing: \emph{what is the
+first question that comes to mind?} The answer decides what is written next. The reader's job is
+to withhold belief and the writer's job is to earn it, which is the sense in which the method is
+adversarial.
+
+Three ideas carry the theory.
+
+\begin{itemize}
+\item \textbf{Persuasion is a chain with three links.} The reader must accept the truths, accept
+that the truths prove the thesis, and accept that the thesis delivers the benefit. Two of those
+links can be tested with no prose at all, so the method tests them first and writes nothing until
+they hold.
+\item \textbf{The reader's first question names what the next paragraph is worth.} A paragraph that
+answers the question a reader is holding is, for that reader, the most useful paragraph available
+at that point. A paragraph that walks past it leaves the reader carrying a doubt.
+\item \textbf{Only vouched truths may be used.} The writer is trying to convince, and a writer
+judged only on convincing will invent. So every factual claim must rest on a statement the human
+has vouched for, and a question no truth can answer is reported to the human, not answered.
+\end{itemize}
+
+The contribution is a definition of the method precise enough to analyze, and the analysis. A
+companion paper~\cite{pleasant} argues that a reader keeps reading while every stretch of a work
+delivers a moderate amount of new information toward their goal, and a design
+specification~\cite{spec} builds a writing harness on that claim. Both take the reader's goal as
+given and measure a finished text against it. This paper is about how a text comes to contain the
+right information in the right order in the first place, and it adds something the earlier theory
+does not model: whether the reader believes what they are told.
+
+Section~\ref{sec:req} states what the method must achieve. Section~\ref{sec:overview} walks through
+a run. Section~\ref{sec:model} defines the model, Section~\ref{sec:design} gives the algorithms and
+a worked example, Section~\ref{sec:justify} compares the choices with their alternatives, and
+Section~\ref{sec:eval} derives the properties. Section~\ref{sec:limits} says what is assumed and
+unproven.
+
+\section{Requirements and Constraints}\label{sec:req}
+
+The method takes four inputs from a human and returns one article. The inputs are a set of
+truths, a set of benefits, a set of reader \emph{personas} each described by a \emph{soul
+document}, and a handful of limits. Table~\ref{tab:req} lists what the method must achieve.
+
+\begin{table}[H]
+\centering
+\caption{Requirements. Section~\ref{sec:trace} traces each to the mechanism that meets it.}
+\label{tab:req}
+\begin{tabular}{@{}lp{0.80\textwidth}@{}}
+\toprule
+ID & Requirement \\
+\midrule
+R1 & \textbf{One reader.} The article is written to convince one named persona, not an audience in general. \\
+R2 & \textbf{Honest.} Every factual claim in the article rests on a truth the human vouched for. \\
+R3 & \textbf{Directed at a benefit.} The article promises one benefit and argues that the reader can obtain it. \\
+R4 & \textbf{Responsive.} A question that stands between the reader and belief is answered at the point where it arises. \\
+R5 & \textbf{Fails early.} If the truths cannot carry the benefit to this reader, that is found before the article is written, and the exchange is kept for the human to study. \\
+R6 & \textbf{Stable context.} Text the reader has already reacted to does not change order while the draft is written. \\
+R7 & \textbf{Ends.} Every phase ends, or stops and asks a human how to proceed. \\
+R8 & \textbf{Varied.} Repeated runs on the same inputs can produce different articles. \\
+R9 & \textbf{Auditable.} Every exchange between writer and reader is recorded in order, so a human can study a whole run afterwards. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Non-goals.} The method does not judge whether a truth is true: the human vouches for
+it. It does not measure persuasion of real people. It does not cover the craft of headlines or of
+introductions; the title here is a plain statement of the promise, and the introduction is an empty
+step that a later method may fill. It does not redefine the measure-and-edit loop of the existing
+harness~\cite{spec}, which runs on its output unchanged.
+
+\paragraph{Limits.} Five limits are parameters with defaults: the number of starting truths tried
+($N_s = 3$), the rounds allowed in each negotiation ($N_r = 3$), the paragraphs allowed to answer
+one question ($g = 1$), the number of accepted questions after which the run pauses for a human
+($X_{\max} = 20$), and the revision passes after an unconvinced verdict ($N_v = 2$).
+
+\section{System Overview}\label{sec:overview}
+
+Two roles do the work. The \emph{writer} holds everything: the truths, the benefits, the personas
+with their soul documents, the outline and the record. The \emph{reader} is one persona, and during
+writing it is shown only the thesis, the promise and the article so far. Figure~\ref{fig:run} shows
+the phases of a run.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  st/.style={draw, rounded corners=2pt, minimum height=8.5mm, align=center, font=\small, inner xsep=4pt},
+  bad/.style={st, dashed},
+  arr/.style={-{Stealth[length=2mm]}, thick},
+  lab/.style={font=\scriptsize, fill=white, inner sep=1.2pt}]
+\node[st] (setup) at (0, 0) {Setup};
+\node[st] (neg1) at (2.7, 0) {Thesis\\negotiation};
+\node[st] (neg2) at (5.5, 0) {Truth\\negotiation};
+\node[st] (write) at (8.2, 0) {Writing\\loop};
+\node[st] (concl) at (10.9, 0) {Conclusion};
+\node[st] (verdict) at (10.9, -2.0) {Draft\\verdict};
+\node[st] (edit) at (8.2, -2.0) {Edit loop\\\cite{spec}};
+\node[st] (final) at (5.5, -2.0) {Final\\verdict};
+\node[st] (done) at (2.7, -2.0) {Done};
+\node[st] (rev) at (10.9, -3.7) {Revision};
+\node[bad] (fail) at (4.1, 1.8) {Failed:\\exchange kept};
+\node[bad] (pause) at (8.2, 1.8) {Paused:\\human decides};
+\draw[arr] (setup) -- (neg1);
+\draw[arr] (neg1) -- node[lab, above=1pt] {yes} (neg2);
+\draw[arr] (neg2) -- node[lab, above=1pt] {yes} (write);
+\draw[arr] (write) -- (concl);
+\draw[arr] (concl) -- (verdict);
+\draw[arr] (verdict) -- node[lab, above=1pt] {yes} (edit);
+\draw[arr] (edit) -- (final);
+\draw[arr] (final) -- (done);
+\draw[arr] (verdict.south west) to[bend right=25] node[lab, left=1pt] {no} (rev.north west);
+\draw[arr] (rev.north east) to[bend right=25] (verdict.south east);
+\draw[arr] (neg1.north) to[bend left=15] node[lab, left=2pt] {no} (fail.south west);
+\draw[arr] (neg2.north) to[bend right=15] node[lab, right=2pt] {no} (fail.south east);
+\draw[arr] (write.north west) to[bend left=25] node[lab, left=1pt] {$X_{\max}$} (pause.south west);
+\draw[arr] (pause.south east) to[bend left=25] (write.north east);
+\end{tikzpicture}
+\caption{The phases of a run. Dashed boxes are the two ways a run leaves the main path: a
+negotiation that cannot be won with these truths, and a draft that has accepted $X_{\max}$
+questions. Each negotiation repeats for up to $N_r$ rounds, and both restart from a new truth up
+to $N_s$ times, before the run fails. After $N_v$ revisions the run proceeds to the edit loop
+whatever the verdict.}
+\label{fig:run}
+\end{figure}
+
+\paragraph{Setup.} The human may name the benefit, the persona, or both. Whatever is left open the
+writer picks, and records why. The writer then draws one truth at random as the \emph{starting
+truth}, adds the truths that best support it for this persona, and writes a thesis: a single claim
+which, if the reader believed it, would mean the reader can have the benefit.
+
+\paragraph{Negotiation.} Before any prose, the reader is asked two questions in turn. Shown only
+the thesis and the promise: \emph{are you convinced that the benefit will be realized if the thesis
+is true?} Then, shown the truths in the order the writer means to use them: \emph{do these truths,
+in this order, prove the thesis?} A \emph{no} comes with reasons, and the writer revises and asks
+again, a limited number of times. If nothing works, the writer starts again from a different
+truth, and after $N_s$ starts the run ends with the exchange kept for the human. The outcome of a
+successful negotiation is a thesis and an ordered list of truths, which becomes the starting
+outline.
+
+\paragraph{Writing.} The writer writes a title that states the promise, then repeats one cycle.
+The reader is shown the article so far and reports the first question that comes to mind. The
+writer rules on the question, which may add a part to the outline or move one forward, and then
+writes the next part as one paragraph. Parts already written never change order. When the outline
+is used up and the reader's last question adds nothing, the writer adds a conclusion that
+summarizes the key truths and urges the reader to act.
+
+\paragraph{Ending.} The reader reads the whole draft and gives a verdict: \emph{are you convinced,
+and would you act?} On a \emph{no}, the writer rewrites the paragraphs the reasons point at and
+asks again, at most $N_v$ times. The draft then goes through the existing measure-and-edit loop and
+humanizer~\cite{spec}. Because that loop may reorder and remove paragraphs, the reader gives a
+second verdict on the edited text. That verdict is recorded and nothing more is done with it.
+
+\section{Mathematical Model}\label{sec:model}
+
+Table~\ref{tab:notation} lists the symbols. The concept this paper formalizes used one letter for
+both the thesis and the truths, and one for both the promise and the personas; each now has its
+own.
+
+\begin{table}[H]
+\centering
+\caption{Notation.}
+\label{tab:notation}
+\begin{tabular}{@{}lp{0.74\textwidth}@{}}
+\toprule
+Symbol & Meaning \\
+\midrule
+$\T$, $m$ & the set of truths the human supplied, and its size \\
+$b$, $\pi$ & the chosen benefit, and the promise: that benefit as worded to the reader \\
+$p$, $\sigma$ & the chosen persona, and its soul document \\
+$\theta$ & the thesis \\
+$S$, $n_0$ & the truths selected for this article, in proving order, and their number \\
+$A = (a_0, a_1, \dots, a_n)$ & the article: a title $a_0$ and $n$ body paragraphs \\
+$A_k$ & the prefix $(a_0, \dots, a_k)$: what a reader has read after paragraph $k$ \\
+$\beta(a)$ & the truths paragraph $a$ rests on, $\beta(a) \subseteq \T$ \\
+$q$, $\none$ & a question from the reader, and ``no question'' \\
+$D(A_k)$, $w(q)$ & the fundamental doubts the reader holds after $A_k$, and the weight of doubt $q$ \\
+$\Phi(A_k)$ & resistance: the total weight of the doubts in $D(A_k)$ \\
+$x$, $\alpha$ & the number of questions accepted in a run, and the probability that one consultation ends in an accepted question \\
+$N_s, N_r, g, X_{\max}, N_v$ & the limits of Section~\ref{sec:req} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The inputs}
+
+\begin{definition}[Truth]
+A \emph{truth} is one statement that the human vouches for, with an optional source. The set of
+truths $\T$ is finite and fixed for the run.
+\end{definition}
+
+\begin{definition}[Rests on]
+A factual claim \emph{rests on} a set of truths $U \subseteq \T$ if a reader who accepted every
+truth in $U$ would have to accept the claim: it restates a truth in $U$, or follows from the truths
+in $U$ by a step the reader would not dispute. A paragraph $a$ rests on $\beta(a)$ when every
+factual claim in it rests on $\beta(a)$. Questions, transitions and calls to act are not factual
+claims.
+\end{definition}
+
+For example, with the truth ``seasoning is oil baked onto the iron, and it can be redone at home
+in an oven in about an hour'', the sentence ``if the surface ever fails, an hour in your own oven
+puts it back'' rests on that truth. The sentence ``most owners never need to redo it'' does not: it
+is a new factual claim about owners.
+
+A \emph{benefit} is something a reader might want, written by the human. A \emph{persona} is one
+kind of reader, and its \emph{soul document} $\sigma$ describes that reader: what they already
+believe, what they need, when they doubt a claim and what settles the doubt. The \emph{promise}
+$\pi$ is the benefit as worded to the reader, and the \emph{thesis} $\theta$ is the single claim
+the article sets out to prove.
+
+\subsection{The chain of persuasion}
+
+The article is meant to bring the reader to one belief: \emph{I can have this benefit}. The
+argument for it has three links, shown in Figure~\ref{fig:chain}. The reader must accept each
+truth that is used. The reader must accept that those truths prove the thesis. And the reader must
+accept that, if the thesis holds, the benefit follows.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  bx/.style={draw, rounded corners=2pt, minimum height=9mm, minimum width=24mm, align=center, font=\small},
+  arr/.style={-{Stealth[length=2mm]}, thick},
+  note/.style={font=\scriptsize, align=center, text width=44mm}]
+\node[bx] (truths) at (0, 0) {Truths $S \subseteq \T$};
+\node[bx] (thesis) at (5.2, 0) {Thesis $\theta$};
+\node[bx] (promise) at (10.4, 0) {Promise $\pi$};
+\draw[arr] (truths) -- node[above, font=\scriptsize] {prove} (thesis);
+\draw[arr] (thesis) -- node[above, font=\scriptsize] {delivers} (promise);
+\node[note] at (0, 1.25) {Link 1: does the reader accept each truth?\\[1pt]\emph{Tested by the writing loop}};
+\node[note] at (2.6, -1.1) {Link 2: do these truths, in this order, prove the thesis?\\[1pt]\emph{Tested by the truth negotiation}};
+\node[note] at (7.8, -1.1) {Link 3: if the thesis is true, is the benefit realized?\\[1pt]\emph{Tested by the thesis negotiation}};
+\end{tikzpicture}
+\caption{The three links between what the human vouches for and what the reader is promised, and
+the phase that tests each.}
+\label{fig:chain}
+\end{figure}
+
+Links 2 and 3 concern the bare argument. They can be put to the reader as two short questions
+before a paragraph is written. Link 1 cannot, because whether a reader accepts a truth depends on
+how it is told and on what the reader has been told before it. Link 1 is the business of the
+article, and the writing loop tests it paragraph by paragraph.
+
+\subsection{The reader}\label{sec:reader}
+
+\begin{definition}[Reader]
+The reader is a function $\rho$ of four things: the soul document $\sigma$, the thesis $\theta$,
+the promise $\pi$ and a text. Asked for a question after the prefix $A_k$, it returns
+$\rho(\sigma, \theta, \pi, A_k) \in Q \cup \{\none\}$, where $Q$ is the set of all questions and
+$\none$ means no question came to mind. Asked for a verdict, it returns \emph{yes} or \emph{no}
+with reasons. It keeps nothing from one call to the next.
+\end{definition}
+
+The last sentence is a design decision, and it gives the reader a simple description as a state
+machine. Its state is the text it has read. Its one transition appends a paragraph:
+$A_k \to A_{k+1} = A_k \cdot a_{k+1}$. Its output in each state is the question
+$\rho(\sigma, \theta, \pi, A_k)$. There is no hidden memory: two readers of the same persona who
+have read the same text are in the same state. This is also the position of a real reader of the
+finished article, who arrives with who they are and has only the text. Section~\ref{sec:justify}
+weighs this against a reader that remembers its own questions.
+
+The reader sees neither the outline nor the truths during writing. A real reader has neither, and a
+reader who could see that an answer was planned would not ask for it, which would hide from the
+writer the fact that the question arises.
+
+\subsection{Doubts and resistance}
+
+To reason about the order of an article we need a model of what the reader's questions stand for.
+
+\begin{definition}[Fundamental question]
+A question $q$ is \emph{fundamental} for a reader at $A_k$ if that reader, left without an answer
+to $q$, would withhold belief in one of the three links of Figure~\ref{fig:chain}. The questions a
+reader holds at $A_k$ that are fundamental are its \emph{doubts}, written $D(A_k)$.
+\end{definition}
+
+A question about who founded the company is not fundamental to the claim that a pan will last.
+A question about whether the pan rusts is.
+
+\begin{definition}[Resistance]
+Each doubt $q$ has a weight $w(q) > 0$, which stands for how strongly it holds the reader back.
+The reader's \emph{resistance} after $A_k$ is the total weight of its doubts,
+\begin{equation}\label{eq:resistance}
+\Phi(A_k) = \sum_{q \in D(A_k)} w(q).
+\end{equation}
+The reader is \emph{persuaded} by an article $A$ when $\Phi(A) = 0$: no fundamental doubt is left.
+\end{definition}
+
+Resistance has no natural unit; only comparisons matter. A reader holding three doubts of weight
+5, 3 and 2 has resistance 10. A paragraph that settles the first leaves 5. A paragraph may also
+\emph{raise} a doubt, by making a claim that invites a question, so resistance can rise as well as
+fall.
+
+The weights are not observed. What is observed is one question per consultation, and the model's
+link between the two is an assumption.
+
+\begin{assumption}[The first question is the most pressing]\label{as:first}
+When the reader holds at least one doubt, the first question it reports is its doubt of greatest
+weight.
+\end{assumption}
+
+The quantity that an ordering can improve is how much doubt the reader carries, and for how long.
+
+\begin{definition}[Cumulative resistance]
+For an article with $n$ body paragraphs, the \emph{cumulative resistance} is
+\begin{equation}\label{eq:cumulative}
+C(A) = \sum_{k=0}^{n-1} \Phi(A_k),
+\end{equation}
+the resistance the reader holds while reading each paragraph, summed over the paragraphs.
+\end{definition}
+
+A doubt of weight $w$ that is held while the reader reads three paragraphs adds $3w$ to $C$. The
+companion paper's claim is that a reader continues while each stretch pays its way toward their
+goal~\cite{pleasant}. A paragraph read while a heavier doubt goes unanswered is, for that reader,
+not paying its way, and $C$ counts how much of the article is read in that condition.
+
+\subsection{Honesty}
+
+\begin{invariant}[Honesty]\label{inv:honest}
+At every point in a run, every body paragraph $a$ of the article has a recorded set
+$\beta(a) \subseteq \T$, and $a$ rests on $\beta(a)$.
+\end{invariant}
+
+The invariant is what separates persuading from inventing. It also defines the one outcome the
+method cannot repair by itself: a doubt that no subset of $\T$ can settle. Such a doubt is a
+\emph{gap}. It is a fact about the truths, not about the writing, and it is reported to the human
+who owns the truths.
+
+\section{Detailed Design}\label{sec:design}
+
+\subsection{Negotiation}\label{sec:negotiate}
+
+Algorithm~\ref{alg:negotiate} gives the two negotiations. The first loop tests Link~3 and the
+second tests Link~2. The writer's response to a \emph{no} depends on its own judgment of the
+reasons. If truths in $\T$ can address them, it changes the selection and rewrites the thesis. If
+it judges the thesis sound and the reader mistaken, it still changes the supporting truths or the
+wording and asks again; either way a round is spent. If no truth in $\T$ could address the
+reasons, the starting truth is abandoned.
+
+\begin{algorithm}[H]
+\caption{Negotiate a thesis and an outline}
+\label{alg:negotiate}
+\begin{algorithmic}[1]
+\Require truths $\T$; benefit $b$; soul document $\sigma$; limits $N_s$, $N_r$
+\Ensure $(\theta, \pi, S)$ agreed with the reader, or \rul{Failed}
+\State $\pi \gets$ the benefit $b$ worded for this reader
+\For{$\mathit{start} = 1$ \textbf{to} $N_s$}
+  \State $t^\ast \gets$ a truth drawn at random from those not yet tried \Comment{or the human's choice}
+  \State $S \gets t^\ast$ and the truths in $\T$ that best support it for this reader
+  \State $\theta \gets$ a thesis: this reader can have $b$, by virtue of $S$
+  \State $\mathit{agreed} \gets \textbf{false}$
+  \For{$\mathit{round} = 1$ \textbf{to} $N_r$} \Comment{Link 3}
+    \State ask the reader, given $\theta$ and $\pi$: \emph{if the thesis is true, is the benefit realized?}
+    \If{yes} $\mathit{agreed} \gets \textbf{true}$; \textbf{break} \EndIf
+    \If{no truth in $\T$ can address the reasons} \textbf{break} \EndIf
+    \State revise $S$ and $\theta$ from the reasons
+  \EndFor
+  \If{\textbf{not} $\mathit{agreed}$} \textbf{continue} with the next start \EndIf
+  \State order $S$ as the steps of a proof of $\theta$
+  \For{$\mathit{round} = 1$ \textbf{to} $N_r$} \Comment{Link 2}
+    \State ask the reader, given $\theta$ and $S$: \emph{do these truths, in this order, prove the thesis?}
+    \If{yes} \Return $(\theta, \pi, S)$ \EndIf
+    \State add, swap or reorder truths in $S$ from the reasons
+  \EndFor
+\EndFor
+\State keep the whole exchange for the human \Comment{the truths may not suffice for this benefit}
+\State \Return \rul{Failed}
+\end{algorithmic}
+\end{algorithm}
+
+How many truths go into $S$ depends on the length the human asked for. Length is not a stopping
+rule in this method; it sizes the starting outline, and Section~\ref{sec:length} gives the rule.
+
+\subsection{The writing loop}
+
+The outline is a list of \emph{parts}. A part is an instruction to write one paragraph from named
+truths. A \emph{pointer} separates the parts already written from the parts to come.
+Algorithm~\ref{alg:write} gives the loop, and Figure~\ref{fig:outline} shows the two rulings that
+change the outline.
+
+\begin{algorithm}[H]
+\caption{Write the draft}
+\label{alg:write}
+\begin{algorithmic}[1]
+\Require $\theta$, $\pi$, $S$ from Algorithm~\ref{alg:negotiate}; truths $\T$; soul document $\sigma$; limits $g$, $X_{\max}$
+\Ensure a draft $A$ and a list of gaps
+\State $O \gets$ one part per truth of $S$, in order; \quad $A \gets (a_0)$, a title that states $\pi$
+\State $x \gets 0$; \quad $\mathit{consulting} \gets \textbf{true}$
+\Loop
+  \If{$\mathit{consulting}$}
+    \State $q \gets \rho(\sigma, \theta, \pi, A)$ \Comment{``the first question that comes to mind is \dots''}
+    \State rule on $q$ by Table~\ref{tab:rulings}; record $q$, the ruling and its reason
+    \If{\rul{Accept}} put a part answering $q$ ($\le g$ paragraphs) first in $O$; $x \gets x + 1$ \EndIf
+    \If{\rul{Planned}} move the part that answers $q$ to be first in $O$ \EndIf
+    \If{\rul{Strengthen}} rewrite the earlier answer where it stands \EndIf
+    \If{\rul{Gap}} add $q$ to the gaps \EndIf
+    \If{$x$ has reached a multiple of $X_{\max}$}
+      \State pause and ask the human: continue, wrap up, or stop \Comment{nobody there: wrap up}
+      \If{wrap up} $\mathit{consulting} \gets \textbf{false}$ \EndIf
+      \If{stop} \Return $A$, marked as stopped \EndIf
+    \EndIf
+  \EndIf
+  \If{$O$ is empty} \textbf{break} \EndIf
+  \State take the first part of $O$; write its paragraph $a$ from its truths; record $\beta(a)$
+  \State $A \gets A \cdot a$
+\EndLoop
+\State \Return $A$ and the gaps
+\end{algorithmic}
+\end{algorithm}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  pt/.style={draw, minimum width=11mm, minimum height=7mm, font=\small, inner sep=1pt},
+  done/.style={pt, fill=black!12},
+  new/.style={pt, very thick},
+  lbl/.style={font=\scriptsize}]
+% row 1: before
+\node[lbl, anchor=east] at (-0.3, 0) {before};
+\node[done] (a0) at (0.55, 0) {title};
+\node[done] (a1) at (1.65, 0) {$t_2$};
+\node[done] (a2) at (2.75, 0) {$t_3$};
+\node[pt] (b1) at (4.35, 0) {$t_7$};
+\node[pt] (b2) at (5.45, 0) {$t_1$};
+\node[pt] (b3) at (6.55, 0) {$t_5$};
+\draw[very thick] (3.55, -0.55) -- (3.55, 0.55);
+\node[lbl] at (3.55, 0.78) {pointer};
+\node[lbl, anchor=west] at (7.4, 0) {reader: ``Will it work on induction?''};
+% row 2: accept
+\node[lbl, anchor=east] at (-0.3, -1.6) {accept};
+\node[done] at (0.55, -1.6) {title};
+\node[done] at (1.65, -1.6) {$t_2$};
+\node[done] at (2.75, -1.6) {$t_3$};
+\node[new] (n1) at (4.35, -1.6) {$t_4$};
+\node[pt] at (5.45, -1.6) {$t_7$};
+\node[pt] at (6.55, -1.6) {$t_1$};
+\node[pt] at (7.65, -1.6) {$t_5$};
+\draw[very thick] (3.55, -2.15) -- (3.55, -1.05);
+\node[lbl, anchor=west] at (8.5, -1.6) {a new part, placed next};
+% row 3: planned
+\node[lbl, anchor=east] at (-0.3, -3.2) {planned};
+\node[done] at (0.55, -3.2) {title};
+\node[done] at (1.65, -3.2) {$t_2$};
+\node[done] at (2.75, -3.2) {$t_3$};
+\node[new] at (4.35, -3.2) {$t_5$};
+\node[pt] at (5.45, -3.2) {$t_7$};
+\node[pt] at (6.55, -3.2) {$t_1$};
+\draw[very thick] (3.55, -3.75) -- (3.55, -2.65);
+\node[lbl, anchor=west] at (7.4, -3.2) {had the question been about the guarantee};
+\end{tikzpicture}
+\caption{The outline at one consultation of the worked example. Shaded parts are written and never
+move. \rul{Accept} adds a part immediately after the pointer. \rul{Planned} moves an existing
+part there and adds nothing. Parts are labeled by the truth they rest on.}
+\label{fig:outline}
+\end{figure}
+
+\subsection{Ruling on a question}
+
+The writer rules on each question by the first row of Table~\ref{tab:rulings} that applies. The
+order of the rows matters: a question is tested for being a repeat before it is tested for
+anything else, and for being fundamental before the writer looks for truths to answer it.
+
+\begin{table}[H]
+\centering
+\caption{The writer's rulings, tested in order.}
+\label{tab:rulings}
+\begin{tabular}{@{}lp{0.40\textwidth}p{0.36\textwidth}@{}}
+\toprule
+Ruling & Applies when & Effect \\
+\midrule
+\rul{None} & the reader has no question & write the next part \\
+\rul{Strengthen} & the question was answered earlier and has come back for the first time & rewrite that answer where it stands \\
+\rul{Repeat} & it has come back again, or was ruled on before with any other ruling & keep the earlier ruling; record it \\
+\rul{Reject} & it is not fundamental & write the next part \\
+\rul{Planned} & a later part of the outline answers it & move that part to come next \\
+\rul{Accept} & truths in $\T$ can answer it & add a part that answers it, to come next \\
+\rul{Gap} & no truths in $\T$ can answer it & record the gap; write the next part \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two of these need comment. \rul{Strengthen} exists because the reader keeps no memory. If a
+question returns after its answer is in the text, the only explanation the model allows is that
+the text does not answer it for this reader, so the writer gets one chance to improve the answer.
+The writer, who does keep the list of questions, bounds this at one. \rul{Gap} is the honesty
+invariant at work: the question is fundamental, so declining it costs something, but an answer
+would have to rest on a truth and there is none.
+
+The test for \rul{Reject} is the definition of a fundamental question, applied by the writer:
+\emph{if this is left unanswered, would this reader withhold belief in one of the three links?}
+No limit on the article's length appears in the design. This test is what bounds it, and
+Section~\ref{sec:length} shows how sharply.
+
+\subsection{The ending}
+
+Algorithm~\ref{alg:finish} gives the ending. The conclusion is written before the first verdict,
+so the reader judges a complete draft. A revision may rewrite any body paragraph and the
+conclusion, and is bound by Invariant~\ref{inv:honest} like any other writing.
+
+\begin{algorithm}[H]
+\caption{Finish the article}
+\label{alg:finish}
+\begin{algorithmic}[1]
+\Require draft $A$; $\theta$, $\pi$, $\sigma$; truths $\T$; limit $N_v$
+\Ensure the article, with both verdicts recorded
+\State $A \gets A \cdot{}$a conclusion: the key truths in summary, and a call to act to receive $b$
+\For{$\mathit{pass} = 0$ \textbf{to} $N_v$}
+  \State ask the reader, given $A$: \emph{are you convinced, and would you act?}
+  \If{yes \textbf{or} $\mathit{pass} = N_v$} \textbf{break} \EndIf
+  \State rewrite the paragraphs the reasons point at, each still resting on truths
+\EndFor
+\State $A' \gets$ the measure-and-edit loop and humanizer of~\cite{spec} applied to $A$
+\State ask the reader, given $A'$, for a final verdict; record it
+\State \Return $A'$, the gaps, both verdicts and the record
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{A worked example}\label{sec:example}
+
+The example is made up. A maker of cast-iron pans wants an article for one persona: a home cook
+who has thrown away two nonstick pans, cooks on induction, and distrusts anything that sounds like
+upkeep. The benefit is \emph{stop replacing frying pans}. The truths include:
+$t_1$, a cast-iron pan is one piece of metal with no coating to wear off;
+$t_2$, seasoning is oil baked onto the iron and can be redone at home in about an hour;
+$t_3$, surface rust can be scrubbed off and the pan seasoned again;
+$t_4$, cast iron works on gas, electric and induction hobs and in the oven;
+$t_5$, the maker guarantees the pan for life against cracking;
+$t_7$, a nonstick coating wears with use and cannot be renewed at home.
+
+The starting truth drawn is $t_1$, supported by $t_7$, $t_2$ and $t_5$. The thesis is \emph{a
+cast-iron pan is the last frying pan you need to buy, because nothing on it can wear out that you
+cannot restore yourself}. In the thesis negotiation the reader says no: it has heard that cast iron
+rusts and is ruined by washing. The writer finds $t_3$, adds it, and the reader agrees in round
+two. The reader accepts the order $t_7, t_1, t_2, t_3, t_5$ in the truth negotiation at once, so
+$n_0 = 5$. Table~\ref{tab:trace} traces the writing loop.
+
+\begin{table}[H]
+\centering
+\caption{The writing loop of the worked example, one row per consultation.}
+\label{tab:trace}
+\begin{tabular}{@{}clp{0.34\textwidth}lp{0.19\textwidth}@{}}
+\toprule
+$k$ & Last written & Reader's first question & Ruling & Written next \\
+\midrule
+0 & title & Isn't cast iron a lot of work? & \rul{Planned} & $t_2$, moved up \\
+1 & $t_2$ & What if it rusts? & \rul{Planned} & $t_3$, moved up \\
+2 & $t_3$ & Will it work on my induction hob? & \rul{Accept} & $t_4$, a new part \\
+3 & $t_4$ & Who founded the company? & \rul{Reject} & $t_7$ \\
+4 & $t_7$ & Can I cook tomato sauce in it? & \rul{Gap} & $t_1$ \\
+5 & $t_1$ & Isn't it a lot of work to keep up? & \rul{Strengthen} & $t_5$; $t_2$ rewritten \\
+6 & $t_5$ & none & \rul{None} & the conclusion \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+One question was accepted, so $x = 1$ and the draft has $n = n_0 + x = 6$ body paragraphs after
+$n + 1 = 7$ consultations. The reader's questions changed the order of the first three paragraphs,
+added one the writer had not planned, and exposed one thing the truths do not cover. The gap, on
+acidic food, goes to the human, who can add a truth about it or accept that this reader will be
+left with the question.
+
+\section{Design Justification}\label{sec:justify}
+
+Each choice below is set against the alternative it replaced.
+
+\paragraph{Ask during writing, not after.} The alternative is to write the whole article and then
+ask the reader for its objections. That reader has seen the ending, so it cannot report what a
+reader wonders after paragraph three, and an objection it does raise must be answered by inserting
+text into a finished article, which changes the context of everything after the insertion. Asking
+during writing means each question is asked at the point where it arises and answered in the next
+paragraph, and nothing already reviewed is disturbed (Section~\ref{sec:prefix}).
+
+\paragraph{One question, not all of them.} Asking for every question would return a list with no
+order of importance, and would tempt the writer to answer all of it. The first question to come to
+mind carries information a list does not: under Assumption~\ref{as:first} it is the heaviest
+doubt. Section~\ref{sec:order} shows that answering the heaviest doubt first is the best order.
+
+\paragraph{A reader without memory.} The alternative is a reader that remembers what it asked. It
+would not repeat itself, and that is the problem: it would stay silent about a question because it
+remembers asking, not because the text answers it. A reader of the finished article remembers no
+such exchange. The memoryless reader makes a returning question mean one thing, and the
+\rul{Strengthen} ruling acts on it. What is given up is economy: the same question can be asked
+twice, and the writer must keep the list.
+
+\paragraph{Negotiate before writing.} The alternative is to write and let the final verdict judge
+the thesis. An article can fail because the prose is weak or because the argument is, and a
+verdict on a finished article does not say which. The negotiation asks about the argument alone, in
+at most $2N_r$ questions per starting truth, and a failure there is a finding about the truths
+that the human can act on.
+
+\paragraph{A random starting truth.} The alternative is for the writer to choose the strongest
+truth, which on fixed inputs tends to give the same article every time. A random start makes the
+material yield many articles (Section~\ref{sec:variety}). The draw is recorded, and the human may
+name the starting truth, so a run can be repeated.
+
+\paragraph{Truths only.} The alternative is to let the writer add what it knows. A writer rewarded
+for convincing a reader, with a reader that cannot check facts, would be rewarded for plausible
+invention. Restricting claims to vouched truths removes that reward, at the price of gaps.
+
+\paragraph{The writer's judgment, with a pause.} The alternative is a fixed cap on length or on
+questions. A cap ends an article at an arbitrary point, possibly with its heaviest doubt open. Here
+the article ends when the outline is used up and the reader's question adds nothing, which is a
+statement about the argument. The price is that nothing in the design forces an end, so the run
+pauses after $X_{\max}$ accepted questions and a human decides.
+
+\paragraph{An independent reader.} A reader built the same way as the writer is likely to share
+its blind spots and to accept what the writer finds convincing. Where two differently built models
+are available, the reader should be the one that is not the writer. With only one, the same model
+plays both roles under different instructions, and the adversarial pressure is weaker.
+
+\paragraph{The edit loop, and a second verdict.} The measure-and-edit loop of~\cite{spec} reorders
+and removes paragraphs to even out the flow of information. It knows nothing of which paragraph
+answers which question, so it can separate the two. It is kept because a persuasive article must
+also be one a reader finishes, and the second verdict exists to show what the loop cost.
+
+\paragraph{Earlier work.} Toulmin's layout of an argument has a claim, the data offered for it, and
+a warrant that licenses the step from one to the other, which a challenger may in turn ask to have
+backed~\cite{toulmin}. In those terms the thesis is the claim, the truths are the data, the
+reader's questions are the challenges, and a gap is a warrant with no backing. Roberts models a
+discourse as organized around a \emph{question under discussion}, with an utterance relevant
+exactly when it addresses that question~\cite{roberts}; the method here asks for that question
+outright where a writer normally guesses it. Petty and Cacioppo distinguish persuasion through
+scrutiny of the arguments from persuasion through cues such as the source's
+appeal~\cite{elm}; the reader modeled here scrutinizes, and the theory is silent on cues. Work on
+language models as stand-ins for human respondents~\cite{argyle} bears on whether the reader can
+be trusted, and work on debate between model instances~\cite{du} is the nearest relative in
+method. Here the two roles are not symmetric: one only asks, the other only answers, and the
+answers are confined to fixed truths.
+
+\section{Analytical Evaluation}\label{sec:eval}
+
+\subsection{The negotiation ends}
+
+\begin{proposition}\label{prop:negotiation}
+Algorithm~\ref{alg:negotiate} puts at most $2 N_s N_r$ questions to the reader, and ends either
+with a thesis and an ordered set of truths that the reader has accepted on both questions, or with
+\rul{Failed} and the exchange kept.
+\end{proposition}
+
+\begin{proof}
+The outer loop runs at most $N_s$ times. Each pass runs the first inner loop at most $N_r$ times
+and the second at most $N_r$ times, with one question per iteration. The algorithm returns a
+result only from the second loop, after a \emph{yes} there, which is reached only after a
+\emph{yes} in the first loop. Every other path reaches the last two lines.
+\end{proof}
+
+With the defaults the bound is $2 \times 3 \times 3 = 18$ questions. To see what the second and
+third starts buy, suppose each start succeeds independently with probability $s$. The chance of
+agreement within $N_s = 3$ starts is $1 - (1-s)^3$: 0.66 for $s = 0.3$, 0.88 for $s = 0.5$ and
+0.97 for $s = 0.7$. A failure after three starts is therefore weak evidence against the truths when
+$s$ is low and strong evidence when it is high, which is why the exchange is kept and not merely
+counted.
+
+\subsection{The length of the article}\label{sec:length}
+
+The writing loop has no built-in end, so the first question is how long it runs. Every pass of
+Algorithm~\ref{alg:write} makes one consultation and, unless the outline is empty, writes one
+paragraph. Only \rul{Accept} lengthens the outline. Suppose each answer uses its full allowance
+of $g$ paragraphs. Then
+\begin{equation}\label{eq:count}
+n = n_0 + g\,x, \qquad \text{consultations} = n + 1,
+\end{equation}
+and the loop ends exactly when $x$ stops growing. The worked example has $n_0 = 5$, $g = 1$ and
+$x = 1$: six paragraphs, seven consultations.
+
+To estimate $x$ we need a model of the rulings. The simplest is that each consultation ends in
+\rul{Accept} with the same probability $\alpha$, independently of the others.
+
+\begin{proposition}[Expected length]\label{prop:length}
+If each consultation independently ends in \rul{Accept} with probability $\alpha < 1$, and
+$g = 1$, the expected number of body paragraphs is
+\begin{equation}\label{eq:length}
+\mathbb{E}[n] = \frac{n_0 + \alpha}{1 - \alpha}.
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Call a consultation a success if it ends in \rul{Accept} and a failure otherwise. After $c$
+consultations, of which $X_c$ were successes, the loop has written $c - 1$ paragraphs, so the
+outline holds $n_0 + X_c - (c-1)$ parts when it is tested. The loop ends when this is zero, that
+is, when the number of failures $c - X_c$ reaches $n_0 + 1$. So $x$ is the number of successes
+before failure number $n_0 + 1$ in a sequence of independent trials. That count has the negative
+binomial distribution, with mean $(n_0+1)\,\alpha/(1-\alpha)$. Adding $n_0$ gives
+\eqref{eq:length}.
+\end{proof}
+
+For general $g$ the same accounting, with $\mathbb{E}[x] = \alpha\,(\mathbb{E}[n] + 1)$, gives
+\begin{equation}\label{eq:lengthg}
+\mathbb{E}[n] = \frac{n_0 + g\alpha}{1 - g\alpha} \quad\text{when } g\alpha < 1,
+\end{equation}
+and an infinite expected length when $g\alpha \ge 1$. We state \eqref{eq:lengthg} without proof;
+a simulation of the loop agrees with it to within $0.3\%$ at every point tried.
+Figure~\ref{fig:length} plots both.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.74\textwidth, height=6.2cm,
+  xlabel={$\alpha$, probability that a consultation ends in \rul{Accept}},
+  ylabel={expected paragraphs $\mathbb{E}[n]$},
+  xmin=0, xmax=0.95, ymin=0, ymax=60,
+  legend columns=2, legend style={at={(0.5,1.04)}, anchor=south, draw=none, font=\small, /tikz/every even column/.append style={column sep=6mm}},
+  grid=major, grid style={black!10}, axis on top]
+\addplot[thick, domain=0:0.915, samples=80] {(5+x)/(1-x)};
+\addlegendentry{$g = 1$}
+\addplot[thick, dashed, domain=0:0.455, samples=80] {(5+2*x)/(1-2*x)};
+\addlegendentry{$g = 2$}
+\draw[very thick, densely dotted, black!55] (axis cs:0.5,0) -- (axis cs:0.5,60);
+\end{axis}
+\end{tikzpicture}
+\caption{Model estimate of the article's length from Equations~\eqref{eq:length}
+and~\eqref{eq:lengthg}, for a starting outline of $n_0 = 5$ parts. The dotted line is the critical
+point $g\alpha = 1$ for $g = 2$. These are curves of the model, not measurements.}
+\label{fig:length}
+\end{figure}
+
+The result says three things about the design.
+
+First, \emph{the writer's test for a fundamental question is the control on length}. That test
+sets $\alpha$. At $\alpha = 0.2$ a five-part outline grows to 6.5 paragraphs on average; at 0.4 to
+9; at 0.6 to 14; at 0.8 to 29. A writer that accepts most questions does not write a somewhat
+longer article. It writes one several times longer, and at $g\alpha \ge 1$ one that is not expected
+to end.
+
+Second, \emph{the default of one paragraph per answer is the safe one}. Raising $g$ to 2 moves the
+critical point from $\alpha = 1$ to $\alpha = 0.5$. At $\alpha = 0.4$ the expected length goes from
+9 paragraphs to 29. Longer answers should be bought with a stricter test.
+
+Third, \emph{the pause is rarely reached unless something is wrong}. Table~\ref{tab:stop} gives the
+probability that a run accepts $X_{\max} = 20$ questions, from the negative binomial distribution
+in the proof. A run that pauses is almost always one whose $\alpha$ is far above what a sound
+argument should need, which is the case a human should look at.
+
+\begin{table}[H]
+\centering
+\caption{Model estimates for $n_0 = 5$, $g = 1$: expected length, and the chance that a run reaches
+the pause at 20 accepted questions.}
+\label{tab:stop}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+$\alpha$ & 0.2 & 0.4 & 0.6 & 0.8 \\
+\midrule
+Expected paragraphs $\mathbb{E}[n]$ & 6.5 & 9.0 & 14.0 & 29.0 \\
+Probability of reaching the pause & $<0.0001$ & $0.0001$ & $0.029$ & $0.62$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Sizing the starting outline.} Equation~\eqref{eq:length} also answers how many truths
+to select for a requested length. Solving it for $n_0$ gives
+\begin{equation}\label{eq:size}
+n_0 = n^\ast (1 - \alpha) - \alpha,
+\end{equation}
+where $n^\ast$ is the number of paragraphs wanted. For twelve paragraphs with $\alpha = 0.4$,
+$n_0 = 6.8$: select seven truths and leave five paragraphs of room for the reader's questions.
+Selecting twelve would produce an article of about twenty-one.
+
+\paragraph{The model's limits.} A constant, independent $\alpha$ is a simplification. If each
+answer settles a doubt and raises none, $\alpha$ falls as the article proceeds and the estimates
+are too high. If answers raise doubts of their own, as when a warrant is asked for its
+backing~\cite{toulmin}, $\alpha$ may not fall, and nothing in the method prevents the regress
+except the writer's test and the pause.
+
+\subsection{The order of answers}\label{sec:order}
+
+\begin{proposition}[Heaviest first]\label{prop:order}
+Suppose the reader holds $d$ doubts from the start, each is settled by one paragraph, and no
+paragraph raises or settles any other doubt. Then cumulative resistance $C$ is smallest when the
+doubts are answered in order of decreasing weight.
+\end{proposition}
+
+\begin{proof}
+A doubt answered by paragraph $i$ is held while paragraphs $1, \dots, i$ are read, so it adds
+$i\,w$ to $C$. If the doubt answered $i$-th has weight $w_i$, then $C = \sum_{i=1}^{d} i\,w_i$.
+Suppose two neighbours are out of order, $w_i < w_{i+1}$. Swapping them changes $C$ by
+$\bigl(i\,w_{i+1} + (i+1)\,w_i\bigr) - \bigl(i\,w_i + (i+1)\,w_{i+1}\bigr) = w_i - w_{i+1} < 0$.
+So any order with such a pair can be improved, and the only orders without one are those of
+decreasing weight.
+\end{proof}
+
+This is Smith's rule for sequencing jobs on one machine~\cite{smith}, with every job taking one
+unit of time. For doubts of weight 5, 3 and 2, the order $(5, 3, 2)$ gives
+$C = 5 + 6 + 6 = 17$ and the reverse gives $C = 2 + 6 + 15 = 23$: the reader of the second
+article carries about a third more doubt through the same three paragraphs.
+
+The loop follows this rule without knowing any weight. Under Assumption~\ref{as:first} the
+reader's first question is its heaviest doubt, and the rulings \rul{Planned} and
+\rul{Accept} both put its answer next. The same swap argument covers doubts that appear at
+fixed later points: at each step, answering the heaviest doubt then held is optimal. It does not
+cover the general case in which an answer itself raises doubts, because then the order changes
+which doubts exist. There the rule is a reasonable greedy choice and not a proven optimum.
+
+\subsection{What the reader saw}\label{sec:prefix}
+
+\begin{proposition}[Stable context]\label{prop:prefix}
+In the draft returned by Algorithm~\ref{alg:write}, if no paragraph was strengthened, the text the
+reader was shown at consultation $k$ is exactly the title and the first $k$ paragraphs of the draft, and an
+accepted question raised at consultation $k$ is answered by the paragraphs immediately after
+paragraph $k$.
+\end{proposition}
+
+\begin{proof}
+The loop changes $A$ only by appending, so the text shown at consultation $k$, which is
+$A_k$, remains a prefix of every later $A$. \rul{Accept} places the new part at the front of
+the outline, and the next paragraphs written are taken from the front.
+\end{proof}
+
+The proposition is the formal content of requirement R6, and it has a consequence for the model.
+A doubt raised by paragraph $k$ cannot be answered sooner than paragraph $k+1$, and that is where
+the loop answers it, so each accepted question adds the least it can to $C$.
+
+Three later steps weaken the guarantee, and the design answers each with a check and not a proof.
+\rul{Strengthen} rewrites an earlier paragraph; the next consultation rereads the whole text, so
+a doubt the rewrite raises can surface. Revision rewrites paragraphs after the draft verdict; the
+verdict is asked again on the result. The edit loop reorders and removes; the final verdict reads
+the result. After these steps the claim that holds is the weaker one: the reader has read, in
+full, the text that is returned.
+
+\subsection{Honesty is preserved}
+
+\begin{proposition}\label{prop:honest}
+If the writer, whenever it is told to write or rewrite a paragraph from named truths, produces a
+paragraph that rests on those truths, then Invariant~\ref{inv:honest} holds throughout
+Algorithms~\ref{alg:write} and~\ref{alg:finish} up to the edit loop.
+\end{proposition}
+
+\begin{proof}
+By induction on the steps that change the article. At the start it holds only the title, which
+states the promise. Each later change is the writing of a part, a \rul{Strengthen}, the
+conclusion or a revision, and each is an instruction to write from named truths, with $\beta$
+recorded. A question no truth can answer changes nothing in the article: it becomes a gap.
+\end{proof}
+
+The hypothesis is the whole of it, and it is an assumption about the writer. What the design
+contributes is that the assumption can be checked from the record: for each paragraph the record
+names the truths it claims to rest on, and a human or a second model can read the two side by
+side. The edit loop's humanizer rewrites wording, and its own specification~\cite{spec} is what
+constrains it there.
+
+The invariant has a limit that should be stated plainly. It governs claims of fact. The thesis is
+an inference from the truths, and the negotiation establishes that this reader accepts the
+inference, not that it is valid.
+
+\subsection{Variety}\label{sec:variety}
+
+With $m$ truths and a starting truth drawn uniformly at random, the expected number of different
+starting truths over $N$ runs is
+\begin{equation}\label{eq:variety}
+m \left( 1 - \left( 1 - \tfrac{1}{m} \right)^{N} \right),
+\end{equation}
+since each truth is missed by all $N$ draws with probability $(1 - 1/m)^N$. For $m = 25$ truths,
+ten runs give 8.4 different starts on average and twenty-five runs give 16.0. A writer that always
+picked the strongest truth would give one.
+
+\subsection{Requirements trace}\label{sec:trace}
+
+Table~\ref{tab:trace-req} maps each requirement to its mechanism and to the argument for it.
+
+\begin{table}[H]
+\centering
+\caption{Each requirement, the mechanism that meets it, and the support.}
+\label{tab:trace-req}
+\begin{tabular}{@{}lp{0.44\textwidth}p{0.38\textwidth}@{}}
+\toprule
+ID & Mechanism & Support \\
+\midrule
+R1 & one persona; the reader is a function of its soul document & Definition of the reader, Section~\ref{sec:reader} \\
+R2 & claims rest on truths; \rul{Gap} ruling; $\beta$ recorded & Proposition~\ref{prop:honest}, conditional on the writer \\
+R3 & thesis, promise and the two negotiations & Figure~\ref{fig:chain}, Algorithm~\ref{alg:negotiate} \\
+R4 & first question; \rul{Accept} and \rul{Planned} put the answer next & Propositions~\ref{prop:order} and~\ref{prop:prefix} \\
+R5 & negotiation before writing; exchange kept on failure & Proposition~\ref{prop:negotiation} \\
+R6 & append-only draft; written parts never move & Proposition~\ref{prop:prefix} \\
+R7 & $N_s$, $N_r$, $N_v$; pause at $X_{\max}$ & Proposition~\ref{prop:negotiation}; Section~\ref{sec:length} (not guaranteed: a human decides at the pause) \\
+R8 & random starting truth, recorded & Equation~\eqref{eq:variety} \\
+R9 & every question, ruling, reason and verdict recorded in order & By construction of Algorithms~\ref{alg:negotiate}--\ref{alg:finish} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Limitations and Open Questions}\label{sec:limits}
+
+\paragraph{The reader is a simulation.} Everything above is about a function $\rho$. Its value to
+a human author depends on whether $\rho$ asks what a person of that description would ask.
+Language models conditioned on a description of a person have reproduced the response patterns of
+human groups in some survey settings~\cite{argyle}, which makes the premise plausible and does not
+establish it for any particular persona or soul document. A persuaded simulation is evidence about
+the article only to the extent that the simulation is faithful.
+
+\paragraph{The first question may not be the heaviest doubt.} Proposition~\ref{prop:order} needs
+Assumption~\ref{as:first}. A reader may voice an easy question while a harder one sits behind it.
+If so, the loop still answers what is asked, but in an order that is not the best one, and a heavy
+doubt that never comes first is never answered.
+
+\paragraph{Acceptance is not validity.} The negotiation and the verdicts record what one reader
+accepts. A reader can accept a weak inference. The human vouches for the truths, and nobody in
+the method vouches for the step from the truths to the thesis.
+
+\paragraph{The end is not guaranteed.} By choice, no limit on length is part of the design. The
+loop ends when the writer's test lets it, and Section~\ref{sec:length} shows how sensitive the
+length is to that test. The pause bounds what a run can do unattended. It does not make the
+article good.
+
+\paragraph{The weights are a device.} Resistance and its weights are not measured, and nothing in
+the method estimates them. They exist so that a claim about order can be stated and proved under
+stated conditions.
+
+\paragraph{One reader, one route.} The method writes for one persona; an article for several
+would need a rule for combining their questions. And it models a reader who weighs arguments. The
+cues that also move readers~\cite{elm}, such as who is speaking and how the page looks, are
+outside it.
+
+\paragraph{Open questions.} Whether the edit loop's reordering should be told which paragraph
+answers which question. Whether the title and an introduction, left plain and empty here, should
+be written by specialized methods chosen for the subject. Whether $\alpha$ in practice falls
+through an article, as the settling of doubts would predict.
+
+\section{Conclusion}
+
+A persuasive article has to do three things for its reader: establish facts, show that the facts
+prove a claim, and show that the claim delivers something the reader wants. This paper has
+described a method that tests the last two before writing and the first during it, by asking a
+simulated reader, after every paragraph, for the first question that comes to mind.
+
+Under the stated assumptions the method has five properties. The negotiation ends within
+$2N_sN_r$ questions. The article's expected length is $(n_0+\alpha)/(1-\alpha)$ paragraphs for
+one-paragraph answers, which makes the writer's test for a fundamental question the control on
+length and explains the pause that backs it. Answering the reader's first question next is the
+order that minimizes the doubt carried, when the first question is the heaviest doubt. Every
+question was asked in the context the draft gives its reader. And no claim of fact enters without
+a truth behind it, provided the writer does as it is told, which the record lets a human check.
+
+What the method cannot supply is the two things it is given: truths worth believing, and a
+description of a reader that is true to someone. Its failures are designed to point back at those:
+a failed negotiation and a gap are both reports that the truths do not reach, for this reader, as
+far as the promise.
+
+\begin{thebibliography}{9}
+\bibitem{pleasant} A.~Ijidakinro. An information-theoretic theory of pleasantness in art. 2026.
+\url{https://github.com/ijidak/shannon-writer/tree/main/theory}
+\bibitem{spec} A.~Ijidakinro. The Shannon Ghostwriter: A harness for LLM-based writing.
+Implementation-independent systems design specification. 2026.
+\url{https://github.com/ijidak/shannon-writer/tree/main/system-design}
+\bibitem{hopkins} C.~C. Hopkins. \emph{Scientific Advertising}. Lord \& Thomas, 1923. Chapter 2,
+``Just Salesmanship''.
+\bibitem{toulmin} S.~E. Toulmin. \emph{The Uses of Argument}. Cambridge University Press, 1958.
+\bibitem{roberts} C.~Roberts. Information structure in discourse: Towards an integrated formal
+theory of pragmatics. \emph{Semantics and Pragmatics}, 5(6):1--69, 2012.
+\url{https://doi.org/10.3765/sp.5.6}
+\bibitem{elm} R.~E. Petty and J.~T. Cacioppo. The elaboration likelihood model of persuasion.
+\emph{Advances in Experimental Social Psychology}, 19:123--205, 1986.
+\bibitem{argyle} L.~P. Argyle, E.~C. Busby, N.~Fulda, J.~R. Gubler, C.~Rytting and D.~Wingate.
+Out of one, many: Using language models to simulate human samples. \emph{Political Analysis},
+31(3):337--351, 2023. \url{https://doi.org/10.1017/pan.2023.2}
+\bibitem{du} Y.~Du, S.~Li, A.~Torralba, J.~B. Tenenbaum and I.~Mordatch. Improving factuality and
+reasoning in language models through multiagent debate. In \emph{Proceedings of the 41st
+International Conference on Machine Learning}, PMLR 235:11733--11763, 2024.
+\url{https://proceedings.mlr.press/v235/du24e.html}
+\bibitem{smith} W.~E. Smith. Various optimizers for single-stage production. \emph{Naval Research
+Logistics Quarterly}, 3(1--2):59--66, 1956. \url{https://doi.org/10.1002/nav.3800030106}
+\end{thebibliography}
+
+\end{document}
