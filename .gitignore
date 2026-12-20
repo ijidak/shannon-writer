@@ -29,3 +29,6 @@ credentials
 *.credentials
 credentials.toml
 credentials.json
+
+# A symlink to the author's private tutorials folder, which exists only on their machine
+tutorials-my-academic-writing-workflow
