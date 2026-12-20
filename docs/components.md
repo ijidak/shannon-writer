@@ -426,3 +426,36 @@ A live check sends one question request to a real model playing the Reader (off 
 ```bash
 SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_reader_live.py -v -rs
 ```
+
+### Setup and negotiation
+
+The first phase of a persuasive run is `shannon_writer/persuasive/negotiation.py` (Sections 5.2
+and 5.3 of the specification, Algorithm 2; ADR
+[0026](../architecture/adrs/0026-setup-and-negotiation.md)).
+
+```python
+import random
+from shannon_writer.persuasive import Reader, fixed_choices, setup_and_negotiate
+
+fixed = fixed_choices(project, benefit=run_benefit)   # the run's values over the project's defaults
+result = setup_and_negotiate(
+    state,                                            # a new RunState
+    lambda soul: Reader(components.reader, soul, record, retries=parameters.t_max),
+    writer,                                           # the WriterRole
+    record,
+    rng=random.Random(seed),                          # every draw of a starting truth (NG-1)
+    fixed=fixed,
+)
+result.outcome            # agreed, rejected or cancelled
+result.reason             # None, "no agreement", "fault" or "stopped"
+result.agreement          # the thesis and truths in proving order, when agreed
+result.notes              # one sentence per start that did not agree
+```
+
+On agreement the state is ready for `state.start_outline()`, which the writing loop calls. A run
+with no agreement or a fault is returned, not raised, and the whole exchange is in the record.
+The Writer's prompts are `negotiation-select.md` (choose what is open and word the promise),
+`negotiation-propose.md` (select truths and write a thesis, NG-2), `negotiation-decide.md` (case
+(a), (b) or (c) after a *no* to the thesis, NG-4), `negotiation-order.md` (order the truths as a
+proof, NG-5) and `negotiation-reorder.md` (add, replace or reorder after a *no* to the truths), in
+`src/shannon_writer/persuasive/prompts/`.

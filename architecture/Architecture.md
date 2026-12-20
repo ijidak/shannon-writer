@@ -389,6 +389,7 @@ calls a model.
 | `persuasive.reader` | `Reader(writer, soul_document, record, retries)`, the simulated Reader of one persona, with its four requests `thesis`, `truths`, `question` and `verdict` (Table 6). Each returns a `ReaderReply` (the answer and its record entries). `reader_prompt(request)` builds the exact prompt of a request: a fixed system prompt for the kind and a user message of the soul document and the kind's content as marked material, nothing else (RL-1, RL-2). A reply that is not well formed is asked again as it was first sent, up to `t_max` times; `ReaderFault` when the tries run out |
 | `persuasive.writer_role` | `WriterRole(writer, record, retries)`, whose `ask(name, prompt_file, payload, schema, read)` is how every part of the flow asks the Writer for anything: `writer.md` and the request's prompt file as the system prompt, the payload as marked material, the reply checked by `read` and asked for again with the reason up to `t_max` times; `WriterRoleFault` when the tries run out |
 | `persuasive.fakes` | `FakeReader` and `FakeWriterRole`, the two roles over a scripted `FakeWriter`, for tests |
+| `persuasive.negotiation` | Setup and negotiation, the first phase of a run (Sections 5.2 and 5.3, Algorithm 2): `setup_and_negotiate(state, make_reader, writer, record, rng=, fixed=, should_cancel=)` has the Writer fix the benefit, persona and promise (`setup_selection`, IN-4), then runs the starts, the thesis and truth negotiations and their limits (`negotiate`, NG-1 to NG-8), drawing each starting truth from the random source passed in. It returns a `NegotiationResult`: agreed (the `Agreement` and its entry, ready for `start_outline`), or rejected with the reason `no agreement` or `fault`, or cancelled; never more than `2 * max_starts * max_rounds` Reader requests (Proposition 1). `fixed_choices` puts a run's values over the project's defaults |
 | `persuasive/prompts/` | The Reader's `reader.md` and `reader-thesis.md`, `reader-truths.md`, `reader-question.md`, `reader-verdict.md`, and the Writer's `writer.md`, as editable Markdown files |
 
 `docs/run-record.md` lists every entry kind with its actor, its data and what its `refs` name. It
@@ -587,4 +588,7 @@ persuasive flow: what the Reader is shown and how a test checks it, why a failed
 repeated unchanged while a failed Writer request is asked again with the reason, how a model's
 own failure counts, and what each role writes to the record. 0025 records the state of a
 persuasive run: that it enforces the order of the writing loop, how a strengthen and a revision
-pass are applied, what one segment is, and what replay checks.
+pass are applied, what one segment is, and what replay checks. 0026 records setup and negotiation: why
+setup is its own request before the Reader exists, what the Writer is shown, the checks that keep
+a revision from repeating what the Reader refused, and that the phase ends at agreement, before
+the outline.
