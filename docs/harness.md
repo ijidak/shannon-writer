@@ -116,6 +116,7 @@ shannon run --type persuasive --project ~/cast-iron [--persona ID] [--benefit ID
 | `--truth ID` | The starting truth of the first attempt at an agreement (default: the project's, else drawn at random) |
 | `--length N` | The requested length in body segments (default: the project's, else `persuasive.length`) |
 | `--attended` | Ask on standard input at each pause: `continue`, `wrap up` or `stop`. Without it nothing is asked and the run wraps up at the pause |
+| `--estimate` | Print how many requests a run of this project with these options can make, and which models would play the Writer, the Reader and the scoring model; make no request and exit (0, or 2 for an incomplete project). The same estimate is printed when a real run starts. See [`first-persuasive-run.md`](first-persuasive-run.md) |
 
 A value given here wins over the project's, which wins over the settings (PJ-5). An identifier
 that is not in the project is an error before the run starts: nothing is run and the exit code

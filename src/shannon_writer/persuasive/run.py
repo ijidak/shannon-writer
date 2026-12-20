@@ -57,6 +57,7 @@ from shannon_writer.persuasive.ending import (
     final_verdict,
     run_ending,
 )
+from shannon_writer.persuasive.estimate import estimate, estimate_lines
 from shannon_writer.persuasive.handover import HandoverResult, hand_over
 from shannon_writer.persuasive.loop import LoopEnd, LoopResult, write_draft
 from shannon_writer.persuasive.messages import (
@@ -296,6 +297,16 @@ def run_persuasive(
         components.close()
 
 
+def incomplete_lines(content: ProjectContent, problems: list[str]) -> list[str]:
+    """What a run says about a project that is not complete for the type (PJ-3): the project, then
+    one line for each problem, naming the file and the item. ``--estimate`` says it the same
+    way."""
+    return [
+        f"The project at {content.root} is not complete for --type {NAME}:",
+        *(f"  {line}" for line in problems),
+    ]
+
+
 def _check_options(content: ProjectContent, options: RunOptions) -> None:
     """An identifier given for the run must name an item of the project."""
     for flag, value, found, items in (
@@ -400,9 +411,8 @@ class _Run:
         problems = check_complete(self.content, NAME, self.parameters.min_truths)
         if problems:  # PJ-3: before any request to a model
             self.problems = tuple(problems)
-            self.say(f"The project at {self.content.root} is not complete for --type {NAME}:")
-            for line in problems:
-                self.say(f"  {line}")
+            for line in incomplete_lines(self.content, problems):
+                self.say(line)
             return self._end(Outcome.REJECTED, INCOMPLETE_PROJECT)
 
         state = self.state = RunState(self.content, self.parameters)
@@ -966,6 +976,15 @@ def add_options(adder: OptionAdder) -> None:
         help="ask on standard input at the pause whether to continue, wrap up or stop. Without "
         "it the run asks nothing and wraps up at the pause",
     )
+    adder.add_argument(
+        "--estimate",
+        action="store_true",
+        default=False,
+        help="print how many requests a run of this project with these options can make (at "
+        "most, and expected, to the Reader and to the Writer), name the models that would play "
+        "the Writer, the Reader and the scoring model, and exit without making any request. "
+        "Reports an incomplete project the way a run does (exit code 2)",
+    )
 
 
 def _positive(text: str) -> int:
@@ -1002,6 +1021,8 @@ def run(context: RunContext) -> Outcome | None:
         truth=given.get("starting_truth"),
         length=given.get("length"),
     )
+    if given.get("estimate"):
+        return _estimate(context, settings, run_options, bool(given.get("attended")))
     ask_pause = None
     if given.get("attended"):  # shannon run --attended: ask on standard input
         read_line = getattr(session, "read_line", None) or input
@@ -1011,6 +1032,8 @@ def run(context: RunContext) -> Outcome | None:
     if _in_the_harness(session):
         for line in _preview(session, run_options, settings, ask_pause is not None):
             out.write(line)
+    for line in _estimate_lines(session.project.root, run_options, settings):
+        out.write(line)
 
     def work() -> Outcome | None:
         try:
@@ -1033,6 +1056,54 @@ def run(context: RunContext) -> Outcome | None:
         return result.outcome
 
     context.start_work(work)
+    return None
+
+
+def _estimate_lines(root: Path, options: RunOptions, settings: Settings) -> list[str]:
+    """The estimate of the requests a run can make, for the start of a run. A project that does
+    not load or is not complete, or limits that are not usable, give none: the run says what is
+    wrong."""
+    try:
+        content = load_project(root)
+        _check_options(content, options)
+        parameters = _parameters(content, options, settings)
+    except (_NoRun, NotADirectoryError):
+        return []
+    if check_complete(content, NAME, parameters.min_truths):
+        return []
+    return [*estimate_lines(estimate(parameters, len(content.truths)), settings), ""]
+
+
+def _estimate(context: RunContext, settings: Settings, options: RunOptions, attended: bool) -> None:
+    """``--estimate``: print what a run can cost and make no request to any model. The project is
+    loaded and checked as a run does, and an incomplete project is said the same way (exit 2)."""
+    session, out = context.session, context.output
+    session.writing.exit_code = NO_RUN_EXIT_CODE
+    try:
+        content = load_project(session.project.root)
+        _check_options(content, options)
+        parameters = _parameters(content, options, settings)
+    except (_NoRun, NotADirectoryError) as problem:
+        out.write(str(problem))
+        return None
+    problems = check_complete(content, NAME, parameters.min_truths)
+    if problems:
+        for line in incomplete_lines(content, problems):
+            out.write(line)
+        out.write(
+            "No estimate was made, and nothing was sent to any model. Fix the project, then "
+            "run --estimate again (`shannon project check` lists what is missing)."
+        )
+        return None
+    for line in estimate_lines(estimate(parameters, len(content.truths)), settings):
+        out.write(line)
+    if attended:
+        out.write(
+            "--attended: an attended run is not bounded, because you may answer continue at "
+            "every pause. The figures above are for an unattended run."
+        )
+    out.write("--estimate made no request to any model and wrote nothing, so no run was made.")
+    session.writing.exit_code = 0
     return None
 
 

@@ -14,6 +14,7 @@ pages hold the detail behind it, and the material for people who work on the cod
 | [`brief.md`](brief.md) | The format of `brief.toml` |
 | [`projects.md`](projects.md) | Projects: the files of truths, benefits and personas a persuasive run writes from, and `shannon project check`, `show` and `init` |
 | [`review.md`](review.md) | Review by a second writer: the stages, what happens at each, and what the report shows |
+| [`first-persuasive-run.md`](first-persuasive-run.md) | A guide to the first real persuasive run: check the project and the settings, get the request estimate (`--estimate`), run, then read the report, the record and `shannon check` |
 | [`checking-a-run.md`](checking-a-run.md) | `shannon check`: what each of the specification's conformance checks looks at |
 
 ## Working on the code
