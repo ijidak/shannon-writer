@@ -37,6 +37,9 @@ Outside the specification's components:
 
 ## The components and the flow of a run
 
+For one real run followed through this flow step by step, with the scores and operations of
+each pass, see [`docs/walkthrough.md`](../docs/walkthrough.md).
+
 The components, and who calls whom. Solid arrows are calls; dotted arrows are calls the
 Controller makes through the interfaces of `core.interfaces`, so it knows no model. Everything
 that reaches a model goes through the `models` package, and only to the providers the user
