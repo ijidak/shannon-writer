@@ -10,7 +10,7 @@ The specification is [`system-design/persuasive-writing/persuasive-writing-flow-
 Section 4 (the state and Invariants 1 to 5), Section 5.5 (Table 7, the rulings), and the
 requirements NG, WL, RU, EN and PI-1. The code is `src/shannon_writer/persuasive/state.py`. The
 decisions it makes where the specification is silent are in
-[ADR 0024](../architecture/adrs/0024-persuasive-run-state.md). The record it is written to is
+[ADR 0025](../architecture/adrs/0025-persuasive-run-state.md). The record it is written to is
 described in [`run-record.md`](run-record.md).
 
 The module calls no model, and reads no file except when `replay` is given a path.

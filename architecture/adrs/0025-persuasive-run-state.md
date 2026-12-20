@@ -1,4 +1,4 @@
-# 0024. The state of a persuasive run and the rules for changing it
+# 0025. The state of a persuasive run and the rules for changing it
 
 Status: accepted (2026-12-20)
 

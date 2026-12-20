@@ -339,7 +339,7 @@ A run loads the project once and keeps that snapshot (PJ-6); `final.md`, `report
 
 The persuasive flow is built in `shannon_writer.persuasive`. The messages and the record are the
 foundations the rest of it is written against (ADR 0022), and the state is where the rules of
-the specification are enforced, once, for everything that calls a model (ADR 0024). None of them
+the specification are enforced, once, for everything that calls a model (ADR 0025). None of them
 calls a model.
 
 | Module | Holds |
@@ -528,6 +528,6 @@ smaller than the scorer's own variation. 0020 records the project corpus for the
 the files, how they are loaded and versioned, what makes a project complete, and why the files a
 run writes into the folder do not break PJ-7. 0022 records the messages and the run record of the
 persuasive flow: what a message checks itself, the identifiers, the title and conclusion as
-segments, the record file, and how a line cut short is read. 0024 records the state of a
+segments, the record file, and how a line cut short is read. 0025 records the state of a
 persuasive run: that it enforces the order of the writing loop, how a strengthen and a revision
 pass are applied, what one segment is, and what replay checks.
