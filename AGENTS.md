@@ -30,6 +30,10 @@ Shannon Writer is a Python program (`shannon`) that implements the design specif
   itself when no key is set.
 - **Never commit, print or log an API key.** Never write the user's text to a log at the default
   log level.
+- **Parked follow-ups go in `TODO.md`.** When the author defers a question or a choice ("let's come
+  back to this"), or you leave a decision open for them, add an item to `TODO.md` at the top of
+  the repo: what the question is, where to look, and the date. Delete an item when it is done or
+  dropped.
 - **Every command has `--help`.** Keep `README.md`, `docs/` and `architecture/Architecture.md` up
   to date in the same change. The README is the user guide (a new user reads only that); detail and
   developer material go in `docs/`. `docs/settings.md` must list every setting, and
