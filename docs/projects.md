@@ -10,7 +10,8 @@ A project is the project folder the harness already has: the folder you start `s
 the one `shannon run --project DIR` names. The corpus is a few files at the top of it.
 
 This page covers the files, the three commands that check and show them, and the rules a run
-follows. Nothing on this page calls a model. To write an article from a project, run
+follows. What to put in them (a good soul document, truth and benefit) is in
+[`persuasive-writing.md`](persuasive-writing.md#preparing-a-project-that-works). Nothing on this page calls a model. To write an article from a project, run
 `shannon run --type persuasive --project DIR` ([`harness.md`](harness.md#a-persuasive-run)).
 
 ## The files
@@ -121,7 +122,13 @@ the project is complete for the type and **2** when it is not. With no `--type` 
 truths.md: 0 truths found, and a persuasive run needs at least 3 (the file is missing)
 benefits.md: no benefit found, and a persuasive run needs at least 1 (the file is missing)
 personas/: no persona found, and a persuasive run needs at least 1 (one file per persona, such as personas/analyst.md)
+
+The project 'my-project' is not complete for the type persuasive: 3 problems. Fix them, or run 'shannon project init' to start from example files.
 ```
+
+After `shannon project init`, the same three problems are printed without "(the file is missing)",
+since the starter files exist and hold only a commented example. A complete project prints
+`The project 'NAME' (version ...) is complete for the type persuasive.` and exits 0.
 
 What makes a project complete for **`persuasive`**:
 

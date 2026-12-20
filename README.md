@@ -56,9 +56,11 @@ To accomplish this, I do the following:
 
 Shannon Writer is a command-line program that writes a piece of prose, such as an article, an advertorial or a white paper, from a short description you give it. It asks you a few questions about the reader and the points to make, plans an outline for your approval, drafts it with a language model, and then has a second, smaller model score every sentence and paragraph so that the program can cut what does not help the reader and put the rest in a better order. It hands you the finished text (`final.md`) and a plain-language report (`report.md`), and it keeps a record of the run that `shannon check` can verify against the specification.
 
+That is the default way of writing, the `outlined` type. The `persuasive` type writes an article from a project of truths and reader personas that you prepare in advance, and tests it paragraph by paragraph against a simulated reader: see [Projects](#projects) and [Persuasive writing](#persuasive-writing).
+
 You need Python 3.11 or newer (the installer below can fetch it), a terminal, an internet connection and an API key of your own for a model provider. The program is developed on macOS and its automated tests run on Linux. It has not been tried on Windows.
 
-**Contents:** [Install](#install) · [First run](#first-run) · [Quick start](#quick-start) · [Using the harness](#using-the-harness) · [Writing without the screen](#writing-without-the-screen-shannon-run) · [Projects](#projects) · [Settings](#settings) · [Providers](#providers) · [The scoring model](#the-scoring-model) · [Review by a second writer](#review-by-a-second-writer) · [What to expect](#what-to-expect) · [What leaves your machine](#what-leaves-your-machine) · [Troubleshooting](#troubleshooting) · [Upgrade and uninstall](#upgrade-and-uninstall) · [More documentation](#more-documentation) · [License](#license)
+**Contents:** [Install](#install) · [First run](#first-run) · [Quick start](#quick-start) · [Using the harness](#using-the-harness) · [Writing without the screen](#writing-without-the-screen-shannon-run) · [Projects](#projects) · [Persuasive writing](#persuasive-writing) · [Settings](#settings) · [Providers](#providers) · [The scoring model](#the-scoring-model) · [Review by a second writer](#review-by-a-second-writer) · [What to expect](#what-to-expect) · [What leaves your machine](#what-leaves-your-machine) · [Troubleshooting](#troubleshooting) · [Upgrade and uninstall](#upgrade-and-uninstall) · [More documentation](#more-documentation) · [License](#license)
 
 ## Install
 
@@ -288,41 +290,56 @@ To check that a finished run did what the specification says, type `shannon chec
 
 ## Projects
 
-A project is a corpus prepared in advance, so that a run can finish with nobody present: **truths** (statements you vouch for), **benefits** a reader might want, and **personas**, each a file that describes one kind of reader. It is the project folder you already have, with a few files at the top: `project.toml`, `truths.md`, `benefits.md` and `personas/<id>.md`. The persuasive writing type writes from them (next section). The commands below prepare and check the corpus, and none of them calls a model.
+The persuasive writing type (next section) writes from a **project**: a corpus you prepare once, so that a run can finish with nobody present. A project holds **truths** (statements you vouch for, the only claims an article may make), **benefits** a reader might want, and **personas**, each with a **soul document** that describes one kind of reader. It is the project folder you already have, with a few files at the top: `project.toml`, `truths.md`, `benefits.md` and `personas/<id>.md`.
+
+Make one, then check it. Neither command calls a model:
 
 ```bash
+mkdir cast-iron && cd cast-iron
 shannon project init     # write starter files, each with one commented example
+                         # now edit them: at least 3 truths, 1 benefit, 1 persona
 shannon project check    # one line per problem; exit 0 if complete, 2 if not
 shannon project show     # the name, version, counts and every item (the same as /project)
 ```
 
-Each takes `--project DIR` to name another folder, and `check` takes `--type` (`persuasive` or `outlined`). A truth looks like `- T1: The kettle boils a litre in under three minutes.`, with an indented `Source:` line if you have one. The format, an example and what makes a project complete are in [`docs/projects.md`](docs/projects.md). A complete, made-up project to look at or copy is [`examples/persuasive-cast-iron`](examples/persuasive-cast-iron/README.md): a seller of cast-iron pans, with 25 truths, 3 benefits and 2 personas.
+Each takes `--project DIR` to name another folder. A truth looks like `- T1: The kettle boils a litre in under three minutes.`, with an indented `Source:` line if you have one; a benefit is `- B1: A hot drink without the wait.`; a persona is a file such as `personas/commuter.md` that describes the reader as a person. The format is in [`docs/projects.md`](docs/projects.md), and how to write a good soul document, truth and benefit is in [`docs/persuasive-writing.md`](docs/persuasive-writing.md#preparing-a-project-that-works). A complete, made-up project to look at or copy is [`examples/persuasive-cast-iron`](examples/persuasive-cast-iron/README.md): a seller of cast-iron pans, with 25 truths, 3 benefits and 2 personas.
 
 ## Persuasive writing
 
-The `persuasive` writing type writes an article from a project, with nobody present. A Writer model and a simulated Reader model, which plays one of your personas, first agree on a thesis and on the truths that prove it. The Writer then writes one paragraph (a **segment**) at a time; after each, the Reader is shown the article so far and says the first question that comes to mind, and the Writer rules on it: answer it now, answer it later, set it aside, or record it as a **gap** that no truth answers. A conclusion and the Reader's verdict follow, then the same edit loop and final draft as every run, and the Reader's verdict on the final text. The Writer may only claim what your truths say.
+The `persuasive` writing type writes an article from a project. A Writer model and a simulated Reader model, which plays one of your personas, first agree on a **thesis** and on the truths that prove it. The Writer then writes one paragraph (a **segment**) at a time. After each, the Reader is shown the article so far and says the first question that comes to mind, and the Writer **rules** on it: answer it now, answer it later, set it aside, or record it as a **gap**, a question no truth answers. A conclusion and the Reader's verdict follow, then the same edit loop and final draft as every run, and a second verdict on the final text. The Writer may only claim what your truths say.
 
-The shortest path from a project to an article:
+**Run it.** From the project folder (or with `--project DIR`):
 
 ```bash
-cp -r examples/persuasive-cast-iron ~/cast-iron     # or: shannon project init, then fill in the files
+cp -r examples/persuasive-cast-iron ~/cast-iron     # to try the example; a run writes into its project folder
 shannon project check --project ~/cast-iron          # exit 0: the project is complete
 shannon run --type persuasive --project ~/cast-iron  # writes the article; asks nothing
 ```
 
-(A `project.toml` with `type = "persuasive"`, as the example has, makes `--type persuasive` the default for that folder.) The run prints one line per step: each attempt and round of the negotiation, each question with its ruling, each segment. It writes:
+A `project.toml` with `type = "persuasive"` (the example has one) makes `--type persuasive` the default for that folder. The run prints one line per step, and it never changes your project's files. It writes:
 
-- `final.md` and `report.md` at the top of the project, as every run does;
-- `articles/<run>.md`, a copy of the article that the next run does not replace;
-- `.shannon/runs/<run>/record.jsonl`, every turn of the run, beside the edit loop's own record.
+| File | What it is |
+|---|---|
+| `final.md` | The article |
+| `articles/<run>.md` | A copy of the article that the next run does not replace |
+| `report.md` | The report, for a person |
+| `.shannon/runs/<run>/record.jsonl` | Every turn of the run, one JSON line each |
 
-It never changes `project.toml`, `truths.md`, `benefits.md` or `personas/`. The report starts with the outcome and, when they happened, three facts: the pause was reached, gaps were found, or the Reader said no. It then gives the persona, benefit, promise and thesis, the negotiation, every question with its ruling, the gaps, both verdicts, the truths behind each paragraph and any answer the edit moved away from its question.
+**Read the result.** The last lines name the outcome, as for any run, and the exit code follows it: 0 for Converged or Bounded, 1 for Partial, 2 for Rejected. A run is Rejected when the project is incomplete, when no agreement is found (see below), or when it fails before a paragraph is written. `report.md` starts with the outcome and, when they happened, three facts: the pause was reached, gaps were found, or the Reader said no. Then it shows the persona, benefit, promise and thesis, the negotiation, every question with its ruling, the gaps, both verdicts and the truths behind each paragraph. [`docs/persuasive-writing.md`](docs/persuasive-writing.md#reading-the-report) explains each part, and [the walk-through](docs/persuasive-walkthrough.md) shows one run from the project to its report.
 
-**In the harness.** `/type persuasive` (or `type = "persuasive"` in `project.toml`) and then `/run` does the same on the screen, and it is attended: it first says what is fixed for the run and what the Writer will choose, shows each negotiation round, each question of the Reader with the Writer's ruling and its reason, and each segment as it is written, and shows the stage on the status line (Setup, Thesis negotiation, Truth negotiation, Writing, Paused, Ending, Revising, Editing, Final verdict). At the pause it asks "N reader questions have been accepted so far. Continue, wrap up or stop?": *continue* goes on asking the Reader, *wrap up* writes the parts that remain without asking again, *stop* ends the run now and keeps the draft as it stands, and Ctrl-C at the question counts as *wrap up*. `/brief`, `/plan`, `/draft` and `/edit` belong to the outlined type and say so. See [`docs/harness.md`](docs/harness.md#a-persuasive-run-in-the-harness).
+**What to do with what you read:**
 
-**Reading a finished run.** `shannon record` prints the latest run's record, one turn to a line (sequence number, time, kind, who acted and a short summary), without printing your truths or the article; `shannon record RUN` picks another run, `--kind ruling --kind pause` shows only those entries, and `--json` prints the raw lines (text included). See [`docs/harness.md`](docs/harness.md#reading-a-run-shannon-record).
+- **A gap** means the Reader asked something that matters to them and no truth answers it. Add a truth you can vouch for and run again, or accept that the reader is left with the question.
+- **No agreement** means the truths could not carry that benefit to that reader. The report shows the Reader's reasons. Add truths, or try `--benefit` or `--persona` with another choice.
+- **A Reader verdict of no** on the final text means the article is delivered but not convincing to this reader. It is never called convincing. Read the reasons.
 
-Options: `--persona ID`, `--benefit ID` and `--truth ID` fix a choice the Writer or a random draw would otherwise make (an identifier that is not in the project is an error, and nothing runs); `--length N` asks for N body paragraphs; `--attended` asks you on standard input, at each pause, whether to continue, wrap up or stop. Without `--attended` the run asks nothing and wraps up at the pause. `--brief` and `--yes` do not apply to this type. The exit code is the same as for any run: 0 Converged or Bounded, 1 Partial, 2 Rejected. A run is Rejected when the project is incomplete, when no agreement is found (try another benefit or add truths), or when it fails before a paragraph is written; [`docs/harness.md`](docs/harness.md#the-outcome-of-a-persuasive-run) has the full table. The models that play the Writer and the Reader are `roles.persuasive_writer` and `roles.reader` ([`docs/settings.md`](docs/settings.md)). Before the first real run, follow [`docs/first-persuasive-run.md`](docs/first-persuasive-run.md); `--estimate` prints how many requests a run can make, and sends none.
+**The pause.** An unattended run (the default for `shannon run`) cannot grow forever: after every 20 accepted questions it wraps up, so the article has at most 20 more body paragraphs than the starting outline had (5 in the specification's worked example, so at most 25). `--attended` asks you on standard input at each pause whether to *continue*, *wrap up* or *stop*. `/type persuasive` and then `/run` in the harness is always attended, shows each step on the screen, and asks at the pause. See [`docs/harness.md`](docs/harness.md#a-persuasive-run-in-the-harness).
+
+**Options.** `--persona ID`, `--benefit ID` and `--truth ID` fix a choice the Writer or a random draw would otherwise make (an identifier that is not in the project is an error, and nothing runs). `--length N` asks for N body paragraphs. `--attended` is above. `--brief` and `--yes` do not apply to this type. The models that play the Writer and the Reader are `roles.persuasive_writer` and `roles.reader`: set up a second writing model so that two different models take part. Every option and setting is in [`docs/persuasive-writing.md`](docs/persuasive-writing.md#options-and-settings) and [`docs/settings.md`](docs/settings.md).
+
+**Check it afterwards.** `shannon record` prints the latest run one turn to a line, without your truths or the article (`--kind ruling` shows only some kinds; `--json` prints everything). `shannon check` makes the persuasive specification's checks on the run from its record, with no model call. See [`docs/harness.md`](docs/harness.md#reading-a-run-shannon-record) and [`docs/checking-a-run.md`](docs/checking-a-run.md#checking-a-persuasive-run).
+
+**What it costs.** A persuasive run makes many more requests to the writing models than an outlined run, before the edit loop's own scoring requests. The specification estimates 31 drafting requests for its worked example, and about 32, 39 or 54 if the Writer accepts 20, 40 or 60 percent of the Reader's questions. These are estimates from a model, not measurements. What drives the number, and the rest, is in [`docs/persuasive-writing.md`](docs/persuasive-writing.md#what-a-run-costs). `--estimate` prints how many requests a run of your project can make, and sends none. For your first real run, see [making your first real run](docs/first-persuasive-run.md).
 
 ## Settings
 
@@ -391,6 +408,7 @@ You can set up two writing models from different providers and have the second c
 - **A run costs real money, and mostly in scoring.** See [The scoring model](#the-scoring-model). Try a short piece (about 300 words) first.
 - **Two runs of the same brief can differ.** A language model does not answer identically each time, even when asked for its most predictable answer: some providers ignore that request. Within one run the program remembers its scoring answers so that it stays consistent with itself, but a second run starts afresh. The text, the number of passes and even the outcome can change.
 - **Partial and Bounded outcomes are normal.** A run that ends Partial (a fault got in the way, or a key point could not be covered) or Bounded (the loop hit its limit before the work was stable) still delivers a text, and `report.md` says what happened. Rejected means no text was produced: the planner could not work out the overall thought or the reader's goal, the outline or the draft kept failing its checks, or nothing could be measured.
+- **A persuasive run makes many more requests than an outlined one.** About 30 to 55 to the writing models for the drafting flow alone (estimates from the specification's model, not measurements: no real run has been made yet), plus the edit loop's scoring requests. See [Persuasive writing](#persuasive-writing).
 - **`shannon check` verifies the process, not the prose.** It confirms that the run followed the specification, using only the run's record. It cannot say whether the text is good or kept its meaning.
 - **The OpenRouter route has not been tested against the live service,** only against recorded replies (see [Providers](#providers)).
 - **Review by a second writer is off by default.**
@@ -399,6 +417,7 @@ You can set up two writing models from different providers and have the second c
 ## What leaves your machine
 
 - **What is sent.** Your description and answers (the brief), any source material you pasted, and the text of the draft, as it changes, are sent to the model providers **you configured**, and to no one else. The writing models receive the brief, the outline and the draft. The scoring model receives the form of the piece, the reader and goal, the sentences or paragraphs being scored and the text before them. With OpenRouter, requests go to OpenRouter and on to the model's host; they carry the application name "Shannon Writer" in an `X-Title` header. `shannon setup` also asks OpenRouter for its public list of models.
+- **In a persuasive run** the same rule holds, with two models. The truths, the benefits, the soul documents and every version of the article are sent to the provider of the Writer model. The provider of the Reader model gets less: the chosen soul document, the promise and the thesis with each request, the truths when it is asked whether they prove the thesis, and the article so far, the draft or the final text when it asks a question or gives a verdict. It never receives the benefits, your other personas or the outline. With one model for both roles, one provider gets all of it. If you use two providers, both see your truths and your article.
 - **Where it goes.** Only to the addresses of the four providers: `openrouter.ai`, `api.anthropic.com`, `generativelanguage.googleapis.com` (Google) and `api.cerebras.ai`, whichever you use. Each provider's own terms say what it does with what it receives. The program has no server of its own, sends no analytics or usage data anywhere, and makes no other network connection while it runs. The installers (uv, pipx, `install.sh`) fetch the program from GitHub when you install or upgrade it.
 - **Your keys** are stored only in your own `credentials.toml` (readable by you only) or in your own environment variables, and are sent only to the provider they belong to. They are never written to settings files, logs, run records or reports, and `shannon config show` and `shannon doctor` never print them.
 - **What stays on disk.** Everything the program writes is in your settings folder and in your project folder: `brief.toml`, `final.md`, `report.md` and `.shannon/`. The run records there hold your text. The scoring model's answer cache holds a hash of each request and its answers, not your text. Logs never contain your text or a key.
@@ -461,7 +480,8 @@ The settings folder is `~/.config/shannon/` on macOS and Linux (or `$XDG_CONFIG_
 
 ## More documentation
 
-- [`docs/`](docs/README.md): settings reference, the brief format, the harness and `shannon run` in full, `shannon setup` and `shannon doctor` in full, review by a second writer, checking a run, a walk-through of one real run traced through the code, how each component works, using the code from Python, and developing the program.
+- [`docs/persuasive-writing.md`](docs/persuasive-writing.md): the persuasive type in detail (what the Writer and the Reader do, how to write a soul document, truth and benefit, the rulings, gaps, the pause, cost), with [a walk-through of one run](docs/persuasive-walkthrough.md) and [making your first real run](docs/first-persuasive-run.md).
+- [`docs/`](docs/README.md): settings reference, the brief format, the harness and `shannon run` in full, `shannon setup` and `shannon doctor` in full, review by a second writer, checking a run, a walk-through of one real outlined run traced through the code, how each component works, using the code from Python, and developing the program.
 - [`architecture/Architecture.md`](architecture/Architecture.md): how the program is built, with a diagram of the components and the flow of a run, and [`architecture/adrs/`](architecture/adrs/), the decision records.
 - [`system-design/`](system-design/README.md) and [`theory/`](theory/README.md): the papers.
 - [`CHANGELOG.md`](CHANGELOG.md): what changed in each version.
