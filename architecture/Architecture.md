@@ -390,7 +390,8 @@ calls a model.
 | `persuasive.writer_role` | `WriterRole(writer, record, retries)`, whose `ask(name, prompt_file, payload, schema, read)` is how every part of the flow asks the Writer for anything: `writer.md` and the request's prompt file as the system prompt, the payload as marked material, the reply checked by `read` and asked for again with the reason up to `t_max` times; `WriterRoleFault` when the tries run out |
 | `persuasive.ending` | The last phase of drafting: `run_ending` writes the conclusion (EN-2, EN-3), asks the Reader's verdict on the whole draft (EN-4), and after a *no* has the Writer rewrite the segments the reasons point at, in place, up to `max_revisions` passes (EN-5, EN-6), recording a reason no truth can address as a gap (EN-7). It stops where `state.hand_over()` is possible. `final_verdict` asks the same question of the final text after the edit loop and only records it (HO-6). `introduction` is the step that does nothing (EN-1). Faults follow Table 11 |
 | `persuasive.fakes` | `FakeReader` and `FakeWriterRole`, the two roles over a scripted `FakeWriter`, for tests |
-| `persuasive/prompts/` | The Reader's `reader.md` and `reader-thesis.md`, `reader-truths.md`, `reader-question.md`, `reader-verdict.md`, and the Writer's `writer.md`, as editable Markdown files, and the ending's `ending-conclusion.md`, `ending-revision.md` and `ending-gaps.md` |
+| `persuasive.negotiation` | Setup and negotiation, the first phase of a run (Sections 5.2 and 5.3, Algorithm 2): `setup_and_negotiate(state, make_reader, writer, record, rng=, fixed=, should_cancel=)` has the Writer fix the benefit, persona and promise (`setup_selection`, IN-4), then runs the starts, the thesis and truth negotiations and their limits (`negotiate`, NG-1 to NG-8), drawing each starting truth from the random source passed in. It returns a `NegotiationResult`: agreed (the `Agreement` and its entry, ready for `start_outline`), or rejected with the reason `no agreement` or `fault`, or cancelled; never more than `2 * max_starts * max_rounds` Reader requests (Proposition 1). `fixed_choices` puts a run's values over the project's defaults |
+| `persuasive/prompts/` | The Reader's `reader.md` and `reader-thesis.md`, `reader-truths.md`, `reader-question.md`, `reader-verdict.md`, and the Writer's `writer.md`, as editable Markdown files, the negotiation's five `negotiation-*.md` files, and the ending's `ending-conclusion.md`, `ending-revision.md` and `ending-gaps.md` |
 
 `docs/run-record.md` lists every entry kind with its actor, its data and what its `refs` name. It
 is the contract between the parts of the flow that write the record and those that read it.
@@ -588,4 +589,7 @@ persuasive flow: what the Reader is shown and how a test checks it, why a failed
 repeated unchanged while a failed Writer request is asked again with the reason, how a model's
 own failure counts, and what each role writes to the record. 0025 records the state of a
 persuasive run: that it enforces the order of the writing loop, how a strengthen and a revision
-pass are applied, what one segment is, and what replay checks. 0028 records the ending: how a verdict, a revision pass and a gap are written, why the final verdict is only recorded, and how it replays.
+pass are applied, what one segment is, and what replay checks. 0026 records setup and negotiation: why
+setup is its own request before the Reader exists, what the Writer is shown, the checks that keep
+a revision from repeating what the Reader refused, and that the phase ends at agreement, before
+the outline. 0028 records the ending: how a verdict, a revision pass and a gap are written, why the final verdict is only recorded, and how it replays.

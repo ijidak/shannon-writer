@@ -8,9 +8,10 @@ Writer, the Reader and the Controller (Table 9); ``record`` the append-only reco
 run and the rules for changing it (Section 4), which ``docs/persuasive-state.md`` describes.
 ``reader`` is the simulated Reader (Table 6, RL-1, RL-2) and ``writer_role`` the doorway through
 which the flow asks the Writer for anything (RL-3); both retry and record as PI-1 and PI-2 ask.
-``fakes`` holds scripted stand-ins for both, for tests. ``ending`` is the last phase of
-drafting: the conclusion, the Reader's verdicts, the revision passes and the verdict on the
-final text.
+``fakes`` holds scripted stand-ins for both, for tests. ``negotiation`` is the first phase of a
+run: setup and the negotiation of a thesis and its truths (Algorithm 2). ``ending`` is the last
+phase of drafting: the conclusion, the Reader's verdicts, the revision passes and the verdict on
+the final text.
 """
 
 from shannon_writer.persuasive.ending import (
@@ -49,6 +50,14 @@ from shannon_writer.persuasive.messages import (
     TruthText,
     Verdict,
     reader_answer_from_dict,
+)
+from shannon_writer.persuasive.negotiation import (
+    NegotiationOutcome,
+    NegotiationResult,
+    fixed_choices,
+    negotiate,
+    setup_and_negotiate,
+    setup_selection,
 )
 from shannon_writer.persuasive.reader import Reader, ReaderFault, ReaderReply
 from shannon_writer.persuasive.record import (
@@ -100,6 +109,8 @@ __all__ = [
     "MessageError",
     "NegotiationCase",
     "NegotiationDecision",
+    "NegotiationOutcome",
+    "NegotiationResult",
     "NewPart",
     "Ordering",
     "OutlineChange",
@@ -141,9 +152,13 @@ __all__ = [
     "check_invariants",
     "final_verdict",
     "introduction",
+    "fixed_choices",
+    "negotiate",
     "read_record",
     "reader_answer_from_dict",
     "render_article",
     "replay",
     "run_ending",
+    "setup_and_negotiate",
+    "setup_selection",
 ]
