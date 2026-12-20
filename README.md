@@ -58,7 +58,7 @@ Shannon Writer is a command-line program that writes a piece of prose, such as a
 
 You need Python 3.11 or newer (the installer below can fetch it), a terminal, an internet connection and an API key of your own for a model provider. The program is developed on macOS and its automated tests run on Linux. It has not been tried on Windows.
 
-**Contents:** [Install](#install) · [First run](#first-run) · [Quick start](#quick-start) · [Using the harness](#using-the-harness) · [Writing without the screen](#writing-without-the-screen-shannon-run) · [Settings](#settings) · [Providers](#providers) · [The scoring model](#the-scoring-model) · [Review by a second writer](#review-by-a-second-writer) · [What to expect](#what-to-expect) · [What leaves your machine](#what-leaves-your-machine) · [Troubleshooting](#troubleshooting) · [Upgrade and uninstall](#upgrade-and-uninstall) · [More documentation](#more-documentation) · [License](#license)
+**Contents:** [Install](#install) · [First run](#first-run) · [Quick start](#quick-start) · [Using the harness](#using-the-harness) · [Writing without the screen](#writing-without-the-screen-shannon-run) · [Projects](#projects) · [Settings](#settings) · [Providers](#providers) · [The scoring model](#the-scoring-model) · [Review by a second writer](#review-by-a-second-writer) · [What to expect](#what-to-expect) · [What leaves your machine](#what-leaves-your-machine) · [Troubleshooting](#troubleshooting) · [Upgrade and uninstall](#upgrade-and-uninstall) · [More documentation](#more-documentation) · [License](#license)
 
 ## Install
 
@@ -237,6 +237,7 @@ Type `shannon` in the folder that holds (or will hold) your piece. You get a ban
 | `/run` | Do everything that is left: plan, draft, edit and finalize, stopping only for the outline's approval |
 | `/status` | Show the project, the models, the state of the run and where the piece is |
 | `/report` | Show the report of the last run (`report.md`) |
+| `/project` | Show the project's truths, benefits and personas (see [Projects](#projects)) |
 | `/config` | Show the settings and where each one came from |
 | `/model` | Show or change the writing and scoring models |
 | `/clear` | Clear the screen |
@@ -278,6 +279,18 @@ key_points = ["Water when dry", "Empty the saucer"]
 Every key is explained in [`docs/brief.md`](docs/brief.md). Without `--yes`, `shannon run` shows the outline and reads the answer to "Approve this outline?" from standard input; if there is no answer, nothing is drafted. The exit code is 0 for Converged or Bounded, 1 for Partial, and 2 for Rejected or when no run was made (no brief, settings that do not load, a missing key, or an outline that was not approved).
 
 To check that a finished run did what the specification says, type `shannon check` in the project folder. It makes no model calls and costs nothing; see [`docs/checking-a-run.md`](docs/checking-a-run.md).
+
+## Projects
+
+A project is a corpus prepared in advance, so that a run can finish with nobody present: **truths** (statements you vouch for), **benefits** a reader might want, and **personas**, each a file that describes one kind of reader. It is the project folder you already have, with a few files at the top: `project.toml`, `truths.md`, `benefits.md` and `personas/<id>.md`. The persuasive writing flow, which reads them, is still being built; today the commands below prepare and check the corpus, and nothing calls a model.
+
+```bash
+shannon project init     # write starter files, each with one commented example
+shannon project check    # one line per problem; exit 0 if complete, 2 if not
+shannon project show     # the name, version, counts and every item (the same as /project)
+```
+
+Each takes `--project DIR` to name another folder, and `check` takes `--type` (`persuasive` or `outlined`). A truth looks like `- T1: The kettle boils a litre in under three minutes.`, with an indented `Source:` line if you have one. The format, an example and what makes a project complete are in [`docs/projects.md`](docs/projects.md).
 
 ## Settings
 

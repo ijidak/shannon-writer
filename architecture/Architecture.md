@@ -31,6 +31,7 @@ Outside the specification's components:
 | `shannon_writer.runner` | Builds the real components of a run from the settings, counts what each model used, and writes `report.md` |
 | `shannon_writer.config` | Settings and credentials: defaults, the TOML files, environment overrides, key lookup, `shannon config` |
 | `shannon_writer.tui` | The interactive terminal screen (prompt_toolkit and rich) |
+| `shannon_writer.projects` | Projects: the corpus of truths, benefits and personas a persuasive run writes from, and `shannon project` |
 | `shannon_writer.setup` | First run: the `shannon setup` wizard and `shannon doctor` |
 | `shannon_writer.check` | `shannon check`: finds a run's record folder and prints the conformance checks |
 | `shannon_writer.cli` | The `shannon` entry point and its commands: (none), `setup`, `doctor`, `config`, `run`, `check` |
@@ -316,6 +317,23 @@ plain text ─► interview (modes.interview) ─► brief.toml
 /run   ─► whatever is left of the above; from an approved outline it is one Controller.run
 ```
 
+## Projects (`shannon_writer.projects`)
+
+The persuasive flow reads a **Project** (the specification's Definition 1): truths, benefits and
+personas prepared in advance. It is the project folder of ADR 0003, with the corpus in a few files
+at the top (ADR 0020). The package calls no model.
+
+| Module | Holds |
+|---|---|
+| `projects.model` | `ProjectContent`, a frozen snapshot of the name, type, defaults, `[persuasive]` table, truths, benefits and personas, with its `version` (12 hex characters of a SHA-256) and `to_dict()` for the run record; `Problem`, which names a file and a line |
+| `projects.loader` | `load_project(folder)`: reads `project.toml`, `truths.md`, `benefits.md` and `personas/*.md`, never writes, and collects every problem found |
+| `projects.check` | `check_complete(content, type, min_truths)`: one plain line per problem for a type (PJ-3) |
+| `projects.starter` | The starter files and `write_starter`, the only code that writes a corpus file, and never over one |
+| `projects.commands` | `shannon project check`, `show` and `init`, and `describe_project`, which `/project` uses |
+
+A run loads the project once and keeps that snapshot (PJ-6); `final.md`, `report.md` and
+`.shannon/` are outputs, not corpus, so writing them is not a change to the project (PJ-7).
+
 ## Settings and credentials (`shannon_writer.config`)
 
 | Module | Holds |
@@ -440,7 +458,7 @@ is built by hatchling and must carry the prompt files under `modes/prompts/` and
 | `scripts/check_wheel.py` | Fails if a built wheel lacks a prompt file or the `shannon` command |
 | `scripts/smoke-test.sh` | Runs `shannon --version`, `--help`, `doctor --help`, `check --help` and more on an installed copy, in a temporary settings folder |
 | `.github/workflows/ci.yml` | Job `test` (ruff and pytest on Python 3.11 and the newest) and job `install` (build, check the wheel, install with uv and pipx from the wheel and from a git address and through `install.sh`, then smoke-test each). On a push to `main`, `install-from-github` runs the README's own commands |
-| `README.md` | The user guide, after the author's own opening sections, in the order: what it does, install, first run, quick start, using the harness, `shannon run`, settings, providers, the scoring model, review, what to expect, what leaves your machine, troubleshooting, upgrade and uninstall |
+| `README.md` | The user guide, after the author's own opening sections, in the order: what it does, install, first run, quick start, using the harness, `shannon run`, projects, settings, providers, the scoring model, review, what to expect, what leaves your machine, troubleshooting, upgrade and uninstall |
 | `docs/` | The detail behind the README and the developer material: settings reference (`docs/settings.md`, which `tests/test_config_docs.py` checks against the code), the brief format, the harness, setup and doctor, review, checking a run, component internals, Python API, development |
 | `CHANGELOG.md` | One entry per version |
 
@@ -484,4 +502,6 @@ ways in, why there is no package index release, how the README and `docs/` are s
 job that installs the program each way. 0019 records two fixes made after two real runs: the
 Segmenter no longer splits a sentence inside Markdown emphasis or after an enumerator, and the
 reorder margin `eps_r`, an addition to Table 2, stops a section being reordered on a fall in cost
-smaller than the scorer's own variation.
+smaller than the scorer's own variation. 0020 records the project corpus for the persuasive flow:
+the files, how they are loaded and versioned, what makes a project complete, and why the files a
+run writes into the folder do not break PJ-7.
