@@ -25,9 +25,10 @@ It was rewritten from the chat transcript in
 ## A second paper: persuasive writing
 
 [`persuasive-writing/`](persuasive-writing/README.md) holds **An Adversarial Workflow for
-Persuasive Writing** (December 20, 2026; 18 pages). It is the theory for the persuasive writing
-flow: an article written against a simulated reader, whose first question after each paragraph
-decides what is written next. It has its own README, LaTeX source and numbers script.
+Persuasive Writing** (December 20, 2026; 21 pages). Its claim is that the best way to get
+logical, cohesive writing from a language model is to guide it with questions from a simulated
+reader. It works the claim out for the persuasive writing flow: an article written against a
+simulated reader, whose first question after each paragraph decides what is written next. It has its own README, LaTeX source and numbers script.
 
 ## Check the numbers
 

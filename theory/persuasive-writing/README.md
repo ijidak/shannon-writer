@@ -5,7 +5,12 @@ The flow is not built yet; this paper is the first step toward it.
 
 ## The paper
 
-**An Adversarial Workflow for Persuasive Writing** by Ayo Ijidakinro (December 20, 2026). 18 pages.
+**An Adversarial Workflow for Persuasive Writing** by Ayo Ijidakinro (December 20, 2026). 21 pages.
+
+The core claim: the best way to get logical, cohesive writing from a language model is to guide it
+with questions from a simulated reader. A question tells the model what the next paragraph must
+achieve, for whom, and at what point, so the model writes toward something. The paper works the
+claim out for persuasive writing.
 
 A persuasive article is written against a simulated reader. A human supplies statements they
 vouch for (the truths), benefits a reader might want, and a description of the reader. A writer
@@ -14,7 +19,8 @@ paragraph the reader reports the first question that comes to mind, and the writ
 answer it next, bring forward the part that already answers it, record that no truth can answer
 it, or decline it. The writer may claim only what rests on a truth.
 
-The paper defines the method and shows five properties: the negotiation always ends; the
+The paper defines the method and shows six properties: every paragraph is written for a purpose
+the reader set; the negotiation always ends; the
 article's expected length is `(n0 + a) / (1 - a)` paragraphs, where `n0` is the size of the
 starting outline and `a` is the chance that a question is accepted; answering the most pressing
 doubt first minimizes the doubt a reader carries; every question was asked in the context the
@@ -39,7 +45,7 @@ python3 worked-example.py --help
 ```
 
 It needs only Python 3, takes no input and writes no files. The simulation is seeded, so the
-output is the same on every run. Compare it with Sections 5.5, 7.1, 7.2, 7.3 and 7.6, Table 5 and
+output is the same on every run. Compare it with Sections 5.5, 7.2, 7.3, 7.4 and 7.7, Table 6 and
 Figure 4.
 
 ## Rebuild the PDF
