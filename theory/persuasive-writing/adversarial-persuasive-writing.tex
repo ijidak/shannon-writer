@@ -52,9 +52,9 @@
 
 \begin{abstract}
 A language model can produce fluent paragraphs without end. What it lacks, when asked for an
-article, is a reason for the next paragraph to be the one it writes. This paper argues that the
-best way to get logical, cohesive writing from a language model is to guide it with questions from
-a simulated reader: a question tells the model what the next paragraph must achieve, for whom, and
+article, is a reason for the next paragraph to be the one it writes. This paper argues that there is a
+better way than an outline of topics to get logical, cohesive writing from a language model: guide
+it with questions from a simulated reader. A question tells the model what the next paragraph must achieve, for whom, and
 at what point, so the model writes toward something. We work the claim out for persuasive writing.
 A human supplies statements they vouch for (the \emph{truths}), benefits a reader might want, and
 a description of the reader. A writer negotiates a thesis with the simulated reader before any
@@ -63,8 +63,8 @@ prove it. The article is then written one paragraph at a time. After each paragr
 shown only what a real reader would have read so far, reports the first question that comes to
 mind, and the writer rules on it: answer it next, bring forward the part that already answers it,
 record that no truth can answer it, or decline it. We define the quantities, give the algorithms,
-and show six properties: every paragraph is written for a purpose the reader set; the negotiation
-always ends; the article's expected length is $(n_0+\alpha)/(1-\alpha)$ paragraphs and is finite
+and show six properties: each paragraph follows logically
+from the one before it, in a sense we define; the negotiation always ends; the article's expected length is $(n_0+\alpha)/(1-\alpha)$ paragraphs and is finite
 only while questions are accepted at a rate below one per paragraph; answering the most pressing
 doubt first minimizes the doubt a reader carries; each question was asked in the context the
 finished draft gives its reader; and no factual claim enters that does not rest on a truth. The
@@ -84,9 +84,11 @@ this paragraph is for, and what the reader must accept before the next one can w
 supplies part of this, but an outline names topics. It says what a paragraph is about and not what
 the paragraph has to accomplish.
 
-The central claim of this paper is that \emph{the best way to get logical, cohesive writing from a
-language model is to guide it with questions from a simulated reader}. A question does what a
-topic cannot. It states what the next paragraph must achieve, which is to answer it. It states for
+The central claim of this paper is that \emph{a better way to get logical, cohesive writing from a
+language model is to guide it with questions from a simulated reader}: better than a topic from an
+outline, and better than a general instruction. By \emph{logical} we mean that each statement is a
+natural extension of all the statements before it. By \emph{cohesive} we mean that each segment of
+the article follows logically from the segment before it. A question does what a topic cannot. It states what the next paragraph must achieve, which is to answer it. It states for
 whom: the reader who asked. It states where: directly after the text that raised it. And it gives
 a test of whether the paragraph succeeded. A model that has been handed a question is moving
 toward something.
@@ -133,7 +135,7 @@ right information in the right order in the first place, and it adds something t
 does not model: whether the reader believes what they are told.
 
 Section~\ref{sec:req} states what the method must achieve. Section~\ref{sec:overview} walks through
-a run. Section~\ref{sec:model} defines the model, including what it means for a paragraph to have a direction, Section~\ref{sec:design} gives the algorithms and
+a run. Section~\ref{sec:model} defines the model, including what \emph{logical} and \emph{cohesive} mean here, Section~\ref{sec:design} gives the algorithms and
 a worked example, Section~\ref{sec:justify} compares the choices with their alternatives, and
 Section~\ref{sec:eval} derives the properties. Section~\ref{sec:limits} says what is assumed and
 unproven.
@@ -152,7 +154,7 @@ document}, and a handful of limits. Table~\ref{tab:req} lists what the method mu
 \toprule
 ID & Requirement \\
 \midrule
-R1 & \textbf{Directed.} Every paragraph is written for a stated purpose, and the purpose comes from the reader. \\
+R1 & \textbf{Cohesive.} Each paragraph follows logically from the one before it, because it is written for a purpose the reader set at that point. \\
 R2 & \textbf{One reader.} The article is written to convince one named persona, not an audience in general. \\
 R3 & \textbf{Honest.} Every factual claim in the article rests on a truth the human vouched for. \\
 R4 & \textbf{Aimed at a benefit.} The article promises one benefit and argues that the reader can obtain it. \\
@@ -398,24 +400,41 @@ A question from a simulated reader & yes & yes & yes & yes & yes \\
 \end{tabular}
 \end{table}
 
-\begin{definition}[Purpose]
-The \emph{purpose} of a paragraph is a statement of what it must achieve for the reader at the
-point where it stands. Here a purpose takes one of two forms: \emph{answer the question $q$}, or
-\emph{carry the next step of the proof}, that is, present a truth so that the reader accepts it.
+The claim speaks of writing that is logical and cohesive, and both words need a meaning. A
+\emph{statement} is one sentence of the article. A \emph{segment} is one paragraph.
+
+\begin{definition}[Logical]
+A statement is \emph{logical} when it is a natural extension of the set of all statements before
+it.
 \end{definition}
 
-\begin{definition}[Linked, cohesive]
-A body paragraph $a_{k+1}$ is \emph{linked} to the text before it when its purpose comes from the
-reader of that text: it answers a question that $A_k$ raised in the reader, or it carries the next
-step of a proof whose order the reader has accepted. An article is \emph{cohesive} when every body
-paragraph is linked.
+\begin{definition}[Cohesive]
+An article is \emph{cohesive} when each segment follows logically from the segment before it: for
+every $k$, segment $a_{k+1}$ is a natural extension of the text that ends with segment $a_k$.
 \end{definition}
 
-This is Roberts's account of relevance, applied to paragraphs: an utterance is relevant exactly
-when it addresses the question under discussion~\cite{roberts}. In the worked example of
-Section~\ref{sec:example}, the paragraph on rust is linked because the reader had just asked
-\emph{what if it rusts?} A paragraph on the company's history, placed at the same point, would
-share the subject and be linked to nothing.
+The two definitions are one idea at two grains. A reader who reaches segment $a_k$ has read
+everything before it, so the text that ends with $a_k$ is the prefix $A_k$, with $a_k$ the most
+recent thing in mind. An article is cohesive when it is logical segment by segment.
+
+Both definitions rest on the phrase \emph{natural extension}, and a method needs a test for it.
+We take the test from the reader.
+
+\begin{definition}[Natural extension]
+A segment $a$ is a \emph{natural extension} of the text $A_k$, for a given reader, when one of two
+things holds: $a$ answers a question that $A_k$ raised in that reader, or $a$ is the next step of
+an argument whose steps and order that reader has accepted.
+\end{definition}
+
+We call the question answered, or the step carried, the segment's \emph{purpose}. The first case
+is Roberts's account of relevance, applied to paragraphs: an utterance is relevant exactly when it
+addresses the question under discussion~\cite{roberts}. In the worked example of
+Section~\ref{sec:example}, the paragraph on rust is a natural extension because the reader had
+just asked \emph{what if it rusts?} A paragraph on the company's history, placed at the same
+point, would share the subject and extend nothing the reader had in mind.
+
+The method works at the grain of segments. The statements inside a segment are written in one
+pass, to one purpose, and are not tested one by one (Section~\ref{sec:limits}).
 
 \subsection{Doubts and resistance}
 
@@ -791,11 +810,11 @@ answers are confined to fixed truths.
 
 \section{Analytical Evaluation}\label{sec:eval}
 
-\subsection{Every paragraph has a purpose}\label{sec:purpose}
+\subsection{The draft is cohesive}\label{sec:purpose}
 
-\begin{proposition}[Directed]\label{prop:purpose}
-With $g = 1$, every body paragraph of the draft returned by Algorithm~\ref{alg:write} is linked.
-It was written either to answer the question the reader asked at the consultation immediately
+\begin{proposition}[Cohesive]\label{prop:purpose}
+With $g = 1$, the draft returned by Algorithm~\ref{alg:write} is cohesive for its reader: every
+body paragraph is a natural extension of the text before it. It was written either to answer the question the reader asked at the consultation immediately
 before it, or as the next step of the proof whose order the reader accepted in the truth
 negotiation. Its purpose is in the record.
 \end{proposition}
@@ -807,18 +826,21 @@ $O$ in one of three ways. \rul{Accept} creates it for the question just asked an
 Algorithm~\ref{alg:negotiate}, and it is written because nothing displaced it: the reader had no
 question, the question was declined, a repeat or a gap, it led only to strengthening an earlier
 answer, or the human had asked the writer to wrap up. In the first two cases the paragraph answers
-the question asked immediately before it. In the third it carries the next step of the accepted
-proof. The question, the ruling and its reason are recorded at every consultation.
+the question asked immediately before it. In the third it carries the next step of the accepted proof. Each is a natural
+extension by the definition in Section~\ref{sec:direction}. The question, the ruling and its reason are recorded at every consultation.
 \end{proof}
 
-So the draft is cohesive in the sense of Section~\ref{sec:direction}, and the direction of every
-paragraph was set by the reader: by its question at that point, or by its agreement beforehand. In
+So each paragraph follows logically from the one before it, in the sense of
+Section~\ref{sec:direction}, and the direction of every paragraph was set by the reader: by its question at that point, or by its agreement beforehand. In
 the worked example three of the six paragraphs ($t_2$, $t_3$, $t_4$) answer the question asked
 just before them and three ($t_7$, $t_1$, $t_5$) carry proof steps. A single draft from the
 starting outline would have had the order $t_7, t_1, t_2, t_3, t_5$: the reader's first two
 questions answered third and fourth, and the question about induction not answered at all.
 
-Two qualifications. With $g > 1$ the later paragraphs of a long answer are still written to answer
+Three qualifications. A paragraph that resumes the proof after an answer is the weakest case. It
+follows from the text as a whole, in which the argument is unfinished and the reader has no
+accepted question open, and not from the last paragraph in particular. Making that return read
+smoothly is left to the writer. With $g > 1$ the later paragraphs of a long answer are still written to answer
 a question, but another answer may come between it and them. And \rul{Planned} moves a step of the
 proof ahead of steps the reader had accepted before it, so it trades the agreed order for
 responsiveness; the remaining steps keep their order.
@@ -1059,7 +1081,7 @@ Table~\ref{tab:trace-req} maps each requirement to its mechanism and to the argu
 \toprule
 ID & Mechanism & Support \\
 \midrule
-R1 & a question or an agreed proof step behind every paragraph & Proposition~\ref{prop:purpose}; Table~\ref{tab:guidance} \\
+R1 & every paragraph answers the last question or carries the next agreed step & Proposition~\ref{prop:purpose}; Table~\ref{tab:guidance} \\
 R2 & one persona; the reader is a function of its soul document & Definition of the reader, Section~\ref{sec:reader} \\
 R3 & claims rest on truths; \rul{Gap} ruling; $\beta$ recorded & Proposition~\ref{prop:honest}, conditional on the writer \\
 R4 & thesis, promise and the two negotiations & Figure~\ref{fig:chain}, Algorithm~\ref{alg:negotiate} \\
@@ -1076,10 +1098,17 @@ R10 & every question, ruling, reason and verdict recorded in order & By construc
 \section{Limitations and Open Questions}\label{sec:limits}
 
 \paragraph{The central claim is argued, not measured.} That questions from a simulated reader are
-the best way to guide a language model toward logical, cohesive writing is supported here by an
-argument about what each kind of guidance tells the model (Table~\ref{tab:guidance}) and by the
-properties of the method built on it. No comparison of articles written with and without the
-reader is reported. ``Best'' is the paper's hypothesis.
+a better guide than topics or instructions is supported here by an argument about what each kind
+of guidance tells the model (Table~\ref{tab:guidance}) and by the properties of the method built
+on it. No comparison of articles written with and without the reader is reported, so ``better'' is
+the paper's hypothesis.
+
+\paragraph{Cohesion is tested between paragraphs, by the simulated reader.}
+Proposition~\ref{prop:purpose} uses the test of Section~\ref{sec:direction}: a paragraph is a
+natural extension when it answers the simulated reader's question or carries a step that reader
+agreed to. Whether a person finds the step natural depends on how faithful the simulation is.
+Inside a paragraph the statements are not tested at all. Whether each is a natural extension of
+those before it is left to the writing model.
 
 \paragraph{The reader is a simulation.} Everything above is about a function $\rho$. Its value to
 a human author depends on whether $\rho$ asks what a person of that description would ask.
@@ -1128,7 +1157,7 @@ every paragraph, for the first question that comes to mind.
 
 Under the stated assumptions the method has six properties. Every paragraph is written to answer
 the reader's question at that point or to carry the next step of an argument the reader agreed
-to, so the draft is cohesive by construction. The negotiation ends within
+to, so each paragraph follows logically from the one before and the draft is cohesive. The negotiation ends within
 $2N_sN_r$ questions. The article's expected length is $(n_0+\alpha)/(1-\alpha)$ paragraphs for
 one-paragraph answers, which makes the writer's test for a fundamental question the control on
 length and explains the pause that backs it. Answering the reader's first question next is the

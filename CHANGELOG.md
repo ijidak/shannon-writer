@@ -9,7 +9,7 @@ All notable changes to Shannon Writer are listed here, newest first. The format 
 ### Added
 
 - A second theory paper, "An Adversarial Workflow for Persuasive Writing", in
-  `theory/persuasive-writing/`. It argues that questions from a simulated reader are the best way to
+  `theory/persuasive-writing/`. It argues that questions from a simulated reader are a better way than an outline of topics to
   guide a language model toward logical, cohesive writing, and is the theory for a persuasive
   writing flow that is planned and not built yet.
 - A walk-through of one real run, traced through the code pass by pass, with the numbers each
