@@ -413,7 +413,8 @@ once. ADR [0024](../architecture/adrs/0024-reader-and-writer-roles.md) records t
 - **The prompts** are files in `src/shannon_writer/persuasive/prompts/`: the Reader's `reader.md`
   (who to be, and that material is data) followed by one file per kind, `reader-thesis.md`,
   `reader-truths.md`, `reader-question.md` and `reader-verdict.md` (the question and the form of
-  the reply); and the Writer's `writer.md` (its role, the honesty rule, and that material is
+  the reply); the ending's Writer files `ending-conclusion.md`, `ending-revision.md` and
+  `ending-gaps.md`; and the Writer's `writer.md` (its role, the honesty rule, and that material is
   data), which opens every request to the Writer before the request's own file. Edit them there,
   or pass `prompts_dir=` to use edited copies from another folder.
 - **Fakes for tests.** `shannon_writer.persuasive.fakes` has `FakeReader` and `FakeWriterRole`:
@@ -426,3 +427,42 @@ A live check sends one question request to a real model playing the Reader (off 
 ```bash
 SHANNON_LIVE_TESTS=1 uv run pytest tests/live/test_reader_live.py -v -rs
 ```
+
+### The ending: the conclusion, the verdicts and the revision passes
+
+```python
+from shannon_writer.persuasive import final_verdict, run_ending
+
+result = run_ending(state, reader, writer, record)    # after the writing loop
+result.end            # convincing | not_convincing | verdict_missing | cut_short | cancelled
+result.convincing     # true only when the last draft verdict is a yes (EN-6)
+result.verdict, result.verdict_requests, result.revisions, result.gaps, result.conclusion
+state.hand_over()                                     # the hand-over piece does this, and the edit loop
+final = final_verdict(state, reader, final_text)      # then the verdict on the final text (HO-6)
+final.verdict, final.missing, final.convincing
+```
+
+The code is `shannon_writer/persuasive/ending.py`; ADR
+[0028](../architecture/adrs/0028-ending-and-verdicts.md) records the choices.
+
+- **What is asked of whom.** The Writer is asked three kinds of thing, each through
+  `WriterRole.ask`: the conclusion (`ending-conclusion.md`, step `segment`), a revision pass
+  (`ending-revision.md`, step `rewrite`) and, after a last *no*, which reasons no truth can
+  address (`ending-gaps.md`, step `gap`). The Reader is asked one thing, up to
+  `max_revisions + 1` times: the verdict on `render_article(state)`, the whole draft.
+- **A pass.** The Writer returns rewrites (a part with its new text and truths) and the reasons
+  it judges no truth can address, copied from the Reader's. The rewrites are tried on a copy of
+  the state first. What the state refuses (the title, a part that does not exist, a text with a
+  blank line, a conclusion left resting on a truth the body no longer uses) makes the reply
+  unusable, and the Writer is asked again with the reason. A segment keeps its heading. If the
+  Writer rewrites nothing and names only gaps, the draft is as the Reader judged it, so it is
+  not shown again.
+- **The record.** The conclusion is a `segment` entry; each rewrite a `rewrite` entry of cause
+  `revision` that refers to the `segment` or `rewrite` entry it replaces; each gap a `gap` entry
+  that refers to the Reader's `reader_answer`. The final verdict is the `reader_request` and
+  `reader_answer` that the Reader writes after the `handover` entry. `replay` reads a verdict
+  there as the final verdict and applies it as nothing, so `final_verdict` refuses to run before
+  the hand-over. `tests/test_persuasive_ending.py` replays the record of every case.
+- **Faults (Table 11).** A Writer that fails at the conclusion, a rewrite or the gaps ends the
+  ending `cut_short` (Partial); a Reader that fails at a verdict ends it `verdict_missing` and the
+  run goes on. The roles' own `fault` entries are the record; the ending writes none.
