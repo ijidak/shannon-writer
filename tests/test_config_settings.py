@@ -71,13 +71,15 @@ def test_each_provider_has_a_key_variable_and_two_models():
         assert provider.writing_model and provider.scoring_model
 
 
-def test_default_roles_are_primary_except_the_reviewer():
+def test_default_roles_are_primary_except_the_reviewer_and_the_reader():
     assert defaults.DEFAULT_ROLES == {
         "planner": "primary",
         "drafter": "primary",
         "stitcher": "primary",
         "humanizer": "primary",
         "reviewer": "secondary",
+        "persuasive_writer": "primary",
+        "reader": "secondary",
     }
 
 

@@ -26,7 +26,16 @@ ROLE = "role"
 
 # The names of the tables a settings file may contain.
 TABLES = frozenset(
-    {"writers", "writers.primary", "writers.secondary", "scorer", "roles", "review", "parameters"}
+    {
+        "writers",
+        "writers.primary",
+        "writers.secondary",
+        "scorer",
+        "roles",
+        "review",
+        "parameters",
+        "persuasive",
+    }
 )
 
 _ENV_PREFIXES = (
@@ -36,6 +45,7 @@ _ENV_PREFIXES = (
     ("roles.", "SHANNON_ROLE_"),
     ("review.", "SHANNON_REVIEW_"),
     ("parameters.", "SHANNON_PARAM_"),
+    ("persuasive.", "SHANNON_PERSUASIVE_"),
 )
 
 # A key_env must look like the name of an environment variable in capitals. The pattern is
@@ -55,6 +65,7 @@ class SettingSpec:
     default_text: str  # what the README and ``--help`` say the default is
     minimum: float | None = None
     maximum: float | None = None
+    below: float | None = None  # the value must be less than this (an open upper limit)
 
     @property
     def env_var(self) -> str:
@@ -97,7 +108,19 @@ def _writer_specs(which: str) -> list[SettingSpec]:
     ]
 
 
-SPECS: tuple[SettingSpec, ...] = (
+_ROLE_MEANING = {
+    "persuasive_writer": (
+        "Which writer plays the Writer of the persuasive type, which writes the article: "
+        "primary or secondary."
+    ),
+    "reader": (
+        "Which writer plays the Reader of the persuasive type, a simulated person who questions "
+        "the article: primary or secondary. It should not be the model that plays the Writer. "
+        "With no second writer configured, the primary writer plays both, and a note says so."
+    ),
+}
+
+_CORE_SPECS: tuple[SettingSpec, ...] = (
     *_writer_specs("primary"),
     *_writer_specs("secondary"),
     SettingSpec(
@@ -132,7 +155,7 @@ SPECS: tuple[SettingSpec, ...] = (
         SettingSpec(
             f"roles.{role}",
             ROLE,
-            f"Which writer acts as the {role}: primary or secondary.",
+            _ROLE_MEANING.get(role, f"Which writer acts as the {role}: primary or secondary."),
             d.DEFAULT_ROLES[role],
         )
         for role in d.ROLE_NAMES
@@ -277,6 +300,70 @@ SPECS: tuple[SettingSpec, ...] = (
     ),
 )
 
+_PERSUASIVE_SPECS: tuple[SettingSpec, ...] = (
+    SettingSpec(
+        "persuasive.max_starts",
+        INT,
+        "Most attempts at an agreement on a thesis, each from a different starting truth (N_s).",
+        str(d.DEFAULT_PERSUASIVE["max_starts"]),
+        minimum=1,
+    ),
+    SettingSpec(
+        "persuasive.max_rounds",
+        INT,
+        "Most rounds in each negotiation of an attempt (N_r).",
+        str(d.DEFAULT_PERSUASIVE["max_rounds"]),
+        minimum=1,
+    ),
+    SettingSpec(
+        "persuasive.answers_per_question",
+        INT,
+        "Most segments that may answer one question of the Reader (g).",
+        str(d.DEFAULT_PERSUASIVE["answers_per_question"]),
+        minimum=1,
+    ),
+    SettingSpec(
+        "persuasive.pause_every",
+        INT,
+        "Number of accepted questions between pauses (X_max).",
+        str(d.DEFAULT_PERSUASIVE["pause_every"]),
+        minimum=1,
+    ),
+    SettingSpec(
+        "persuasive.max_revisions",
+        INT,
+        "Most revision passes after the Reader says no to the draft (N_v).",
+        str(d.DEFAULT_PERSUASIVE["max_revisions"]),
+        minimum=1,
+    ),
+    SettingSpec(
+        "persuasive.length",
+        INT,
+        "Requested length of the article, in body segments (n*). A segment is one paragraph "
+        "with its heading, if it has one.",
+        str(d.DEFAULT_PERSUASIVE["length"]),
+        minimum=1,
+    ),
+    SettingSpec(
+        "persuasive.accept_rate",
+        FLOAT,
+        "Share of the Reader's questions expected to be accepted, from 0 up to but not "
+        "including 1. Used only to size the starting outline (alpha-hat).",
+        "0.4",
+        minimum=0,
+        below=1,
+    ),
+    SettingSpec(
+        "persuasive.min_truths",
+        INT,
+        "Smallest starting outline, and the fewest truths a project may have (n_min).",
+        str(d.DEFAULT_PERSUASIVE["min_truths"]),
+        minimum=1,
+    ),
+)
+
+SPECS: tuple[SettingSpec, ...] = (*_CORE_SPECS, *_PERSUASIVE_SPECS)
+
 SPEC_BY_NAME: dict[str, SettingSpec] = {spec.name: spec for spec in SPECS}
 SPEC_BY_ENV: dict[str, SettingSpec] = {spec.env_var: spec for spec in SPECS}
 
@@ -286,10 +373,14 @@ def _check_range(spec: SettingSpec, number: float) -> None:
         raise ValueError(_number_requirement(spec))
     if spec.maximum is not None and number > spec.maximum:
         raise ValueError(_number_requirement(spec))
+    if spec.below is not None and number >= spec.below:
+        raise ValueError(_number_requirement(spec))
 
 
 def _number_requirement(spec: SettingSpec) -> str:
     noun = "a whole number" if spec.kind == INT else "a number"
+    if spec.minimum is not None and spec.below is not None:
+        return f"must be {noun} from {spec.minimum:g} up to but not including {spec.below:g}"
     if spec.minimum is not None and spec.maximum is not None:
         return f"must be {noun} from {spec.minimum:g} to {spec.maximum:g}"
     if spec.minimum is not None:

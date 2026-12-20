@@ -8,6 +8,14 @@ All notable changes to Shannon Writer are listed here, newest first. The format 
 
 ### Added
 
+- Settings for the persuasive writing type that is being built: `persuasive.max_starts`,
+  `persuasive.max_rounds`, `persuasive.answers_per_question`, `persuasive.pause_every`,
+  `persuasive.max_revisions`, `persuasive.length`, `persuasive.accept_rate` and
+  `persuasive.min_truths` (the limits of the specification's Table 3), and `roles.persuasive_writer`
+  and `roles.reader` (which model plays the Writer and which plays the simulated Reader). With no
+  second writer the primary one plays the Reader, and a note says so. `shannon doctor` now says which
+  model plays each of the two roles and warns when it is the same one. Nothing runs the flow yet, and
+  runs of the existing type are unchanged. See `docs/settings.md`.
 - A second theory paper, "An Adversarial Workflow for Persuasive Writing", in
   `theory/persuasive-writing/`. It argues that questions from a simulated reader are a better way than an outline of topics to
   guide a language model toward logical, cohesive writing, and is the theory for a persuasive
