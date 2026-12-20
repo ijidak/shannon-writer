@@ -338,7 +338,7 @@ A run loads the project once and keeps that snapshot (PJ-6); `final.md`, `report
 ## The persuasive flow's messages and record (`shannon_writer.persuasive`)
 
 The persuasive flow is built in `shannon_writer.persuasive`. Two modules are the foundations the
-rest of it is written against (ADR 0021). Neither calls a model.
+rest of it is written against (ADR 0022). Neither calls a model.
 
 | Module | Holds |
 |---|---|
@@ -521,6 +521,6 @@ Segmenter no longer splits a sentence inside Markdown emphasis or after an enume
 reorder margin `eps_r`, an addition to Table 2, stops a section being reordered on a fall in cost
 smaller than the scorer's own variation. 0020 records the project corpus for the persuasive flow:
 the files, how they are loaded and versioned, what makes a project complete, and why the files a
-run writes into the folder do not break PJ-7. 0021 records the messages and the run record of the
+run writes into the folder do not break PJ-7. 0022 records the messages and the run record of the
 persuasive flow: what a message checks itself, the identifiers, the title and conclusion as
 segments, the record file, and how a line cut short is read.
