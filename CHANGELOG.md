@@ -8,6 +8,8 @@ All notable changes to Shannon Writer are listed here, newest first. The format 
 
 ### Added
 
+- A walk-through of one real run, traced through the code pass by pass, with the numbers each
+  step produced: `docs/walkthrough.md`.
 - Licenses. The program is under the MIT License (`LICENSE`). The two papers in `theory/` and
   `system-design/` are under Creative Commons Attribution 4.0 (CC BY 4.0), with the full text in
   each folder. `CITATION.cff` says how to cite the work.
