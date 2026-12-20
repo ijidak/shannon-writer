@@ -127,7 +127,7 @@ What makes a project complete for **`persuasive`**:
   a persona file with no `# Name` heading, a file that is not UTF-8, TOML that does not parse, a
   value of the wrong kind, or an unknown key in `[defaults]`.
 
-The `outlined` type needs no project, so every project is complete for it.
+The `outlined` type needs no project, so every project is complete for it. The names `--type` takes are the writing types `shannon types` lists; a name that is not one is an error that lists them, and a type with no completeness check of its own needs nothing from a project.
 
 ## Looking at a project
 

@@ -9,7 +9,7 @@ and never writes to the corpus, except ``shannon project init``. See ``docs/proj
 
 from __future__ import annotations
 
-from shannon_writer.projects.check import DEFAULT_MIN_TRUTHS, TYPES, check_complete
+from shannon_writer.projects.check import DEFAULT_MIN_TRUTHS, check_complete
 from shannon_writer.projects.loader import load_project
 from shannon_writer.projects.model import (
     Benefit,
@@ -22,7 +22,6 @@ from shannon_writer.projects.model import (
 
 __all__ = [
     "DEFAULT_MIN_TRUTHS",
-    "TYPES",
     "Benefit",
     "Defaults",
     "Persona",

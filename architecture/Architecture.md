@@ -244,7 +244,7 @@ components write the same bytes:
 
 | File | Holds |
 |---|---|
-| `run.json` | The journal: status (`running`, `finished`, `cancelled`, `failed`), the states entered, why the loop stopped and which pass it compared with, every planning and drafting attempt with its feedback, every redraft with its text and new identifiers, every abandoned step, every pass the loop carried on from with key points still missing (`carried_on`, ADR 0016), the hash of each structure the loop had seen |
+| `run.json` | The journal: the writing type (`type`, `outlined`; a record without it reads as `outlined`, ADR 0021), status (`running`, `finished`, `cancelled`, `failed`), the states entered, why the loop stopped and which pass it compared with, every planning and drafting attempt with its feedback, every redraft with its text and new identifiers, every abandoned step, every pass the loop carried on from with key points still missing (`carried_on`, ADR 0016), the hash of each structure the loop had seen |
 | `brief.json`, `parameters.json`, `outline.json` | The brief the run used, Table 2, and the accepted outline with its metric |
 | `passes/pass-001.json`, ... | One `PassRecord` per measurement of the loop: the structure before, every score and statistic, the pair table, the operations applied, notes |
 | `final.json` | The final text, its own measurement (FD-4), the finalizer's notes, and the pass whose structure it was built from |
@@ -297,7 +297,8 @@ Typing `shannon` with no command opens the harness in the current folder (see AD
 | `tui.builtins` | Handlers for `/help`, `/status`, `/clear`, `/quit` |
 | `tui.settings_commands` | `/config` (every setting and where it came from, and the keys found) and `/model` (the three model slots; `/model <slot> [<provider>] <model>` changes one). Also fills the status line's model names from the settings when the harness starts |
 | `tui.writing` | `Writing`: the piece a Session is working on (`Piece`: brief, plan, approval, draft, edited work, result, run folder) and every step that moves it forward: the interview started by plain text, completing the brief, the outline table and "Approve this outline? (yes / edit / re-plan)", drafting with streamed text, the run with one line per pass and the signal chart, and writing `final.md` and `report.md`. Handlers for `/new`, `/brief`, `/plan`, `/draft`, `/edit`, `/final`, `/run` and `/report`. It builds its components through `Session.components_factory` (default `runner.assemble.build_components`) |
-| `tui.run_command` | `shannon run`: a threaded Session with a `PlainOutput`, `/run`, answers to questions read from standard input unless `--yes`, and the exit code from the outcome |
+| `tui.run_command` | `shannon run`: chooses the writing type first (`--type`, `project.toml`, `outlined`) and adds each type's own options; then a threaded Session with a `PlainOutput`, `/run`, answers to questions read from standard input unless `--yes`, and the exit code from the outcome |
+| `tui.type_commands` | `/type` (show the type of the next run, or choose one for the session) and `/run`, which fixes the type and calls its run function (for `outlined`, `Writing.run`) |
 | `tui.output` | The `Output` protocol the Session writes to (text, streamed text either iterated or pushed piece by piece, tables, an in-place progress line, clear), `RichOutput` for the terminal, `PlainOutput` for `shannon run` (plain lines) and `RecordingOutput` for tests |
 | `tui.project` | `Project`: `brief.toml`, `final.md`, `report.md` in the folder; everything else under `.shannon/`: each run in `.shannon/runs/<date>_<time>/` (the Controller's record, `scoring-cache.jsonl`, `draft.md`, `edit-loop/`) and briefs set aside by `/new` in `.shannon/briefs/` |
 | `tui.app` | `Harness`: the prompt_toolkit loop (history, paste, slash completion, status line, Ctrl-C) around a Session; after each line it waits while the Session's work runs, and Ctrl-C then asks the work to stop. `start()` is what `cli` calls |
@@ -334,6 +335,29 @@ at the top (ADR 0020). The package calls no model.
 
 A run loads the project once and keeps that snapshot (PJ-6); `final.md`, `report.md` and
 `.shannon/` are outputs, not corpus, so writing them is not a change to the project (PJ-7).
+
+## Writing types (`shannon_writer.writing_types`)
+
+The companion specification (`system-design/persuasive-writing/`) gives every run a writing
+type, which decides how its draft comes to exist (WT-1 to WT-7). ADR 0021 records the choices.
+
+| Module | Holds |
+|---|---|
+| `writing_types.base` | `WritingType`: a name, a one-line description, what it needs from a project, a run function, and optional hooks for `shannon run` (`add_options` through an `OptionAdder`, `check_inputs`, `input_lines`). `RunContext`: what a run function gets (the Session, with the project's paths, the output and the cancel event; `settings()` on demand; the type's options; `start_work` and `finish` for the outcome). `TypeRegistry`, and `UnknownTypeError`, which lists the types |
+| `writing_types` (package) | `REGISTRY`, `register()`, and `BUILTIN_TYPES`, the modules that define the built-in types, imported the first time the registry is used |
+| `writing_types.choice` | `choose_type`: the type given (`--type`, `/type`), else the `type` key of `project.toml`, else `outlined`; `project_default_type` reads only that key; `TypeChoice` says where the type came from |
+| `writing_types.persuasive_pending` | `persuasive`, registered before its flow is built, so that the registry is the one list of type names (`shannon project check --type` uses it too); running it says it is not built yet |
+| `writing_types.outlined` | `outlined`, the default: its run function is `Writing.run`, unchanged, and its `shannon run` hooks are the brief check and the "Brief:" line the command always had |
+| `writing_types.commands` | `shannon types` (WT-7) |
+
+```
+shannon run --type NAME / /type NAME ─┐
+project.toml  type = "NAME"           ├─► choose_type ─► WritingType.run(RunContext)
+(nothing)     outlined                ┘                    outlined: Writing.run, as before
+```
+
+The type is fixed before any model is asked, and an `outlined` run records it as `type` in
+`run.json`, through the Controller's `writing_type` attribute.
 
 ## The persuasive flow's messages and record (`shannon_writer.persuasive`)
 
@@ -521,6 +545,8 @@ Segmenter no longer splits a sentence inside Markdown emphasis or after an enume
 reorder margin `eps_r`, an addition to Table 2, stops a section being reordered on a fall in cost
 smaller than the scorer's own variation. 0020 records the project corpus for the persuasive flow:
 the files, how they are loaded and versioned, what makes a project complete, and why the files a
-run writes into the folder do not break PJ-7. 0022 records the messages and the run record of the
+run writes into the folder do not break PJ-7. 0021 records writing types: how a run's type is
+chosen (`--type` or `/type`, then `project.toml`, then `outlined`), what a type's run function is
+given, and that an `outlined` run records its type as a field of `run.json`. 0022 records the messages and the run record of the
 persuasive flow: what a message checks itself, the identifiers, the title and conclusion as
 segments, the record file, and how a line cut short is read.

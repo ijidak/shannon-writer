@@ -1,8 +1,8 @@
 """Command-line entry point: the ``shannon`` program.
 
-``setup``, ``doctor``, ``config``, ``run``, ``check`` and ``project`` work. A command added to
-the list before its code exists prints "Not built yet." and exits with code 2. ``shannon`` with no
-command opens the interactive harness, after running setup first if nothing is configured yet.
+Every command in ``COMMANDS`` works. A command added to the list before its code exists
+prints "Not built yet." and exits with code 2. ``shannon`` with no command opens the
+interactive harness, after running setup first if nothing is configured yet.
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ COMMANDS: tuple[tuple[str, str], ...] = (
     ("doctor", "check the installation, the settings and the model connections"),
     ("config", "show or change settings"),
     ("run", "write a piece from a brief without the interactive screen"),
+    ("types", "list the writing types, what each does and what it needs"),
     ("check", "verify a finished run against the specification"),
     ("project", "check, show or start a project's truths, benefits and personas"),
 )
@@ -75,6 +76,10 @@ def build_parser() -> argparse.ArgumentParser:
             from shannon_writer.tui import run_command
 
             run_command.configure_run_parser(command_parser)
+        elif name == "types":
+            from shannon_writer.writing_types import commands as types_commands
+
+            types_commands.configure_parser(command_parser)
     return parser
 
 
@@ -98,6 +103,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         from shannon_writer.tui import run_command
 
         return run_command.run(args)
+    if args.command == "types":
+        from shannon_writer.writing_types import commands as types_commands
+
+        return types_commands.run(args)
     if args.command is None:
         from shannon_writer.tui.app import is_interactive, start
 

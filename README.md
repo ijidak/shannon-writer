@@ -237,7 +237,8 @@ Type `shannon` in the folder that holds (or will hold) your piece. You get a ban
 | `/edit` | Measure and reshuffle the draft until it is stable: one line per pass, then the chart |
 | `/final` | Stitch and humanize the edited work into `final.md`, and write `report.md` |
 | `/run` | Do everything that is left: plan, draft, edit and finalize, stopping only for the outline's approval |
-| `/status` | Show the project, the models, the state of the run and where the piece is |
+| `/type` | Show the writing type of the next run. `/type NAME` chooses one for this session |
+| `/status` | Show the project, the models, the writing type, the state of the run and where the piece is |
 | `/report` | Show the report of the last run (`report.md`) |
 | `/project` | Show the project's truths, benefits and personas (see [Projects](#projects)) |
 | `/config` | Show the settings and where each one came from |
@@ -258,6 +259,7 @@ shannon run                                  # brief.toml in the current folder
 shannon run --brief notes/brief.toml --yes   # another brief; approve the outline without asking
 shannon run --project ~/pieces/basil --yes   # another project folder
 shannon run --review --yes                   # have the second writer review this run
+shannon run --type outlined                  # choose the writing type (see below)
 shannon run --help
 ```
 
@@ -279,6 +281,8 @@ key_points = ["Water when dry", "Empty the saucer"]
 ```
 
 Every key is explained in [`docs/brief.md`](docs/brief.md). Without `--yes`, `shannon run` shows the outline and reads the answer to "Approve this outline?" from standard input; if there is no answer, nothing is drafted. The exit code is 0 for Converged or Bounded, 1 for Partial, and 2 for Rejected or when no run was made (no brief, settings that do not load, a missing key, or an outline that was not approved).
+
+Every run has a **writing type**, which decides how the draft is written. `outlined`, the default, is everything this README describes: a brief, an outline you approve, one draft, then the edit loop and the final draft. `shannon types` lists the types, what each does and what it needs. A run takes its type from `shannon run --type NAME` (or `/type NAME` in the harness), else from a line `type = "NAME"` in a `project.toml` at the top of the project folder, else `outlined`. A name that is not a type is an error that lists the types.
 
 To check that a finished run did what the specification says, type `shannon check` in the project folder. It makes no model calls and costs nothing; see [`docs/checking-a-run.md`](docs/checking-a-run.md).
 

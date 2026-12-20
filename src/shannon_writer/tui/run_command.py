@@ -7,6 +7,7 @@ terminal or sent to a file::
     shannon run                       # brief.toml in the current folder
     shannon run --brief notes/brief.toml --yes
     shannon run --review              # have the second writer review this run (ADR 0017)
+    shannon run --type outlined       # the writing type (ADR 0021); `shannon types` lists them
 
 The outline is shown and the program asks "Approve this outline? (yes / edit / re-plan)" on
 standard input; ``--yes`` approves it, and the answers the Planner worked out, without asking.
@@ -16,6 +17,12 @@ standard input; ``--yes`` approves it, and the answers the Planner worked out, w
 The exit code is 0 when the run ended as Converged or Bounded, 1 for Partial, and 2 for
 Rejected or when no run was made (no brief, settings that do not load, a missing key, an outline
 that was not approved).
+
+The writing type is chosen first, before anything else happens: ``--type``, else the ``type``
+key of ``project.toml`` in the project folder, else ``outlined``. Each type may add options of
+its own; they are shown under their own heading in ``--help`` and reach the type's run function
+as its options. Everything above describes the ``outlined`` type, which is what the program has
+always done.
 
 Ctrl-C asks the run to stop after its current step: the record is completed and, if anything
 had been measured, the text as it stood is delivered. Ctrl-C a second time quits at once.
@@ -31,6 +38,14 @@ from shannon_writer.tui.output import Output, PlainOutput
 from shannon_writer.tui.project import Project
 from shannon_writer.tui.session import Session
 from shannon_writer.tui.settings_commands import refresh_models, review_status
+from shannon_writer.writing_types import (
+    REGISTRY,
+    OptionAdder,
+    TypeChoice,
+    TypeChoiceError,
+    TypeSource,
+    choose_type,
+)
 
 NO_RUN_EXIT_CODE = 2
 INTERRUPTED_EXIT_CODE = 130
@@ -53,6 +68,14 @@ def configure_run_parser(parser: argparse.ArgumentParser) -> None:
         "current folder)",
     )
     parser.add_argument(
+        "--type",
+        metavar="NAME",
+        dest="writing_type",
+        default=None,
+        help="the writing type, which decides how the draft is written (default: the type key "
+        "of project.toml in the project folder, else outlined). `shannon types` lists them",
+    )
+    parser.add_argument(
         "-y",
         "--yes",
         action="store_true",
@@ -73,10 +96,43 @@ def configure_run_parser(parser: argparse.ArgumentParser) -> None:
         action="store_false",
         help="run without review, whatever review.enabled says",
     )
+    type_options: dict[str, tuple[argparse.Action, ...]] = {}
+    for wtype in REGISTRY:
+        if wtype.add_options is not None:
+            adder = OptionAdder(parser.add_argument_group(f"options for --type {wtype.name}"))
+            wtype.add_options(adder)
+            type_options[wtype.name] = tuple(adder.actions)
+    parser.set_defaults(**{TYPE_OPTIONS: type_options})
     parser.epilog = (
         "Exit code: 0 for Converged or Bounded, 1 for Partial, 2 for Rejected or when no run "
         "was made. Ctrl-C stops the run after its current step and keeps the record."
     )
+
+
+TYPE_OPTIONS = "_type_options"
+"""Where the parser keeps which options belong to which type: ``{type name: actions}``."""
+
+
+def options_for(args: argparse.Namespace, choice: TypeChoice) -> dict[str, object]:
+    """The options given for the chosen type, keyed by ``dest``.
+
+    Raises ``TypeChoiceError`` when an option of another type was given.
+    """
+    by_type: dict[str, tuple[argparse.Action, ...]] = getattr(args, TYPE_OPTIONS, {})
+    for name, actions in by_type.items():
+        if name == choice.name:
+            continue
+        for action in actions:
+            if getattr(args, action.dest, action.default) != action.default:
+                flag = action.option_strings[0] if action.option_strings else action.dest
+                raise TypeChoiceError(
+                    f"{flag} is an option of --type {name}, and this run's type is "
+                    f"{choice.describe()}."
+                )
+    return {
+        action.dest: getattr(args, action.dest, action.default)
+        for action in by_type.get(choice.name, ())
+    }
 
 
 def run(
@@ -96,11 +152,16 @@ def run(
         out.write(f"The project folder {root} does not exist.")
         return NO_RUN_EXIT_CODE
     project = Project.at(root, args.brief)
-    if not project.brief_path.is_file():
-        out.write(
-            f"There is no brief at {project.brief_path}. Write one (the README shows the "
-            "format), or type `shannon` and describe the piece."
-        )
+    try:  # the type comes first (WT-1)
+        choice = choose_type(REGISTRY, root, getattr(args, "writing_type", None), "--type")
+        options = options_for(args, choice)
+    except TypeChoiceError as problem:
+        out.write(str(problem))
+        return NO_RUN_EXIT_CODE
+    wtype = choice.type
+    problem = wtype.check_inputs(project) if wtype.check_inputs is not None else None
+    if problem is not None:
+        out.write(problem)
         return NO_RUN_EXIT_CODE
 
     session = Session(
@@ -110,13 +171,18 @@ def run(
         assume_yes=args.yes,
         interactive=False,
         review=getattr(args, "review", None),
+        type_choice=choice,
+        type_options=options,
     )
     try:
         settings = refresh_models(session)
         if settings is None:  # the settings do not load; it has said why
             return NO_RUN_EXIT_CODE
         models = session.models
-        out.write(f"Brief: {project.brief_path}")
+        if choice.source is not TypeSource.DEFAULT:
+            out.write(f"Writing type: {choice.describe()}")
+        for line in wtype.input_lines(project) if wtype.input_lines is not None else ():
+            out.write(line)
         out.write(f"Writers: {models.writers_label}. Scoring model: {models.scorer_label}.")
         if settings.writers.secondary is not None or settings.review.enabled or session.review:
             out.write(review_status(settings, session.review))

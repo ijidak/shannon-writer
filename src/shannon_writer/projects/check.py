@@ -14,9 +14,6 @@ from shannon_writer.projects.model import ProjectContent
 DEFAULT_MIN_TRUTHS = 3
 """The specification's n_min (Table 6): the smallest number of truths a persuasive run needs."""
 
-TYPES = ("outlined", "persuasive")
-"""The writing types a project can be checked for."""
-
 
 def check_persuasive(content: ProjectContent, min_truths: int = DEFAULT_MIN_TRUTHS) -> list[str]:
     """The problems that stop a persuasive run: IN-1 to IN-4 and PJ-5 (Table 5)."""
@@ -72,6 +69,9 @@ CHECKS: dict[str, Callable[[ProjectContent, int], list[str]]] = {
     "outlined": check_outlined,
     "persuasive": check_persuasive,
 }
+"""The completeness check of each writing type that has one. The type names themselves come from
+the registry of writing types (``shannon_writer.writing_types.REGISTRY``); a registered type
+with no entry here needs nothing from a project."""
 
 
 def check_complete(
@@ -80,15 +80,13 @@ def check_complete(
     """One line per problem that makes ``content`` incomplete for ``type_name``; empty if complete.
 
     ``min_truths`` is the fewest truths the type needs (the specification's n_min). Raises
-    ``ValueError`` for a type this check does not know.
+    ``UnknownTypeError`` (a ``ValueError``), which lists the types, for a name that is not a
+    registered writing type.
     """
-    try:
-        check = CHECKS[type_name]
-    except KeyError:
-        raise ValueError(
-            f"no completeness check for the type '{type_name}' (known: {', '.join(TYPES)})"
-        ) from None
-    return check(content, min_truths)
+    from shannon_writer.writing_types import REGISTRY
+
+    check = CHECKS.get(REGISTRY.get(type_name).name)
+    return [] if check is None else check(content, min_truths)
 
 
 def _count(n: int, noun: str) -> str:

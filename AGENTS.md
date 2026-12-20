@@ -9,6 +9,10 @@ Shannon Writer is a Python program (`shannon`) that implements the design specif
 - **The specification is the source of truth.** It is `system-design/shannon-ghostwriter-design-spec.pdf`
   (LaTeX source beside it). Codes such as RS-1 or FD-4 are its numbered requirements (Section 2.3).
   A departure from it needs an ADR in `architecture/adrs/`.
+- **The companion specification is the source of truth for projects, writing types and the
+  persuasive flow.** It is `system-design/persuasive-writing/persuasive-writing-flow-design-spec.pdf`
+  (LaTeX source beside it). Codes such as PJ-3, WT-1 or RU-6 are its numbered requirements
+  (Section 2.2). A departure from it needs an ADR too.
 - **This is the author's personal work, with no organization behind it.** The author is Ayo
   Ijidakinro. Never add a company, organization or affiliation to the papers, the licenses,
   `CITATION.cff`, the package metadata or the docs.

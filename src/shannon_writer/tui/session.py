@@ -19,7 +19,7 @@ Two things a handler can do besides writing to the Output:
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
@@ -33,6 +33,7 @@ from shannon_writer.tui.project import Project
 
 if TYPE_CHECKING:
     from shannon_writer.tui.writing import Writing
+    from shannon_writer.writing_types import TypeChoice
 
 NOT_SET = "not set"
 HINT = "Describe what you want written, or type /help"
@@ -111,6 +112,9 @@ class Session:
       real components from the settings; tests pass one built on the fake clients.
     - ``editor``: ``(path) -> bool``, opens a file for the user to edit and says whether it did.
       The default uses ``$VISUAL`` or ``$EDITOR``.
+    - ``type_choice``: the writing type, fixed for the session (``shannon run`` passes the one
+      it chose). None: ``/run`` works it out (``/type``, project.toml, else ``outlined``).
+    - ``type_options``: the options given for that type (``shannon run``'s options of the type).
     """
 
     def __init__(
@@ -127,6 +131,8 @@ class Session:
         components_factory: Callable[[Any, Path], Any] | None = None,
         editor: Callable[[Path], bool] | None = None,
         review: bool | None = None,
+        type_choice: TypeChoice | None = None,
+        type_options: Mapping[str, Any] | None = None,
     ) -> None:
         from shannon_writer.tui.writing import Writing  # it imports this module
 
@@ -143,6 +149,9 @@ class Session:
         self.review = review
         """``True`` or ``False`` overrides ``review.enabled`` (``shannon run --review`` and
         ``--no-review``); ``None`` keeps the setting."""
+        self.type_choice = type_choice
+        """The writing type set for the session (ADR 0021); ``/type NAME`` sets it."""
+        self.type_options: dict[str, Any] = dict(type_options or {})
         self.state = RunState.READY
         self.finished = False
         # Set by cancel(); long-running work checks it and stops. Cleared before each input.
