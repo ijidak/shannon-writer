@@ -7,8 +7,10 @@ The flow is not built yet; this paper is the first step toward it.
 
 **An Adversarial Workflow for Persuasive Writing** by Ayo Ijidakinro (December 20, 2026). 21 pages.
 
-The core claim: the best way to get logical, cohesive writing from a language model is to guide it
-with questions from a simulated reader. A question tells the model what the next paragraph must
+The core claim: a better way to get logical, cohesive writing from a language model is to guide it
+with questions from a simulated reader, not with an outline of topics. Logical means each
+statement is a natural extension of all the statements before it. Cohesive means each segment of
+the article follows logically from the segment before it. A question tells the model what the next paragraph must
 achieve, for whom, and at what point, so the model writes toward something. The paper works the
 claim out for persuasive writing.
 
@@ -19,8 +21,8 @@ paragraph the reader reports the first question that comes to mind, and the writ
 answer it next, bring forward the part that already answers it, record that no truth can answer
 it, or decline it. The writer may claim only what rests on a truth.
 
-The paper defines the method and shows six properties: every paragraph is written for a purpose
-the reader set; the negotiation always ends; the
+The paper defines the method and shows six properties: each paragraph follows logically from the
+one before it; the negotiation always ends; the
 article's expected length is `(n0 + a) / (1 - a)` paragraphs, where `n0` is the size of the
 starting outline and `a` is the chance that a question is accepted; answering the most pressing
 doubt first minimizes the doubt a reader carries; every question was asked in the context the
