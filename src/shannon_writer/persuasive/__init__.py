@@ -4,7 +4,8 @@ simulated Reader model agree on a thesis, then build an article one segment at a
 The design is ``system-design/persuasive-writing/persuasive-writing-flow-design-spec.pdf``.
 ``parameters`` holds the limits of a run (Table 3); ``messages`` the messages between the
 Writer, the Reader and the Controller (Table 9); ``record`` the append-only record of a run
-(Table 10, RC-1 to RC-5), whose entries ``docs/run-record.md`` lists.
+(Table 10, RC-1 to RC-5), whose entries ``docs/run-record.md`` lists; ``state`` the state of a
+run and the rules for changing it (Section 4), which ``docs/persuasive-state.md`` describes.
 """
 
 from shannon_writer.persuasive.messages import (
@@ -46,26 +47,52 @@ from shannon_writer.persuasive.record import (
     RecordWriter,
     read_record,
 )
+from shannon_writer.persuasive.state import (
+    Agreement,
+    Gap,
+    GapSource,
+    OutlineChange,
+    OutlineChangeKind,
+    Phase,
+    Question,
+    Replay,
+    ReplayError,
+    ReplayStep,
+    RulingEffect,
+    RunState,
+    StateError,
+    WrittenSegment,
+    check_invariants,
+    render_article,
+    replay,
+)
 
 __all__ = [
     "CONCLUSION",
     "RECORD_FILE",
     "TITLE",
     "Actor",
+    "Agreement",
     "EditingBrief",
     "EditingKeyPoint",
     "Entry",
     "EntryKind",
+    "Gap",
+    "GapSource",
     "MessageError",
     "NegotiationCase",
     "NegotiationDecision",
     "NewPart",
     "Ordering",
+    "OutlineChange",
+    "OutlineChangeKind",
     "Part",
     "PartOrigin",
     "Pause",
     "PauseChoice",
+    "Phase",
     "Proposal",
+    "Question",
     "ReaderQuestion",
     "ReaderRequest",
     "ReaderRequestKind",
@@ -73,14 +100,24 @@ __all__ = [
     "RecordContents",
     "RecordError",
     "RecordWriter",
+    "Replay",
+    "ReplayError",
+    "ReplayStep",
     "Rewrite",
     "RewriteCause",
     "Ruling",
+    "RulingEffect",
     "RulingKind",
+    "RunState",
     "Segment",
     "Selection",
+    "StateError",
     "TruthText",
     "Verdict",
+    "WrittenSegment",
+    "check_invariants",
     "read_record",
     "reader_answer_from_dict",
+    "render_article",
+    "replay",
 ]
