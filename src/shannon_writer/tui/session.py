@@ -115,6 +115,10 @@ class Session:
     - ``type_choice``: the writing type, fixed for the session (``shannon run`` passes the one
       it chose). None: ``/run`` works it out (``/type``, project.toml, else ``outlined``).
     - ``type_options``: the options given for that type (``shannon run``'s options of the type).
+    - ``read_line``: reads one line the person types outside the screen (``shannon run`` passes
+      the one it reads its answers with). A type whose run asks a question in the middle of its
+      long work, such as the pause of ``shannon run --type persuasive --attended``, reads the
+      answer with it. ``None`` in the harness.
     """
 
     def __init__(
@@ -133,6 +137,7 @@ class Session:
         review: bool | None = None,
         type_choice: TypeChoice | None = None,
         type_options: Mapping[str, Any] | None = None,
+        read_line: Callable[[], str] | None = None,
     ) -> None:
         from shannon_writer.tui.writing import Writing  # it imports this module
 
@@ -152,6 +157,7 @@ class Session:
         self.type_choice = type_choice
         """The writing type set for the session (ADR 0021); ``/type NAME`` sets it."""
         self.type_options: dict[str, Any] = dict(type_options or {})
+        self.read_line = read_line
         self.state = RunState.READY
         self.finished = False
         # Set by cancel(); long-running work checks it and stops. Cleared before each input.

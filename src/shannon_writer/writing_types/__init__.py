@@ -66,7 +66,7 @@ __all__ = [
 
 BUILTIN_TYPES: tuple[str, ...] = (
     "shannon_writer.writing_types.outlined",
-    "shannon_writer.writing_types.persuasive_pending",
+    "shannon_writer.persuasive.run",
 )
 """The modules that define the built-in types, in the order ``shannon types`` lists them."""
 

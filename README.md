@@ -48,8 +48,8 @@ To accomplish this, I do the following:
 ## What Is In This Repo
 
 - [`theory/`](theory/README.md): the paper version of the pleasantness theory, ["An Information-Theoretic Theory of Pleasantness in Art"](theory/information-theoretic-pleasantness.pdf), with its LaTeX source and a script that recomputes its numbers.
-- [`theory/persuasive-writing/`](theory/persuasive-writing/README.md): a second theory paper, ["An Adversarial Workflow for Persuasive Writing"](theory/persuasive-writing/adversarial-persuasive-writing.pdf). It is the theory for a persuasive writing flow that is planned and not built yet: a simulated reader's first question after each paragraph decides what is written next.
-- [`system-design/persuasive-writing/`](system-design/persuasive-writing/README.md): the design specification for that flow, ["The Persuasive Writing Flow: An Adversarial Workflow for the Shannon Ghostwriter"](system-design/persuasive-writing/persuasive-writing-flow-design-spec.pdf). It also specifies projects (a corpus of truths, benefits and reader personas prepared in advance, so that a run needs nobody present) and writing types (the user picks a type, and the type picks the flow). A draft, not built yet.
+- [`theory/persuasive-writing/`](theory/persuasive-writing/README.md): a second theory paper, ["An Adversarial Workflow for Persuasive Writing"](theory/persuasive-writing/adversarial-persuasive-writing.pdf). It is the theory behind the persuasive writing type (see [Persuasive writing](#persuasive-writing)): a simulated reader's first question after each paragraph decides what is written next.
+- [`system-design/persuasive-writing/`](system-design/persuasive-writing/README.md): the design specification for that flow, ["The Persuasive Writing Flow: An Adversarial Workflow for the Shannon Ghostwriter"](system-design/persuasive-writing/persuasive-writing-flow-design-spec.pdf). It also specifies projects (a corpus of truths, benefits and reader personas prepared in advance, so that a run needs nobody present) and writing types (the user picks a type, and the type picks the flow). The `persuasive` type follows it.
 - [`system-design/`](system-design/README.md): the design of the Shannon Ghostwriter as an implementation-independent specification, ["A Harness for LLM-Based Writing"](system-design/shannon-ghostwriter-design-spec.pdf). It applies the theory to a writing harness with a planning mode, an initial draft mode and an editing loop, followed by a final draft.
 
 ## What the program does
@@ -288,7 +288,7 @@ To check that a finished run did what the specification says, type `shannon chec
 
 ## Projects
 
-A project is a corpus prepared in advance, so that a run can finish with nobody present: **truths** (statements you vouch for), **benefits** a reader might want, and **personas**, each a file that describes one kind of reader. It is the project folder you already have, with a few files at the top: `project.toml`, `truths.md`, `benefits.md` and `personas/<id>.md`. The persuasive writing flow, which reads them, is still being built; today the commands below prepare and check the corpus, and nothing calls a model.
+A project is a corpus prepared in advance, so that a run can finish with nobody present: **truths** (statements you vouch for), **benefits** a reader might want, and **personas**, each a file that describes one kind of reader. It is the project folder you already have, with a few files at the top: `project.toml`, `truths.md`, `benefits.md` and `personas/<id>.md`. The persuasive writing type writes from them (next section). The commands below prepare and check the corpus, and none of them calls a model.
 
 ```bash
 shannon project init     # write starter files, each with one commented example
@@ -297,6 +297,28 @@ shannon project show     # the name, version, counts and every item (the same as
 ```
 
 Each takes `--project DIR` to name another folder, and `check` takes `--type` (`persuasive` or `outlined`). A truth looks like `- T1: The kettle boils a litre in under three minutes.`, with an indented `Source:` line if you have one. The format, an example and what makes a project complete are in [`docs/projects.md`](docs/projects.md). A complete, made-up project to look at or copy is [`examples/persuasive-cast-iron`](examples/persuasive-cast-iron/README.md): a seller of cast-iron pans, with 25 truths, 3 benefits and 2 personas.
+
+## Persuasive writing
+
+The `persuasive` writing type writes an article from a project, with nobody present. A Writer model and a simulated Reader model, which plays one of your personas, first agree on a thesis and on the truths that prove it. The Writer then writes one paragraph (a **segment**) at a time; after each, the Reader is shown the article so far and says the first question that comes to mind, and the Writer rules on it: answer it now, answer it later, set it aside, or record it as a **gap** that no truth answers. A conclusion and the Reader's verdict follow, then the same edit loop and final draft as every run, and the Reader's verdict on the final text. The Writer may only claim what your truths say.
+
+The shortest path from a project to an article:
+
+```bash
+cp -r examples/persuasive-cast-iron ~/cast-iron     # or: shannon project init, then fill in the files
+shannon project check --project ~/cast-iron          # exit 0: the project is complete
+shannon run --type persuasive --project ~/cast-iron  # writes the article; asks nothing
+```
+
+(A `project.toml` with `type = "persuasive"`, as the example has, makes `--type persuasive` the default for that folder.) The run prints one line per step: each attempt and round of the negotiation, each question with its ruling, each segment. It writes:
+
+- `final.md` and `report.md` at the top of the project, as every run does;
+- `articles/<run>.md`, a copy of the article that the next run does not replace;
+- `.shannon/runs/<run>/record.jsonl`, every turn of the run, beside the edit loop's own record.
+
+It never changes `project.toml`, `truths.md`, `benefits.md` or `personas/`. The report starts with the outcome and, when they happened, three facts: the pause was reached, gaps were found, or the Reader said no. It then gives the persona, benefit, promise and thesis, the negotiation, every question with its ruling, the gaps, both verdicts, the truths behind each paragraph and any answer the edit moved away from its question.
+
+Options: `--persona ID`, `--benefit ID` and `--truth ID` fix a choice the Writer or a random draw would otherwise make (an identifier that is not in the project is an error, and nothing runs); `--length N` asks for N body paragraphs; `--attended` asks you on standard input, at each pause, whether to continue, wrap up or stop. Without `--attended` the run asks nothing and wraps up at the pause. `--brief` and `--yes` do not apply to this type. The exit code is the same as for any run: 0 Converged or Bounded, 1 Partial, 2 Rejected. A run is Rejected when the project is incomplete, when no agreement is found (try another benefit or add truths), or when it fails before a paragraph is written; [`docs/harness.md`](docs/harness.md#the-outcome-of-a-persuasive-run) has the full table. The models that play the Writer and the Reader are `roles.persuasive_writer` and `roles.reader` ([`docs/settings.md`](docs/settings.md)).
 
 ## Settings
 

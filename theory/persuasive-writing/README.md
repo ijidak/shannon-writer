@@ -1,7 +1,8 @@
 # Theory: persuasive writing
 
 The theory behind the persuasive writing flow, the first writing type planned for Shannon Writer.
-The flow is not built yet; this paper is the first step toward it.
+The flow is built as the writing type `persuasive` (`shannon run --type persuasive`; see the
+README's "Persuasive writing").
 
 ## The paper
 

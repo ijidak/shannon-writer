@@ -378,18 +378,27 @@ def test_a_record_without_a_type_reads_as_outlined():
 # ====================================================================== one list of types
 
 
-def test_persuasive_is_registered_and_says_it_is_not_built_yet(tmp_path, capsys):
+def test_persuasive_is_registered_and_rejects_an_incomplete_project_before_any_request(
+    tmp_path, monkeypatch, capsys
+):
     writer = fakes.piece_writer()
     session = make_session(tmp_path, writer)
     session.handle("/type persuasive")
     session.handle("/run")
-    assert (
-        writes(session)[-1] == "The persuasive writing type is not built yet, so nothing was run."
-    )
+    assert session.wait(20)
+    lines = writes(session)
+    assert any("is not complete for --type persuasive" in line for line in lines)
+    assert "Rejected: no text was produced." in lines
     assert session.writing.exit_code == 2
     assert writer.calls == []
+
+    def build(settings, cache_path, **options):
+        return fakes.components(writer)
+
+    monkeypatch.setattr(assemble, "build_components", build)
     assert main(["run", "--project", str(tmp_path), "--type", "persuasive"]) == 2
-    assert "not built yet" in capsys.readouterr().out
+    assert "truths.md: 0 truths found" in capsys.readouterr().out
+    assert writer.calls == []
 
 
 def test_project_toml_problems_are_worded_as_the_project_loader_words_them(tmp_path):

@@ -143,7 +143,8 @@ project's completeness is checked. A run on an incomplete project writes this en
   "models": {"writer": {"provider": "anthropic", "model": "..."},
              "reader": {"provider": "google", "model": "..."}},
   "attended": false,
-  "fixed": {"benefit": null, "persona": "home-cook", "starting_truth": null, "length": null}
+  "fixed": {"benefit": null, "persona": "home-cook", "starting_truth": null, "length": null},
+  "seed": 2718281828
 }
 ```
 
@@ -157,6 +158,9 @@ project's completeness is checked. A run on an incomplete project writes this en
 - `attended`: whether a human is available to answer the pause (WL-10).
 - `fixed`: the values of IN-4 fixed for the run, by the project's defaults or when it was started
   (a value given at the start wins); `null` where the Writer will choose.
+- `seed`: the seed of the run's random source (a whole number). Every draw of a starting truth
+  (NG-1) comes from `random.Random(seed)`, so a run with the same seed and the same replies draws
+  the same truths. It is drawn when the run does not give one.
 
 ### `selection`
 
@@ -447,8 +451,12 @@ The last entry of every run that ends normally, with its outcome. A run that is 
 | Field | Type | Meaning |
 |---|---|---|
 | `outcome` | `"converged"`, `"bounded"`, `"partial"` or `"rejected"` | The outcome of the base specification |
-| `reason` | text or null | Why a run was Rejected or Partial: `incomplete project`, `no agreement`, `stopped`, `fault`; `null` otherwise |
-| `notes` | list of text | Anything else a reader of the record must know, in plain words |
+| `reason` | text or null | Why a run was Rejected or Partial: `incomplete project`, `no agreement`, `stopped` (a *stop* at the pause, or Ctrl-C), `fault`; `null` otherwise |
+| `notes` | list of text | Anything else a reader of the record must know, in plain words: first the facts of Section 8 that are true (the pause was reached, gaps were found, a verdict was *no*), then the rest, such as why negotiation failed or that one model played both roles |
+
+[`harness.md`](harness.md#the-outcome-of-a-persuasive-run) gives the outcome and the reason for
+each way a run can end. A run on an incomplete project writes `run_start` and then `run_end` and
+nothing between them.
 
 ## The order of a run
 

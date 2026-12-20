@@ -351,7 +351,7 @@ ADR [0013](../architecture/adrs/0013-drafter-stitcher-humanizer.md) records the 
 
 ## The persuasive flow's Reader and Writer
 
-The persuasive writing type (being built; the design is
+The persuasive writing type (the design is
 [`system-design/persuasive-writing/`](../system-design/persuasive-writing/persuasive-writing-flow-design-spec.pdf))
 uses two models: a Writer, which proposes, rules and writes, and a simulated Reader, which plays
 one persona. The code is `shannon_writer/persuasive/reader.py` and
@@ -580,3 +580,47 @@ The code is `shannon_writer/persuasive/ending.py`; ADR
 - **Faults (Table 11).** A Writer that fails at the conclusion, a rewrite or the gaps ends the
   ending `cut_short` (Partial); a Reader that fails at a verdict ends it `verdict_missing` and the
   run goes on. The roles' own `fault` entries are the record; the ending writes none.
+
+### A whole run
+
+`shannon_writer/persuasive/run.py` joins the pieces above into one run (Algorithm 1 of the
+specification) and registers it as the writing type `persuasive`; `shannon run --type
+persuasive` and `/run` in the harness call it ([`harness.md`](harness.md#a-persuasive-run)). From
+Python:
+
+```python
+from shannon_writer.config.settings import load_settings
+from shannon_writer.persuasive.run import RunOptions, run_persuasive
+
+result = run_persuasive(
+    project_folder,
+    load_settings(project_dir=project_folder),
+    options=RunOptions(benefit="B1", length=6),   # leave out to use the project's defaults
+    ask_pause=None,                               # unattended; or a callable x -> "continue" | "wrap up" | "stop"
+    should_cancel=event.is_set,
+    say=print,                                    # one line of progress per step
+    seed=None,                                    # recorded in run_start; drawn when not given
+)
+result.outcome, result.reason, result.exit_code   # Outcome (None: no run was made), run_end's reason, 0/1/2
+result.final_path, result.article_path, result.report_path, result.record_path
+result.report                                     # persuasive-report.json, as a dict
+```
+
+The order is: load the project once (PJ-6); refuse an identifier the project lacks (no run);
+resolve the limits (`PersuasiveParameters.resolve`); create the run folder and build the models
+(`runner.assemble.build_components(..., persuasive=True)`, or `make_components`); write
+`run_start`; check completeness (`projects.check_complete`, PJ-3); then
+`setup_and_negotiate`, `write_draft`, `run_ending`, `hand_over` and `final_verdict`, each as the
+sections above describe, and what follows each way a piece can end; then `run_end`, `final.md`,
+`articles/<run>.md`, `report.md` and `persuasive-report.json`. `combine_outcome` turns how the
+pieces ended into the outcome ([the table](harness.md#the-outcome-of-a-persuasive-run)).
+`persuasive/report.py` builds the report (`build_report`, `render_report`) from the state, the
+record and each piece's result. The progress lines are said as the record is written, from its
+entries, so the pieces need no callback of their own. ADR
+[0030](../architecture/adrs/0030-persuasive-run.md) records the choices.
+
+Tests run whole runs over `examples/persuasive-cast-iron` with both models scripted:
+`tests/persuasive_run_fakes.py` has a Writer that answers each request by its schema and its
+material (so it follows whatever the run draws) and a Reader with a queue of answers per kind of
+request; `tests/test_persuasive_run.py` uses them.
+
