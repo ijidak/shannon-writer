@@ -38,7 +38,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from shannon_writer.config.settings import Settings
+from shannon_writer.config.settings import ONE_MODEL_NOTE, ROLE_FALLBACK_NOTE, Settings
 from shannon_writer.core.brief import Brief
 from shannon_writer.core.controller import Controller, FinalDraft
 from shannon_writer.core.errors import Fault
@@ -84,6 +84,7 @@ from shannon_writer.modes.review import (
 __all__ = [
     "DEFERRED_NOTE",
     "JOBS",
+    "PERSUASIVE_JOBS",
     "SCORING_MAX_TOKENS",
     "Components",
     "DeferredFinal",
@@ -100,6 +101,10 @@ __all__ = [
 JOBS: tuple[str, ...] = ("planner", "drafter", "stitcher", "humanizer")
 """The jobs a writing model does in a run, each on the writer its ``roles`` setting names."""
 
+PERSUASIVE_JOBS: tuple[str, ...] = ("persuasive_writer", "reader")
+"""The two jobs of the persuasive type: the Writer, and the simulated Reader. They are named in
+the usage table only when the run is persuasive (``Components.persuasive``)."""
+
 SCORING_MAX_TOKENS = 4096
 """Output limit of one scoring request: the answer is a few words, but a model that thinks
 before it answers needs the room."""
@@ -111,6 +116,7 @@ REVIEWER_MAX_TOKENS = 8192
 """Output limit of one review request, with room for a model that thinks first."""
 
 SLOT_LABELS = {"primary": "primary writer", "secondary": "secondary writer"}
+_PLAYER_NAMES = {"persuasive_writer": "Writer", "reader": "Reader"}
 SCORER_LABEL = "scoring model"
 
 DEFERRED_NOTE = (
@@ -404,7 +410,13 @@ class Components:
     writers: dict[str, TrackedWriter]
     """The writing models by slot: ``primary`` and, when configured, ``secondary``."""
     roles: dict[str, str]
-    """Which slot does each job of ``JOBS``."""
+    """Which slot does each job of ``JOBS``, and each of ``PERSUASIVE_JOBS``."""
+    persuasive_writer: TrackedWriter
+    """The model that plays the Writer of a persuasive run: the slot ``roles.persuasive_writer``
+    names. The same object as the slot's entry in ``writers``, so its counts are the slot's."""
+    reader: TrackedWriter
+    """The model that plays the simulated Reader of a persuasive run: the slot ``roles.reader``
+    names. When that slot is the second writer and none is configured, the primary writer."""
     scoring: ScoringModel
     planner: ModelPlanner | ReviewingPlanner
     """Re-plans by itself up to ``r_max`` times: for planning before a run."""
@@ -421,6 +433,12 @@ class Components:
     """What the reviewer said, when review is on; ``None`` when it is off (ADR 0017)."""
     review_requested: bool = False
     """Review was asked for, whether or not it could run."""
+    persuasive: bool = False
+    """The run is persuasive: the usage table names the Writer and the Reader as jobs."""
+    persuasive_notes: tuple[str, ...] = ()
+    """What a persuasive run records about who plays the Writer and the Reader: that one model
+    plays both, and why. Empty when two models play them. Kept apart from ``notes`` so that a
+    run that is not persuasive never shows it."""
     _memo: tuple[MemoMeasurer, MemoDrafter] | None = field(default=None, repr=False)
 
     # ------------------------------------------------------------------ building
@@ -436,12 +454,21 @@ class Components:
         prompts_dir: str | Path | None = None,
         notes: Sequence[str] = (),
         review: ReviewSetup | None = None,
+        persuasive: bool = False,
+        persuasive_notes: Sequence[str] = (),
     ) -> Components:
         """Wire the components over the given Writers and scoring model.
 
         ``writers`` maps ``primary`` (required) and ``secondary`` to a Writer. ``roles`` maps
         each job of ``JOBS`` to one of them (default: all ``primary``). ``review`` turns review
         on; it runs only when there is a second writer, and otherwise a note says so.
+
+        ``roles`` may also name ``persuasive_writer`` (default ``primary``) and ``reader``
+        (default ``secondary`` when there is a second writer, else ``primary``). Unlike the
+        other jobs, either of these naming a second writer that is not configured is not an
+        error: the primary writer plays it, and ``persuasive_notes`` says that one model plays
+        both. ``persuasive`` names the two in the usage table. ``persuasive_notes`` are notes
+        already worked out from the settings (``Settings.persuasive_notes``).
         """
         parameters = parameters if parameters is not None else Parameters()
         problems = parameters.problems()
@@ -463,6 +490,34 @@ class Components:
                     f"The {job} is set to the {slot} writer, but no {slot} writer is "
                     "configured. Run `shannon setup`."
                 )
+
+        persuasive_slots = {
+            "persuasive_writer": "primary",
+            "reader": "secondary" if "secondary" in tracked else "primary",
+        }
+        persuasive_slots.update(
+            {job: slot for job, slot in (roles or {}).items() if job in PERSUASIVE_JOBS}
+        )
+        persuasive_note_list = list(persuasive_notes)
+        for job, slot in persuasive_slots.items():
+            if slot not in tracked:
+                # RL-4 asks for two models; it does not stop a run that has only one.
+                if not persuasive_notes:
+                    persuasive_note_list.append(
+                        ROLE_FALLBACK_NOTE.format(
+                            role=job, source="the roles given", player=_PLAYER_NAMES[job]
+                        )
+                    )
+                persuasive_slots[job] = "primary"
+        chosen.update(persuasive_slots)
+        writing, reading = tracked[chosen["persuasive_writer"]], tracked[chosen["reader"]]
+        if not persuasive_note_list and (writing.provider, writing.model) == (
+            reading.provider,
+            reading.model,
+        ):
+            persuasive_note_list.append(
+                ONE_MODEL_NOTE.format(model=writing.model, provider=writing.provider)
+            )
 
         def writer_for(job: str) -> TrackedWriter:
             return tracked[chosen[job]]
@@ -528,6 +583,8 @@ class Components:
             parameters=parameters,
             writers=tracked,
             roles=chosen,
+            persuasive_writer=tracked[chosen["persuasive_writer"]],
+            reader=tracked[chosen["reader"]],
             scoring=scoring,
             planner=planner,
             run_planner=run_planner,
@@ -539,6 +596,8 @@ class Components:
             scoring_writer=scoring_writer,
             review_log=review_log,
             review_requested=review is not None,
+            persuasive=persuasive,
+            persuasive_notes=tuple(persuasive_note_list),
         )
 
     # ------------------------------------------------------------------ running
@@ -595,7 +654,8 @@ class Components:
         """One entry per model: the writing models in slot order, then the scoring model."""
         found = []
         for slot, writer in self.writers.items():
-            jobs = tuple(job for job in (*JOBS, "reviewer") if self.roles.get(job) == slot)
+            named = (*JOBS, "reviewer", *(PERSUASIVE_JOBS if self.persuasive else ()))
+            jobs = tuple(job for job in named if self.roles.get(job) == slot)
             found.append(
                 ModelUsage(
                     SLOT_LABELS.get(slot, slot),
@@ -633,6 +693,14 @@ class Components:
                 counts[f"{entry.key}_cache_hits"] = entry.cache_hits
         return counts
 
+    def persuasive_players(self) -> dict[str, tuple[str, str]]:
+        """Which provider and model plays each role of a persuasive run, for its record (RL-4):
+        ``{"writer": (provider, model), "reader": (provider, model)}``."""
+        return {
+            "writer": (self.persuasive_writer.provider, self.persuasive_writer.model),
+            "reader": (self.reader.provider, self.reader.model),
+        }
+
     def problems(self) -> list[str]:
         """One plain sentence per kind of failure a model had, with what to do next."""
         found: list[str] = []
@@ -664,13 +732,15 @@ def build_components(
     cache_path: str | Path | None,
     *,
     prompts_dir: str | Path | None = None,
+    persuasive: bool = False,
 ) -> Components:
     """Build the components of a run from the settings.
 
     The writing models come from ``writers`` and ``roles``, the scoring model from ``scorer``
     (through ``build_scoring_model``, with its answer cache at ``cache_path``), and the tuning
     values from ``parameters``. Raises :class:`SetupProblem`, worded for a person, when a key is
-    missing or a value is unusable.
+    missing or a value is unusable. ``persuasive=True`` is for a persuasive run: the usage table
+    then names the Writer and the Reader.
     """
     parameters = Parameters.from_dict(dataclasses.asdict(settings.parameters))
     tries = parameters.t_max + 1
@@ -709,7 +779,14 @@ def build_components(
             rounds=settings.review.rounds,
             slot=settings.roles.reviewer,
         )
-    roles = {job: getattr(settings.roles, job) for job in JOBS}
+    roles = {job: getattr(settings.roles, job) for job in (*JOBS, *PERSUASIVE_JOBS)}
     return Components.assemble(
-        writers, scoring, parameters, roles=roles, prompts_dir=prompts_dir, review=review
+        writers,
+        scoring,
+        parameters,
+        roles=roles,
+        prompts_dir=prompts_dir,
+        review=review,
+        persuasive=persuasive,
+        persuasive_notes=settings.persuasive_notes,
     )

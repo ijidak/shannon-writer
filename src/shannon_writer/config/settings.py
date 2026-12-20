@@ -38,6 +38,26 @@ NO_REVIEWER_WARNING = (
 )
 """Said when review is asked for but there is nobody to review with (ADR 0017)."""
 
+ROLE_FALLBACK_NOTE = (
+    "roles.{role} is 'secondary' ({source}), but no second writer is configured, so the primary "
+    "writer plays the {player} instead. One model plays both the Writer and the Reader, as "
+    "separate requests that share no context. Two different models test an article better: add "
+    "a second writer with writers.secondary.provider."
+)
+"""Said when a persuasive role names a second writer that is not configured. It is a note a
+persuasive run records, never a warning of ``load_settings`` (the outlined type does not use
+these roles), and never an error: the run goes on with the primary writer."""
+
+ONE_MODEL_NOTE = (
+    "One model plays both the Writer and the Reader: {model} ({provider}). They are separate "
+    "requests that share no context, but two different models test an article better (RL-4). "
+    "Set roles.reader or roles.persuasive_writer, and writers.secondary, to use two."
+)
+"""Said when the Writer and the Reader of a persuasive run are the same model."""
+
+# The roles of the persuasive type: with no second writer they use the primary one.
+_FALLBACK_PLAYERS = {"persuasive_writer": "Writer", "reader": "Reader"}
+
 
 @dataclass(frozen=True)
 class ModelSetting:
@@ -71,6 +91,8 @@ class Roles:
     stitcher: str
     humanizer: str
     reviewer: str
+    persuasive_writer: str = "primary"
+    reader: str = "secondary"
 
 
 @dataclass(frozen=True)
@@ -78,6 +100,20 @@ class Review:
     enabled: bool
     stages: tuple[str, ...]
     rounds: int
+
+
+@dataclass(frozen=True)
+class Persuasive:
+    """The limits of the persuasive flow (Table 3 of its specification)."""
+
+    max_starts: int
+    max_rounds: int
+    answers_per_question: int
+    pause_every: int
+    max_revisions: int
+    length: int
+    accept_rate: float
+    min_truths: int
 
 
 @dataclass(frozen=True)
@@ -116,9 +152,13 @@ class Settings:
     roles: Roles
     review: Review
     parameters: Parameters
+    persuasive: Persuasive
     paths: SettingsPaths
     sources: Mapping[str, str] = field(repr=False)  # setting name -> where its value came from
     warnings: tuple[str, ...] = ()
+    persuasive_notes: tuple[str, ...] = ()
+    """What a persuasive run should say about who plays the Writer and the Reader. Kept apart
+    from ``warnings`` so that a person who never writes persuasively never sees them."""
     environ: Mapping[str, str] = field(default_factory=dict, repr=False)
 
     def writer_for(self, role: str) -> ModelSetting:
@@ -127,6 +167,15 @@ class Settings:
         writer = getattr(self.writers, which)
         assert writer is not None  # load_settings refuses a role that needs a missing writer
         return writer
+
+    def persuasive_models(self) -> tuple[ModelSetting, ModelSetting]:
+        """The models that play the Writer and the Reader of a persuasive run, in that order."""
+        return self.writer_for("persuasive_writer"), self.writer_for("reader")
+
+    def one_model_plays_both(self) -> bool:
+        """True when the Writer and the Reader of a persuasive run are the same model."""
+        writer, reader = self.persuasive_models()
+        return (writer.provider, writer.model) == (reader.provider, reader.model)
 
     def value(self, name: str) -> Any:
         """The effective value of one setting by its dotted name, such as scorer.model."""
@@ -316,8 +365,19 @@ def _build(layers: list[_Layer], file_paths: SettingsPaths, environ: Mapping[str
         # falls back to the primary writer instead of making every one-writer setup an error.
         roles["reviewer"] = "primary"
         sources["roles.reviewer"] = "primary (no second writer configured)"
+    persuasive_notes: list[str] = []
     for role, which in roles.items():
-        if which == "secondary" and secondary is None:
+        if which == "secondary" and secondary is None and role in _FALLBACK_PLAYERS:
+            # RL-4 only asks for two models, so one writer is no reason to stop: the primary
+            # one plays the role, and a persuasive run says so.
+            persuasive_notes.append(
+                ROLE_FALLBACK_NOTE.format(
+                    role=role, source=sources[f"roles.{role}"], player=_FALLBACK_PLAYERS[role]
+                )
+            )
+            roles[role] = "primary"
+            sources[f"roles.{role}"] = "primary (no second writer configured)"
+        elif which == "secondary" and secondary is None:
             raise _problem(
                 sources[f"roles.{role}"],
                 f"roles.{role}",
@@ -329,6 +389,9 @@ def _build(layers: list[_Layer], file_paths: SettingsPaths, environ: Mapping[str
         enabled=pick("review.enabled", d.DEFAULT_REVIEW_ENABLED),
         stages=pick("review.stages", d.DEFAULT_REVIEW_STAGES),
         rounds=pick("review.rounds", d.DEFAULT_REVIEW_ROUNDS),
+    )
+    persuasive = Persuasive(
+        **{k: pick(f"persuasive.{k}", v) for k, v in d.DEFAULT_PERSUASIVE.items()}
     )
     warnings = []
     if review.enabled and secondary is None:
@@ -363,9 +426,11 @@ def _build(layers: list[_Layer], file_paths: SettingsPaths, environ: Mapping[str
         roles=Roles(**roles),
         review=review,
         parameters=parameters,
+        persuasive=persuasive,
         paths=file_paths,
         sources=sources,
         warnings=tuple(warnings),
+        persuasive_notes=tuple(persuasive_notes),
         environ=dict(environ),
     )
 

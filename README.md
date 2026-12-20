@@ -131,6 +131,8 @@ primary writer    openrouter  anthropic/claude-sonnet-5.5  found in environment 
 scoring model     openrouter  anthropic/claude-haiku-5.5   found in environment variable OPENROUTER_API_KEY  ok       0.52 s
 ```
 
+`shannon doctor` also says which model would play the Writer and which the simulated Reader of the persuasive writing type, and warns if they are the same one.
+
 `shannon doctor --offline` only checks that each key is found and sends nothing. Every setup question also has a flag, so setup can be scripted (`shannon setup --yes` takes the defaults). The flags, the failure messages and the exact order of the questions are in [`docs/setup-and-doctor.md`](docs/setup-and-doctor.md).
 
 Your next step is to describe a piece: type `shannon` in an empty folder and you reach the harness prompt, `>`.
@@ -310,7 +312,7 @@ The settings you are most likely to want:
 | `parameters.k_max` | `SHANNON_PARAM_K_MAX` | The most reshuffles in the edit loop (default 5) |
 | `SHANNON_CONFIG_DIR` | | Use this folder for `config.toml` and `credentials.toml` |
 
-A settings file holds only the name of the environment variable that holds a key, never the key. Keys are looked up in the environment first, then in `credentials.toml` (`chmod 600`; `shannon setup` makes it that way). The full reference, with all 34 settings and their environment variables, the other tuning values of the specification's Table 2, and an example file, is in [`docs/settings.md`](docs/settings.md).
+A settings file holds only the name of the environment variable that holds a key, never the key. Keys are looked up in the environment first, then in `credentials.toml` (`chmod 600`; `shannon setup` makes it that way). The full reference, with all 44 settings and their environment variables, the other tuning values of the specification's Table 2, and an example file, is in [`docs/settings.md`](docs/settings.md).
 
 ## Providers
 

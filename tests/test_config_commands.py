@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from shannon_writer.cli import main
@@ -192,8 +194,9 @@ def test_set_understands_each_kind_of_value(capsys):
     assert run(capsys, "set", "review.stages", "outline,draft")[0] == 0
     code, out, _ = run(capsys, "show")
     assert code == 0
-    assert "parameters.windows         = 3, 9, 20" in out
-    assert "review.stages              = outline, draft" in out
+    # The names are padded to the longest one, so match whatever the padding is.
+    assert re.search(r"parameters\.windows\s+= 3, 9, 20", out)
+    assert re.search(r"review\.stages\s+= outline, draft", out)
 
 
 def test_set_with_project_writes_the_project_file(capsys, tmp_path):

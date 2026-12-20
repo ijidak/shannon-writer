@@ -273,7 +273,7 @@ The layer between the settings and the Controller. It has no screen and never pr
 
 | Module | Holds |
 |---|---|
-| `runner.assemble` | `build_components(settings, cache_path)` returns a `Components`: one Writer per configured writing model, the scoring model (`build_scoring_model`, with its answer cache at `cache_path`), the tuning values from the `parameters` section, and the Planner, Drafter, Measurer and Finalizer built over them, each on the writer its `roles` setting names. `Components.assemble(writers, scoring, parameters)` does the same wiring over given clients, which is how tests pass the fake ones. `Components.controller()` hands them to a `Controller` as ADR 0012 asks (`scoring_retries=0`, a Planner with `r_max = 0`, `outline_check=check_outline`, `usage=`). `TrackedWriter` wraps every Writer to count requests and tokens and remember failures; `explain_failure` and `Components.problems()` turn a failure into one plain sentence with what to do next. `SetupProblem` is raised, worded for a person, when a key is missing. With review on (`ReviewSetup`, from the `review` settings) and a second writer, the Planners, the Drafter and the Finalizer are the reviewing wrappers of `modes.review`, sharing one `Components.review_log`; `save_review(record_dir)` writes it beside the record. With no second writer, a note says the run goes on without review |
+| `runner.assemble` | `build_components(settings, cache_path)` returns a `Components`: one Writer per configured writing model, the scoring model (`build_scoring_model`, with its answer cache at `cache_path`), the tuning values from the `parameters` section, and the Planner, Drafter, Measurer and Finalizer built over them, each on the writer its `roles` setting names. `Components.assemble(writers, scoring, parameters)` does the same wiring over given clients, which is how tests pass the fake ones. `Components.controller()` hands them to a `Controller` as ADR 0012 asks (`scoring_retries=0`, a Planner with `r_max = 0`, `outline_check=check_outline`, `usage=`). `TrackedWriter` wraps every Writer to count requests and tokens and remember failures; `explain_failure` and `Components.problems()` turn a failure into one plain sentence with what to do next. `SetupProblem` is raised, worded for a person, when a key is missing. With review on (`ReviewSetup`, from the `review` settings) and a second writer, the Planners, the Drafter and the Finalizer are the reviewing wrappers of `modes.review`, sharing one `Components.review_log`; `save_review(record_dir)` writes it beside the record. With no second writer, a note says the run goes on without review. `Components.persuasive_writer` and `Components.reader` are the `TrackedWriter`s of the persuasive type's Writer and simulated Reader, taken from `roles.persuasive_writer` and `roles.reader`; with no second writer the primary writer plays a role that names it, and `Components.persuasive_notes` says one model plays both (the usage table names the two jobs only when `persuasive=True`) |
 | `runner.report` | `render_report(result, usage)` writes `report.md` for a person: the outcome and what it means, the final scores, the paragraphs outside the preferred bands, what each pass did, the signal chart, and the requests and tokens of each model. With a `review` log it adds "Review by the second writer": the stages reviewed, by which model, and each critique. `signal_chart` draws the signal of each paragraph before and after as text bars (the specification's Figure 4). `outcome_line` and `exit_code` give the sentence and the `shannon run` exit code of each outcome |
 
 `/edit` and `/final` run the edit loop and the final draft as two steps, although the Controller
@@ -320,7 +320,7 @@ plain text ─► interview (modes.interview) ─► brief.toml
 
 | Module | Holds |
 |---|---|
-| `defaults.py` | Every default: providers, one writing and one scoring model each, key variables, roles, review, Table 2 parameters. The only place that names models |
+| `defaults.py` | Every default: providers, one writing and one scoring model each, key variables, roles (including the persuasive type's Writer and Reader), review, Table 2 parameters, the persuasive limits of Table 3. The only place that names models |
 | `schema.py` | The table of every setting (name, type, bounds, environment variable) and value checking |
 | `paths.py` | Where `config.toml`, `credentials.toml` and `.shannon/config.toml` live |
 | `settings.py` | The typed `Settings` object and `load_settings()`. Precedence: defaults, user file, project file, environment |
@@ -328,6 +328,8 @@ plain text ─► interview (modes.interview) ─► brief.toml
 | `edit.py` | Changes one setting in a TOML file and keeps its comments |
 | `commands.py` | `shannon config path`, `show`, `get`, `set` |
 | `errors.py` | `SettingsError`, the one error, worded for a person |
+
+The limits of the persuasive flow (Table 3 of its specification) are the `persuasive.*` settings. `shannon_writer.persuasive.parameters` holds `PersuasiveParameters`, which takes a value from the run, the project or the settings, nearest first (PJ-5), checks the ranges, and sizes the starting outline (Equation 1).
 
 Other packages get models, keys and tuning values only from `load_settings()`. See ADR 0004.
 

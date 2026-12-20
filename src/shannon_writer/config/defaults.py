@@ -68,8 +68,20 @@ OPENROUTER_SECOND_WRITER_MODELS: tuple[str, ...] = (
 # The edit loop makes hundreds of small scoring requests per piece, so several run at once.
 DEFAULT_SCORER_MAX_CONCURRENCY = 8
 
-# The five jobs a writing model can do, and which of the two configured writers does each.
-ROLE_NAMES: tuple[str, ...] = ("planner", "drafter", "stitcher", "humanizer", "reviewer")
+# The jobs a writing model can do, and which of the two configured writers does each. The first
+# five are the outlined type's. The last two are the persuasive type's: the Writer that writes the
+# article, and the Reader, a simulated person who questions it. The Reader should be a different
+# model from the Writer (RL-4 of the persuasive specification).
+ROLE_NAMES: tuple[str, ...] = (
+    "planner",
+    "drafter",
+    "stitcher",
+    "humanizer",
+    "reviewer",
+    "persuasive_writer",
+    "reader",
+)
+PERSUASIVE_ROLE_NAMES: tuple[str, ...] = ("persuasive_writer", "reader")
 WRITER_NAMES: tuple[str, ...] = ("primary", "secondary")
 DEFAULT_ROLES: dict[str, str] = {
     "planner": "primary",
@@ -77,6 +89,22 @@ DEFAULT_ROLES: dict[str, str] = {
     "stitcher": "primary",
     "humanizer": "primary",
     "reviewer": "secondary",
+    "persuasive_writer": "primary",
+    "reader": "secondary",
+}
+
+# The limits of the persuasive flow: Table 3 of the persuasive specification. The names are the
+# settings'; the symbols are the specification's. Retries of a failed request are the existing
+# ``parameters.t_max`` (T_max).
+DEFAULT_PERSUASIVE: dict[str, Any] = {
+    "max_starts": 3,  # N_s: most attempts at an agreement, each from a different starting truth
+    "max_rounds": 3,  # N_r: most rounds in each negotiation of an attempt
+    "answers_per_question": 1,  # g: most segments that may answer one question
+    "pause_every": 20,  # X_max: accepted questions between pauses
+    "max_revisions": 2,  # N_v: most revision passes after the Reader says no to the draft
+    "length": 8,  # n*: requested length, in body segments
+    "accept_rate": 0.4,  # alpha-hat: share of questions expected to be accepted (sizes the outline)
+    "min_truths": 3,  # n_min: smallest starting outline, and the fewest truths a project may have
 }
 
 # Where a second writer can review the first one's work. The edit loop is not listed: it moves

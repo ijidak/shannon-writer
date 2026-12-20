@@ -44,6 +44,7 @@ max_concurrency = 8
 
 [roles]
 reviewer = "secondary"
+reader = "secondary"         # the persuasive type's simulated Reader; see "The persuasive type" below
 
 [review]
 enabled = true
@@ -81,6 +82,33 @@ Notes:
   `SHANNON_PARAM_WINDOWS=3,9`.
 
 
+## The persuasive type
+
+These settings are for the persuasive writing type (specification: `system-design/persuasive-writing/`). An
+`outlined` run, which is the default, ignores them, and a user who never writes persuasively is never
+warned about them.
+
+- **Limits.** The eight `persuasive.*` settings are Table 3 of the specification. `max_starts` is
+  N_s, `max_rounds` N_r, `answers_per_question` g, `pause_every` X_max, `max_revisions` N_v, `length`
+  n\*, `accept_rate` the share of questions expected to be accepted, and `min_truths` n_min. Each
+  is a whole number of 1 or more, except `accept_rate`, which runs from 0 up to but not including 1.
+  The number of retries of a failed request is the existing `parameters.t_max`.
+- **Three places can set a limit, and the nearest wins** (PJ-5): a value given when the run is started
+  beats the project's default, which beats the settings above. `PersuasiveParameters.resolve(run,
+  project, settings)` in `src/shannon_writer/persuasive/parameters.py` does the choosing.
+- **The starting outline.** `length` and `accept_rate` size it with Equation 1:
+  `min(m, max(min_truths, round(length * (1 - accept_rate) - accept_rate)))`, where `m` is the number
+  of truths in the project. With the defaults, 8 x 0.6 - 0.4 = 4.4, so the outline starts with 4
+  truths. Halves round up.
+- **The two models.** `roles.persuasive_writer` (default `primary`) says which writer plays the Writer
+  and `roles.reader` (default `secondary`) says which plays the simulated Reader. They should be
+  different models. If `roles.reader` or `roles.persuasive_writer` names the secondary writer and none is
+  configured, the primary writer plays the role instead of the run failing, and a note says that
+  one model plays both roles, as separate requests that share no context. `shannon config show`
+  then lists the role as `primary (no second writer configured)`. `shannon doctor` says which model
+  plays each role and warns when it is the same one. A persuasive run records the note and which
+  provider and model played each role.
+
 ## Every setting
 
 | Setting | Environment variable | Default | Meaning |
@@ -100,6 +128,8 @@ Notes:
 | `roles.stitcher` | `SHANNON_ROLE_STITCHER` | primary | Which writer acts as the stitcher: primary or secondary. |
 | `roles.humanizer` | `SHANNON_ROLE_HUMANIZER` | primary | Which writer acts as the humanizer: primary or secondary. |
 | `roles.reviewer` | `SHANNON_ROLE_REVIEWER` | secondary | Which writer acts as the reviewer: primary or secondary. |
+| `roles.persuasive_writer` | `SHANNON_ROLE_PERSUASIVE_WRITER` | primary | Which writer plays the Writer of the persuasive type, which writes the article: primary or secondary. |
+| `roles.reader` | `SHANNON_ROLE_READER` | secondary | Which writer plays the Reader of the persuasive type, a simulated person who questions the article: primary or secondary. It should not be the model that plays the Writer. With no second writer configured, the primary writer plays both, and a note says so. |
 | `review.enabled` | `SHANNON_REVIEW_ENABLED` | false | Whether the reviewer checks the other writer's work. Needs writers.secondary. |
 | `review.stages` | `SHANNON_REVIEW_STAGES` | outline, draft | Where review happens: any of outline, draft, final. At outline and draft the first writer revises after the critique; at final the notes only go into the report. |
 | `review.rounds` | `SHANNON_REVIEW_ROUNDS` | 1 | Most review rounds per stage. |
@@ -119,6 +149,14 @@ Notes:
 | `parameters.r_exact` | `SHANNON_PARAM_R_EXACT` | 8 | Largest section for which the best order is required (r_exact). |
 | `parameters.eps_r` | `SHANNON_PARAM_EPS_R` | 0.3 | Reorder margin: a section is reordered only if its total disjointedness falls by more than this (epsilon_R; not in the specification's Table 2, see [ADR 0019](../architecture/adrs/0019-markdown-emphasis-and-reorder-margin.md)). 0 reorders on any fall, as the specification says. |
 | `parameters.eps_f` | `SHANNON_PARAM_EPS_F` | 0.05 | Tolerance of the final check (epsilon_F). |
+| `persuasive.max_starts` | `SHANNON_PERSUASIVE_MAX_STARTS` | 3 | Most attempts at an agreement on a thesis, each from a different starting truth (N_s). |
+| `persuasive.max_rounds` | `SHANNON_PERSUASIVE_MAX_ROUNDS` | 3 | Most rounds in each negotiation of an attempt (N_r). |
+| `persuasive.answers_per_question` | `SHANNON_PERSUASIVE_ANSWERS_PER_QUESTION` | 1 | Most segments that may answer one question of the Reader (g). |
+| `persuasive.pause_every` | `SHANNON_PERSUASIVE_PAUSE_EVERY` | 20 | Number of accepted questions between pauses (X_max). |
+| `persuasive.max_revisions` | `SHANNON_PERSUASIVE_MAX_REVISIONS` | 2 | Most revision passes after the Reader says no to the draft (N_v). |
+| `persuasive.length` | `SHANNON_PERSUASIVE_LENGTH` | 8 | Requested length of the article, in body segments (n*). A segment is one paragraph with its heading, if it has one. |
+| `persuasive.accept_rate` | `SHANNON_PERSUASIVE_ACCEPT_RATE` | 0.4 | Share of the Reader's questions expected to be accepted, from 0 up to but not including 1. Used only to size the starting outline (alpha-hat). |
+| `persuasive.min_truths` | `SHANNON_PERSUASIVE_MIN_TRUTHS` | 3 | Smallest starting outline, and the fewest truths a project may have (n_min). |
 
 ## API keys
 
@@ -162,6 +200,8 @@ from shannon_writer.config.settings import load_settings
 
 settings = load_settings()                   # raises SettingsError with a plain message
 settings.writer_for("drafter")               # ModelSetting(provider, model, key_env)
+settings.persuasive_models()                 # (Writer's ModelSetting, Reader's ModelSetting)
+settings.persuasive.max_starts               # 3
 settings.scorer.max_concurrency              # 8
 key = settings.key_for(settings.scorer)      # KeyLookup: .found, .where, .value (hidden from repr)
 ```

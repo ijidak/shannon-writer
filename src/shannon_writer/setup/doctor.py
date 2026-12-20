@@ -92,6 +92,29 @@ def check_settings(
     return reports
 
 
+def persuasive_lines(settings: Settings) -> list[str]:
+    """Which model plays the Writer and which the Reader of the persuasive type, and a warning
+    when it is the same model (RL-4). Nothing here sends a request."""
+    writer, reader = settings.persuasive_models()
+    lines = [
+        "",
+        "Persuasive type:",
+        f"  Writer  (roles.persuasive_writer = {settings.roles.persuasive_writer}): "
+        f"{writer.model} ({writer.provider})",
+        f"  Reader  (roles.reader = {settings.roles.reader}): {reader.model} ({reader.provider})",
+    ]
+    if settings.one_model_plays_both():
+        lines.append(
+            "Warning: the same model plays both the Writer and the Reader. They are separate "
+            "requests that share no context, but two different models test an article better."
+        )
+        for note in settings.persuasive_notes:
+            lines.append(f"  {note}")
+        if settings.writers.secondary is None:
+            lines.append("  To use two, set writers.secondary.provider (or run 'shannon setup').")
+    return lines
+
+
 def _key_text(report: SlotReport) -> str:
     return f"found in {report.key_where}" if report.key_where else f"NOT FOUND ({report.key_env})"
 
@@ -166,5 +189,7 @@ def run_doctor(
         err(f"shannon doctor: {problem}")
         return 1
     for text in format_reports(reports):
+        out(text)
+    for text in persuasive_lines(settings):
         out(text)
     return 0 if all(r.ok for r in reports) else 1
