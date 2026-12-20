@@ -33,6 +33,13 @@ scores that justified it, and replaying the operations in order on the input giv
 Numbers are compared with a tolerance of ``TOLERANCE``, so that two costs or signals that are
 equal on paper but differ in the last bit of a float count as a tie (ADR 0008).
 
+A structure may have a paragraph fixed in last place (``Paragraph.fixed``, ADR 0023). Step 1
+then orders the other paragraphs of its section before it, counting the link from the last of
+them to it as it counts the link to a next anchor. Step 2 treats it like any other paragraph.
+Steps 3 and 4 count its signal in the median, never divide it, and never join it to a
+neighbour. The mark is read from the structure, so the four arguments of ``reshuffle`` are
+still all a replay needs. With no paragraph fixed, nothing here differs.
+
 Use ``reshuffle`` for the interface's ``(structure, operations)`` pair, ``reshuffle_in_detail``
 for the notes and thresholds as well, or ``DefaultRestructurer`` where an object that satisfies
 the ``Restructurer`` protocol is wanted.
@@ -332,10 +339,15 @@ class _Pass:
     def reorder(self) -> None:
         anchors = self.work.anchors
         for section, anchor in enumerate(anchors):
-            body = [p.id for p in self.work.section_body(section)]
+            paragraphs = self.work.section_body(section)
+            body = [p.id for p in paragraphs if not p.fixed]
             if len(body) < 2:
                 continue
             following = anchors[section + 1].id if section + 1 < len(anchors) else None
+            if paragraphs[-1].fixed:
+                # The fixed paragraph ends the work, so no anchor follows; the others are
+                # ordered before it and the link into it counts (ADR 0023).
+                following = paragraphs[-1].id
             start = [self.table.link(anchor.id, b) for b in body]
             links = [[0.0 if a == b else self.table.link(a, b) for b in body] for a in body]
             end = [0.0 if following is None else self.table.link(b, following) for b in body]
@@ -415,6 +427,12 @@ class _Pass:
             total = signal(utilities)
             if not total > high + TOLERANCE:
                 continue
+            if paragraph.fixed:
+                self.notes.append(
+                    f"Paragraph {paragraph.id} is above the split threshold ({total:g} > "
+                    f"{high:g}) but is fixed in last place and is never divided (ADR 0023)."
+                )
+                continue
             if len(sentences) < 2:
                 self.notes.append(
                     f"Paragraph {paragraph.id} is above the split threshold ({total:g} > "
@@ -453,13 +471,19 @@ class _Pass:
             own = signals[paragraph_id]
             paragraphs = self.work.paragraphs
             index = next(i for i, p in enumerate(paragraphs) if p.id == paragraph_id)
+            if paragraphs[index].fixed:
+                self.notes.append(
+                    f"Paragraph {paragraph_id} stays below the merge threshold ({own:g} < "
+                    f"{low:g}): it is fixed in last place and is never merged (ADR 0023)."
+                )
+                continue
             section = paragraphs[index].section
             candidates: list[tuple[str, str, str]] = []  # (neighbour, first, second)
             for neighbour_index in (index - 1, index + 1):
                 if not 0 <= neighbour_index < len(paragraphs):
                     continue
                 neighbour = paragraphs[neighbour_index]
-                if not neighbour.is_body or neighbour.section != section:
+                if not neighbour.is_body or neighbour.section != section or neighbour.fixed:
                     continue
                 if neighbour.id in merged:
                     continue

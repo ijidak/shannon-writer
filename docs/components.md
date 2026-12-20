@@ -26,6 +26,8 @@ print(result.notes, result.signal_band)
 
 `tests/test_core_restructurer.py` runs it on the specification's worked example (Section 9.2). ADR 0008 records the choices the specification left open.
 
+A structure can have its last paragraph fixed in place: `structure.with_last_paragraph_fixed()`. The Restructurer then orders the other paragraphs of that section before it, never divides it and never merges it with a neighbour, but still removes noise sentences from it. The mark is part of the structure, so the call above does not change. Nothing fixes a paragraph in a run today; it is for the persuasive writing flow, whose draft ends with a conclusion ([ADR 0023](../architecture/adrs/0023-fixed-last-paragraph-and-no-headings.md)).
+
 ## The Controller, from Python
 
 The Controller runs one piece from brief to final text: plan, draft, then measure and reshuffle until the work is stable, then the final draft. The harness and `shannon run` build the real components from the settings (`shannon_writer.runner.build_components`) and hand them to it; you can also use it as a library class with components of your own. It calls no model itself. You give it the components, and it decides what to call next, checks every answer, stops when the specification says to, and writes down everything that happened.
@@ -51,6 +53,7 @@ result = controller.run(
     progress=lambda event: print(event.message),   # state changes, one line per pass, the outcome
     should_cancel=cancel_event.is_set,              # asked between steps
     # plan=approved_plan, draft=text  to start from a plan or a draft made beforehand
+    # fix_last_paragraph=True         to keep the draft's last paragraph last (ADR 0023)
 )
 print(result.outcome)   # converged, bounded, partial or rejected
 print(result.text)      # the final text; None when rejected
@@ -71,6 +74,8 @@ What the four outcomes mean:
 A key point that is still missing after `r_max` redrafts (or whose redraft gave no text) does not stop the editing. The run is marked to end as Partial, and the loop carries on to the stability test and the reshuffle as if nothing were missing, so the text delivered is still pruned and put in order. The loop then stops for any of its usual reasons (`RunResult.stop` is `stable`, `k_max` and so on), the outcome stays Partial, and the report gives both notes: the key points left out, then why the loop stopped. `run.json` lists each such pass under `carried_on`. ADR [0016](../architecture/adrs/0016-key-point-coverage.md) records why: the first real run spent both redrafts on one key point and then stopped with eight noise sentences still in the text.
 
 The record folder holds only JSON: `run.json` (the journal of the run), `brief.json`, `parameters.json`, `outline.json`, `passes/pass-001.json` and so on (one per measurement: the structure before, every score and statistic, the pair table, the operations applied), `final.json` (the final text and its measurement) and `report.json`. The same components giving the same answers write the same bytes. A cancelled run leaves a complete record and, if anything was measured, the edited text as it stood.
+
+With `fix_last_paragraph=True` the last paragraph of the draft stays the last paragraph of the work: the edit loop never moves it, divides it or merges it, though it may remove noise sentences from it, and a redraft for its section goes in before it. `run.json` names the paragraph under `fixed_paragraph`, and `shannon check` adds a check that it stayed last. The draft may have no heading at all: it is then one section under the title. Left out, the option changes nothing, and the record is the same byte for byte. `tests/test_fixed_last_paragraph.py` covers both ([ADR 0023](../architecture/adrs/0023-fixed-last-paragraph-and-no-headings.md)).
 
 `tests/test_core_controller.py` runs the specification's worked example to Converged after one reshuffle, and reaches each outcome and each fault of the specification's Table 5 with the scripted components in `tests/controller_fakes.py`. ADR 0012 records the choices the specification left open.
 

@@ -54,6 +54,12 @@ Replay (GL-2): for a pass with a pair table, ``reshuffle(record.structure, recor
 record.pair_table, parameters)`` gives a structure equal, once ``without_scores()`` is applied to
 both, to the next pass's structure, unless the journal lists a redraft after that pass, in which
 case the redraft's paragraphs come after it.
+
+A run may be told to keep the last paragraph of the draft in last place:
+``controller.run(..., fix_last_paragraph=True)`` (ADR 0023). The paragraph is then marked
+``fixed`` in every structure of the run, the Restructurer leaves it where it is, a redraft for
+its section goes in before it, and ``run.json`` names it under ``fixed_paragraph``. A run that
+is not told so writes the record it always wrote: no such key, and no mark.
 """
 
 from __future__ import annotations
@@ -401,6 +407,7 @@ class Controller:
         *,
         plan: Plan | None = None,
         draft: str | None = None,
+        fix_last_paragraph: bool = False,
         progress: Callable[[Progress], None] | None = None,
         should_cancel: Callable[[], bool] | None = None,
     ) -> RunResult:
@@ -414,13 +421,21 @@ class Controller:
         is Partial with the edited structure as it stood (rendered by the Segmenter), or Rejected
         if nothing had been measured yet.
 
+        ``fix_last_paragraph`` keeps the last paragraph of the draft (a conclusion, say) the last
+        paragraph of the work through the whole edit loop: it is never moved, divided or merged,
+        though noise sentences may still be removed from it (ADR 0023). ``run.json`` then names
+        it under ``fixed_paragraph``. A draft that ends with a heading has no such paragraph;
+        that is a fault, fed back to the Drafter like a heading fault. Left false, the run and
+        its record are what they have always been.
+
         Raises ``FileExistsError`` if ``record_dir`` already holds a run. An exception that is
         not a ``Fault`` passes through, after ``run.json`` is marked failed.
         """
         folder = Path(record_dir)
         if (folder / RUN_FILE).exists():
             raise FileExistsError(f"{folder} already holds the record of a run")
-        return _Run(self, brief, folder, plan, draft, progress, should_cancel).execute()
+        run = _Run(self, brief, folder, plan, draft, progress, should_cancel, fix_last_paragraph)
+        return run.execute()
 
 
 def run(
@@ -439,6 +454,7 @@ def run(
     usage: Callable[[], Any] | None = None,
     plan: Plan | None = None,
     draft: str | None = None,
+    fix_last_paragraph: bool = False,
     progress: Callable[[Progress], None] | None = None,
     should_cancel: Callable[[], bool] | None = None,
 ) -> RunResult:
@@ -456,7 +472,13 @@ def run(
         usage=usage,
     )
     return controller.run(
-        brief, record_dir, plan=plan, draft=draft, progress=progress, should_cancel=should_cancel
+        brief,
+        record_dir,
+        plan=plan,
+        draft=draft,
+        fix_last_paragraph=fix_last_paragraph,
+        progress=progress,
+        should_cancel=should_cancel,
     )
 
 
@@ -515,6 +537,7 @@ class _Run:
         draft: str | None,
         progress: Callable[[Progress], None] | None,
         should_cancel: Callable[[], bool] | None,
+        fix_last_paragraph: bool = False,
     ) -> None:
         self.c = controller
         self.p = controller.parameters
@@ -525,6 +548,7 @@ class _Run:
         self.given_draft = draft
         self.progress = progress
         self.should_cancel = should_cancel
+        self.fix_last_paragraph = fix_last_paragraph
 
         self.state = State.PLANNING
         self.passes: list[PassRecord] = []
@@ -700,6 +724,8 @@ class _Run:
                 faults = tuple(structure.check_invariants(self.outline))
                 if not faults and not structure.body_paragraphs:
                     faults = ("the draft has a title and headings but no body text",)
+                if not faults and self.fix_last_paragraph:
+                    structure, faults = self._fix_last_paragraph(structure)
             except HeadingFault as fault:
                 faults = _lines(fault.faults, fault)
             self._log_draft(attempt, source, feedback, text, faults)
@@ -716,6 +742,18 @@ class _Run:
             self._note(f"The draft has {len(faults)} heading fault(s); drafting again.")
             feedback, text = faults, None
         raise AssertionError("unreachable")  # pragma: no cover
+
+    def _fix_last_paragraph(self, structure: Structure) -> tuple[Structure, tuple[str, ...]]:
+        """Mark the draft's last paragraph as fixed in last place and name it in the journal
+        (ADR 0023). A draft that ends with a heading has no such paragraph: that is a fault."""
+        if not structure.paragraphs[-1].is_body:
+            return structure, (
+                "the draft ends with a heading; its last paragraph must be body text, because "
+                "that paragraph is kept in last place",
+            )
+        fixed = structure.with_last_paragraph_fixed()
+        self.journal["fixed_paragraph"] = fixed.paragraphs[-1].id
+        return fixed, ()
 
     def _log_draft(
         self,
@@ -1052,8 +1090,9 @@ class _Run:
     ) -> tuple[Structure, list[str], bool]:
         """Have the missing key points written and put each new paragraph in its section.
 
-        Returns the structure with the new paragraphs at the end of their sections, one note per
-        section, and whether anything was added. A section whose redraft fails is left as it was.
+        Returns the structure with the new paragraphs at the end of their sections (before a
+        paragraph fixed in last place), one note per section, and whether anything was added. A
+        section whose redraft fails is left as it was.
         """
         assert self.outline is not None
         outline = self.outline
@@ -1094,7 +1133,8 @@ class _Run:
                 entry["fault"] = str(fault)
                 notes.append(f"the redraft of {names} for section {section} failed: {fault}")
                 continue
-            after = [p for p in work.paragraphs if p.section == section][-1].id
+            # The end of the section, but before a paragraph fixed in last place (ADR 0023).
+            after = [p for p in work.paragraphs if p.section == section and not p.fixed][-1].id
             for texts in paragraphs:
                 paragraph_count += 1
                 paragraph_id = self._fresh(
@@ -1117,10 +1157,10 @@ class _Run:
                 )
                 after = paragraph_id
             added = True
-            notes.append(
-                f"{len(paragraphs)} new paragraph(s) for {names} added to the end of "
-                f"section {section}"
-            )
+            where = f"the end of section {section}"
+            if any(p.fixed and p.section == section for p in work.paragraphs):
+                where = f"section {section}, before the paragraph fixed in last place"
+            notes.append(f"{len(paragraphs)} new paragraph(s) for {names} added to {where}")
         self._write_journal()
         return work, notes, added
 
@@ -1407,6 +1447,12 @@ class RunRecord:
     @property
     def final_text(self) -> str | None:
         return None if self.final is None else self.final["text"]
+
+    @property
+    def fixed_paragraph(self) -> str | None:
+        """The identifier of the paragraph the run kept in last place (ADR 0023), or ``None``
+        for a run that fixed nothing."""
+        return self.journal.get("fixed_paragraph")
 
     @property
     def final_measurement(self) -> Measurement | None:

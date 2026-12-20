@@ -18,6 +18,11 @@ clears it on every paragraph except the title, whose disjointedness is always 1.
 Identifiers are stable. A sentence keeps its identifier for the whole run. A paragraph keeps
 its identifier while it is moved or loses a sentence. Dividing paragraph ``p4`` gives ``p4.1``
 and ``p4.2``; joining ``p3`` and ``p4`` gives ``p3+p4``.
+
+A paragraph may be *fixed*: marked to stay the last paragraph of the work (ADR 0023). A fixed
+paragraph is never moved, divided or joined, and nothing is ever put after it; it can still lose
+a sentence. No structure has one unless ``with_last_paragraph_fixed`` was called, and a structure
+with none is, in every method and in its JSON, exactly what it was before the mark existed.
 """
 
 from __future__ import annotations
@@ -197,7 +202,9 @@ class Paragraph(JsonRecord):
     paragraphs of the opening, ``j`` for the j-th heading and the body paragraphs under it.
     ``start`` is the index of the paragraph's first sentence in ``Structure.sentences`` and
     ``stop`` is one past its last. ``disjointedness`` is the paragraph's score after the
-    paragraph before it, between 0 and 1, or ``None`` until measured.
+    paragraph before it, between 0 and 1, or ``None`` until measured. ``fixed`` marks the one
+    body paragraph that must stay the last paragraph of the work (ADR 0023); it is written to
+    JSON only when it is true.
     """
 
     id: str
@@ -206,6 +213,7 @@ class Paragraph(JsonRecord):
     start: int
     stop: int
     disjointedness: float | None = None
+    fixed: bool = False
 
     @property
     def slice(self) -> slice:
@@ -227,7 +235,7 @@ class Paragraph(JsonRecord):
         return self.kind is ParagraphKind.BODY
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        data: dict[str, Any] = {
             "id": self.id,
             "kind": self.kind.value,
             "section": self.section,
@@ -235,6 +243,9 @@ class Paragraph(JsonRecord):
             "stop": self.stop,
             "disjointedness": self.disjointedness,
         }
+        if self.fixed:  # absent otherwise, so a record that fixes nothing is unchanged
+            data["fixed"] = True
+        return data
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> Self:
@@ -245,6 +256,7 @@ class Paragraph(JsonRecord):
             start=data["start"],
             stop=data["stop"],
             disjointedness=data.get("disjointedness"),
+            fixed=bool(data.get("fixed", False)),
         )
 
 
@@ -265,9 +277,9 @@ _Block = tuple[Paragraph, tuple[Sentence, ...]]
 class Structure(JsonRecord):
     """The work under edit: its sentences in reading order, and its paragraphs in reading order.
 
-    ``==`` compares everything, scores included. To ask whether two structures are the same
-    arrangement of the same sentences, whatever their scores, use ``same_as`` or compare
-    ``stable_hash()``; that is the test the edit loop uses (LP-3).
+    ``==`` compares everything, scores and the fixed mark included. To ask whether two
+    structures are the same arrangement of the same sentences, whatever their scores, use
+    ``same_as`` or compare ``stable_hash()``; that is the test the edit loop uses (LP-3).
     """
 
     sentences: tuple[Sentence, ...]
@@ -357,6 +369,28 @@ class Structure(JsonRecord):
         return tuple(p for p in self.paragraphs if p.is_body and p.section == section)
 
     @property
+    def fixed_paragraph(self) -> Paragraph | None:
+        """The paragraph fixed in last place (ADR 0023), or ``None`` when nothing is fixed."""
+        return next((p for p in self.paragraphs if p.fixed), None)
+
+    def with_last_paragraph_fixed(self) -> Self:
+        """Return a copy whose last paragraph is fixed: it stays the last paragraph of the work.
+
+        The four operations then refuse to move it, divide it or join it, and refuse to put
+        another paragraph after it; removing a sentence from it is still allowed (ADR 0023).
+        Raises ``StructureError`` if the last paragraph is a title or a heading, or if a
+        paragraph is already fixed.
+        """
+        if self.fixed_paragraph is not None:
+            raise StructureError(f"paragraph {self.fixed_paragraph.id} is already fixed")
+        if not self.paragraphs or not self.paragraphs[-1].is_body:
+            raise StructureError(
+                "the work does not end with a body paragraph, so there is none to fix in last place"
+            )
+        last = replace(self.paragraphs[-1], fixed=True)
+        return replace(self, paragraphs=(*self.paragraphs[:-1], last))
+
+    @property
     def is_measured(self) -> bool:
         """Every sentence has a utility score and every paragraph has a disjointedness."""
         return all(s.score is not None for s in self.sentences) and all(
@@ -413,11 +447,12 @@ class Structure(JsonRecord):
         ``position`` is the place the paragraph ends up in, counted from 0 among the body
         paragraphs of its section. To put a section in the order ``ids``, call
         ``move_paragraph(pid, i)`` for each ``i, pid`` of ``enumerate(ids)``. Returns this same
-        structure if the paragraph is already there.
+        structure if the paragraph is already there. A fixed paragraph is never moved, and no
+        paragraph is moved to the place after it.
         """
         blocks = self._blocks()
         index = self._index_of(blocks, paragraph_id)
-        paragraph = self._require_body(blocks[index][0], "moved")
+        paragraph = self._require_free(self._require_body(blocks[index][0], "moved"), "moved")
         siblings = [
             i for i, (p, _) in enumerate(blocks) if p.is_body and p.section == paragraph.section
         ]
@@ -429,6 +464,11 @@ class Structure(JsonRecord):
                 f"which has {len(siblings)} body paragraph(s)"
             )
         target = siblings[0] + position
+        if blocks[target][0].fixed:
+            raise StructureError(
+                f"position {position} is the place of paragraph {blocks[target][0].id}, "
+                "which is fixed in last place"
+            )
         if target == index:
             return self
         block = blocks.pop(index)
@@ -458,7 +498,7 @@ class Structure(JsonRecord):
         blocks = self._blocks()
         index = self._index_of(blocks, paragraph_id)
         paragraph, sentences = blocks[index]
-        self._require_body(paragraph, "divided")
+        self._require_free(self._require_body(paragraph, "divided"), "divided")
         ids = [s.id for s in sentences]
         if after not in ids:
             raise StructureError(f"sentence {after} is not in paragraph {paragraph_id}")
@@ -485,12 +525,12 @@ class Structure(JsonRecord):
         blocks = self._blocks()
         index = self._index_of(blocks, first_id)
         first, first_sentences = blocks[index]
-        self._require_body(first, "merged")
+        self._require_free(self._require_body(first, "merged"), "merged")
         if index + 1 == len(blocks) or blocks[index + 1][0].id != second_id:
             self._index_of(blocks, second_id)  # raises if there is no such paragraph
             raise StructureError(f"paragraph {second_id} does not directly follow {first_id}")
         second, second_sentences = blocks[index + 1]
-        self._require_body(second, "merged")
+        self._require_free(self._require_body(second, "merged"), "merged")
         if first.section != second.section:
             raise StructureError(f"paragraphs {first_id} and {second_id} are in different sections")
         new_id = merged_id(first_id, second_id)
@@ -509,12 +549,17 @@ class Structure(JsonRecord):
         This is not one of the four reshuffle operations. It is how redrafted text enters the
         work (Table 5: "redraft that key point and insert it in its section"). The caller
         supplies the identifiers, which must be new to the whole run, not only to this
-        structure, because sentences that were removed earlier keep their identifiers.
+        structure, because sentences that were removed earlier keep their identifiers. Nothing
+        can be inserted after a fixed paragraph.
         """
         if not sentences:
             raise StructureError("a new paragraph needs at least one sentence")
         blocks = self._blocks()
         index = self._index_of(blocks, after)
+        if blocks[index][0].fixed:
+            raise StructureError(
+                f"paragraph {after} is fixed in last place; nothing can be inserted after it"
+            )
         self._require_new(paragraph_id)
         new_ids = [s.id for s in sentences]
         taken = {s.id for s in self.sentences}
@@ -536,10 +581,13 @@ class Structure(JsonRecord):
         from the anchors. Give the ``outline`` to check that the headings are the outline's, in
         order (Invariant 3). Give ``original``, the structure as it was first segmented (or as
         it was after the latest redraft), to check that every sentence is still in the section
-        it was drafted in (Invariant 4) and still has its first text (Invariant 5).
+        it was drafted in (Invariant 4) and still has its first text (Invariant 5). If a
+        paragraph is fixed, it must be the only one, a body paragraph, and the last paragraph
+        (ADR 0023).
         """
         found: list[str] = []
         found += self._duplicate_ids()
+        found += self._fixed_faults()
 
         # Invariant 1: the slices are non-empty, in order, and cover every sentence once.
         position = 0
@@ -626,6 +674,29 @@ class Structure(JsonRecord):
                         )
         return found
 
+    def _fixed_faults(self) -> list[str]:
+        """What is wrong with the fixed mark; empty when nothing is fixed (ADR 0023)."""
+        fixed = [p for p in self.paragraphs if p.fixed]
+        if not fixed:
+            return []
+        found: list[str] = []
+        if len(fixed) > 1:
+            found.append(
+                "Fixed paragraph: more than one paragraph is fixed: "
+                + ", ".join(p.id for p in fixed)
+            )
+        for paragraph in fixed:
+            if not paragraph.is_body:
+                found.append(
+                    f"Fixed paragraph: {paragraph.id} is a {paragraph.kind}, not a body paragraph"
+                )
+        if not self.paragraphs[-1].fixed:
+            found.append(
+                f"Fixed paragraph: {fixed[-1].id} is fixed in last place, but the last "
+                f"paragraph is {self.paragraphs[-1].id}"
+            )
+        return found
+
     def _duplicate_ids(self) -> list[str]:
         found: list[str] = []
         for what, ids in (
@@ -653,7 +724,8 @@ class Structure(JsonRecord):
         of the same kind, in the same section, holding the same sentences (identifier and text)
         in the same order. Scores are ignored, because a second measurement of an unchanged
         work may score it differently. Paragraph identifiers are ignored, because dividing a
-        paragraph and joining the parts again gives the same work under a new identifier.
+        paragraph and joining the parts again gives the same work under a new identifier. The
+        fixed mark is ignored: it says how the work may be edited, not what the work is.
         """
         return self._arrangement() == other._arrangement()
 
@@ -721,6 +793,14 @@ class Structure(JsonRecord):
             raise StructureError(
                 f"paragraph {paragraph.id} is a {paragraph.kind}; "
                 f"titles and headings are never {verb} (RS-5)"
+            )
+        return paragraph
+
+    @staticmethod
+    def _require_free(paragraph: Paragraph, verb: str) -> Paragraph:
+        if paragraph.fixed:
+            raise StructureError(
+                f"paragraph {paragraph.id} is fixed in last place and is never {verb} (ADR 0023)"
             )
         return paragraph
 

@@ -37,9 +37,17 @@ The exit code is 0 when no check failed, 1 when one did, and 2 when there was no
 | FD-1 to FD-4 | The final text has the edited structure's paragraphs in order, with its title and headings, and its measurement is within `eps_F` or the report notes the fallback |
 | GL-4, FD-5 | The run ended with one of the four outcomes, and the report holds every pass and the final structure |
 
+A run that kept its last paragraph in last place gets a thirteenth check. No run does that today; it is for the persuasive writing flow, whose draft ends with a conclusion ([ADR 0023](../architecture/adrs/0023-fixed-last-paragraph-and-no-headings.md)).
+
+| Codes | What is checked |
+|---|---|
+| HO-4 | Only for a run whose `run.json` names a `fixed_paragraph`: in every structure of the edit loop that paragraph is the last one, and the only one marked as fixed. It may lose noise sentences, and is gone only if pruning removed its last one. The RS-1 and RS-3, RS-4 checks then expect it to be neither moved, divided nor merged |
+
+A work with no heading has one section, the opening. The PL-5, PL-6 check does not apply the cap on the opening's share to it, since the opening is then the whole work.
+
 `N/A` means the run never reached what the check is about, and is not a failure. A run Rejected while planning has no passes to replay; a run whose pair table could not be scored made no reshuffle; a cancelled run delivers its edited structure as it stood, so there is no stitched text to measure. The check's summary (`--verbose`) says why.
 
-The checks follow the program as built where it departs from the letter of the specification (ADRs 0002, 0007, 0008, 0010, 0012 and 0013), and say so. ADR 0015 records how each line of Table 6 is read and what the record cannot show (the requests themselves, and whether the text kept its meaning, which only a model can judge). From Python:
+The checks follow the program as built where it departs from the letter of the specification (ADRs 0002, 0007, 0008, 0010, 0012, 0013 and 0023), and say so. ADR 0015 records how each line of Table 6 is read and what the record cannot show (the requests themselves, and whether the text kept its meaning, which only a model can judge). From Python:
 
 ```python
 from shannon_writer.core.conformance import check_record

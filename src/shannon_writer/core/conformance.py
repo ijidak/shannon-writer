@@ -35,6 +35,12 @@ reads Table 6 and what it says about runs that ended early.
 
 The checks are made in Table 6's order, followed by one the table does not list but GL-4 and
 FD-5 ask for: that the record is complete and the report agrees with the pass files.
+
+A run that kept its last paragraph in last place (``run.json`` names it under
+``fixed_paragraph``, ADR 0023) gets one more check after those, ``FIXED_PARAGRAPH_CHECK``: in
+every structure of the edit loop that paragraph is the last one. The reorder and the split and
+merge checks leave it out of what they expect to be moved, divided or joined. A run that fixed
+nothing gets exactly the checks of ``CHECKS``.
 """
 
 from __future__ import annotations
@@ -42,7 +48,7 @@ from __future__ import annotations
 import math
 import statistics
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
@@ -82,6 +88,7 @@ from shannon_writer.core.structure import (
 
 __all__ = [
     "CHECKS",
+    "FIXED_PARAGRAPH_CHECK",
     "Check",
     "CheckResult",
     "Conformance",
@@ -247,9 +254,20 @@ def check_record(folder: str | Path) -> Conformance:
 
 
 def check_run(record: RunRecord) -> Conformance:
-    """Make every check on a loaded record, in the order of ``CHECKS``."""
+    """Make every check on a loaded record, in the order of ``CHECKS``.
+
+    A record that fixed a paragraph in last place gets ``FIXED_PARAGRAPH_CHECK`` after them.
+    """
     context = _Context(record)
-    return Conformance(record.folder, tuple(check.run(context) for check in CHECKS))
+    checks = CHECKS + (FIXED_PARAGRAPH_CHECK,) if _fixed_something(record) else CHECKS
+    return Conformance(record.folder, tuple(check.run(context) for check in checks))
+
+
+def _fixed_something(record: RunRecord) -> bool:
+    """The run says it fixed a paragraph in last place, or one of its structures has the mark."""
+    return record.journal.get("fixed_paragraph") is not None or any(
+        entry.structure.fixed_paragraph is not None for entry in record.passes
+    )
 
 
 # ====================================================================== what the checks share
@@ -393,6 +411,15 @@ def _anchor_texts(structure: Structure) -> tuple[str, list[str]]:
         elif paragraph.kind is ParagraphKind.HEADING:
             headings.append(_clean(structure.text_of(paragraph)))
     return title, headings
+
+
+def _without_fixed(structure: Structure) -> Structure:
+    """The structure with no paragraph fixed; the structure itself when none is (ADR 0023)."""
+    if structure.fixed_paragraph is None:
+        return structure
+    return replace(
+        structure, paragraphs=tuple(replace(p, fixed=False) for p in structure.paragraphs)
+    )
 
 
 def _body_ids(structure: Structure, section: int) -> list[str]:
@@ -913,7 +940,8 @@ def _check_anchors(c: _Context) -> _Verdict:
                 Finding("the accepted draft", "a text that segments", "; ".join(fault.faults))
             )
         else:
-            first = c.passes[0].structure.without_scores()
+            # The Segmenter fixes nothing; the Controller marks the fixed paragraph (ADR 0023).
+            first = _without_fixed(c.passes[0].structure.without_scores())
             if origin != first:
                 want, got = _difference(origin, first)
                 findings.append(
@@ -988,6 +1016,15 @@ def _check_plan(c: _Context) -> _Verdict:
             findings.append(
                 Finding(where, "the part of the overall thought it establishes", "none")
             )
+    widest = max(abs(u - n) for u, n in zip(utility, length, strict=True))
+    if len(outline.sections) == 1:
+        # A work with no heading is one section anchored by the title: the opening is the whole
+        # work, so a cap on its share has nothing to limit (ADR 0023).
+        return _Verdict(
+            findings,
+            "1 section, the opening: the work has no heading, so all of the planned utility is "
+            "in it and the cap on the opening's share does not apply (ADR 0023).",
+        )
     if utility[0] > p.rho_open + TOLERANCE:
         findings.append(
             Finding(
@@ -996,7 +1033,6 @@ def _check_plan(c: _Context) -> _Verdict:
                 f"{utility[0]:.0%}",
             )
         )
-    widest = max(abs(u - n) for u, n in zip(utility, length, strict=True))
     return _Verdict(
         findings,
         f"{len(outline.sections)} section(s): the widest gap between shares is "
@@ -1132,14 +1168,21 @@ def _check_reorder(c: _Context) -> _Verdict:
                         f"a new order costing {_num(cost_after)}",
                     )
                 )
-            if 2 <= len(current) <= c.parameters.r_exact:
+            # A paragraph fixed in last place is not reordered: the others are ordered before
+            # it, and the link into it counts as the link to a next anchor does (ADR 0023).
+            fixed = entry.structure.fixed_paragraph
+            free = [b for b in current if fixed is None or b != fixed.id]
+            if 2 <= len(free) <= c.parameters.r_exact:
                 following = anchors[section + 1].id if section + 1 < len(anchors) else None
-                start = [table.link(anchors[section].id, b) for b in current]
-                links = [[0.0 if a == b else table.link(a, b) for b in current] for a in current]
-                end = [0.0 if following is None else table.link(b, following) for b in current]
+                if len(free) < len(current):
+                    assert fixed is not None
+                    following = fixed.id
+                start = [table.link(anchors[section].id, b) for b in free]
+                links = [[0.0 if a == b else table.link(a, b) for b in free] for a in free]
+                end = [0.0 if following is None else table.link(b, following) for b in free]
                 best = best_order(start, links, end)
                 lowest = order_cost(best, start, links, end)
-                best_text = f"{_num(lowest)} ({', '.join(current[i] for i in best)})"
+                best_text = f"{_num(lowest)} ({', '.join(free[i] for i in best)})"
                 if after != current and cost_after > lowest + TOLERANCE:
                     findings.append(
                         Finding(
@@ -1298,6 +1341,8 @@ def _expected_merges(
         own = signals[paragraph_id]
         paragraphs = work.paragraphs
         index = next(i for i, p in enumerate(paragraphs) if p.id == paragraph_id)
+        if paragraphs[index].fixed:
+            continue  # fixed in last place: never merged (ADR 0023)
         section = paragraphs[index].section
         candidates: list[tuple[str, str, str]] = []
         for neighbour_index in (index - 1, index + 1):
@@ -1305,6 +1350,8 @@ def _expected_merges(
                 continue
             neighbour = paragraphs[neighbour_index]
             if not neighbour.is_body or neighbour.section != section or neighbour.id in merged:
+                continue
+            if neighbour.fixed:
                 continue
             if own + signals[neighbour.id] > high + TOLERANCE:
                 continue
@@ -1393,6 +1440,9 @@ def _check_split_merge(c: _Context) -> _Verdict:
                 reasons[paragraph.id] = (
                     f"not divided: signal {_num(total)} is not above {_num(high)}"
                 )
+                continue
+            if paragraph.fixed:
+                reasons[paragraph.id] = "not divided: it is fixed in last place (ADR 0023)"
                 continue
             if len(sentences) < 2:
                 reasons[paragraph.id] = "not divided: it has one sentence"
@@ -1940,6 +1990,96 @@ def _check_record(c: _Context) -> _Verdict:
     )
 
 
+# ====================================================================== HO-4 (ADR 0023)
+
+
+def _check_fixed(c: _Context) -> _Verdict:
+    """The paragraph the run fixed in last place is the last paragraph of every structure of
+    the edit loop: each pass's, and the one after each step of each reshuffle. It may lose
+    noise sentences, and it is gone only if pruning removed the last of them."""
+    named = c.journal.get("fixed_paragraph")
+    findings: list[Finding] = []
+    if not isinstance(named, str) or not named:
+        findings.append(
+            Finding(
+                "run.json fixed_paragraph",
+                "the identifier of the paragraph the structures mark as fixed",
+                repr(named),
+            )
+        )
+        return _Verdict(findings, "")
+    if not c.passes:
+        return _na(f"No structure was recorded ({c.outcome_note()}).")
+
+    # Every structure of the loop, in the order the run made them. ``pruning`` says that the
+    # step that made the structure is the only one that can remove a paragraph.
+    structures: list[tuple[str, Structure, bool]] = []
+    for entry in c.passes:
+        structures.append((f"pass {entry.number}", entry.structure, False))
+        if entry.pair_table is None or c.discarded(entry):
+            continue
+        steps = c.steps(entry)
+        for step, after in (
+            ("reorder", steps.moved),
+            ("prune", steps.pruned),
+            ("split", steps.divided),
+            ("merge", steps.joined),
+        ):
+            if after is not None:  # the reorder, prune or replay check reports a step that fails
+                label = f"pass {entry.number}, after the {step} step"
+                structures.append((label, after, step == "prune"))
+
+    removed_at: str | None = None
+    for label, structure, pruning in structures:
+        marked = [paragraph.id for paragraph in structure.paragraphs if paragraph.fixed]
+        if any(paragraph.id == named for paragraph in structure.paragraphs):
+            last = structure.paragraphs[-1]
+            if removed_at is not None:
+                findings.append(
+                    Finding(label, f"no paragraph {named}, removed at {removed_at}", "it is back")
+                )
+            if last.id != named:
+                findings.append(
+                    Finding(label, f"paragraph {named} as the last paragraph", f"{last.id} is last")
+                )
+            if marked != [named]:
+                findings.append(
+                    Finding(
+                        label,
+                        f"paragraph {named}, and no other, marked as fixed",
+                        f"marked: {', '.join(marked) or 'none'}",
+                    )
+                )
+            continue
+        if marked:
+            findings.append(
+                Finding(label, "no paragraph marked as fixed", f"marked: {', '.join(marked)}")
+            )
+        if removed_at is None:
+            removed_at = label
+            if not pruning:
+                findings.append(
+                    Finding(
+                        label,
+                        f"paragraph {named}, which only the prune step can remove, with its "
+                        "last sentence",
+                        "no such paragraph",
+                    )
+                )
+    summary = (
+        f"Paragraph {named} was fixed in last place and is the last paragraph of "
+        f"{len(structures)} structure(s) of the edit loop: {len(c.passes)} pass(es) and the "
+        f"steps of {len(c.reshuffled())} reshuffle(s)."
+    )
+    if removed_at is not None:
+        summary = (
+            f"Paragraph {named} was fixed in last place and was the last paragraph of every "
+            f"structure of the edit loop until its last sentence was removed as noise "
+            f"({removed_at}); it is in no structure after that."
+        )
+    return _Verdict(findings, summary)
+
+
 # ====================================================================== the list
 
 
@@ -2045,3 +2185,14 @@ CHECKS: tuple[Check, ...] = (
     ),
 )
 """Every check, in the order of the specification's Table 6, then the record check."""
+
+FIXED_PARAGRAPH_CHECK = Check(
+    "fixed-paragraph",
+    ("HO-4",),
+    "The paragraph fixed in last place is the last paragraph of every structure of the edit loop",
+    ("ADR 0023 (a paragraph fixed in last place; noise may still be removed from it)",),
+    _check_fixed,
+)
+"""The check added for a run that fixed a paragraph in last place. HO-4 is a requirement of the
+persuasive writing flow's specification, not of Table 6; ``check_run`` makes this check after
+those of ``CHECKS``, and only for such a run."""

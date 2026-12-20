@@ -105,6 +105,10 @@ is about. Several requirements in a row also cannot be fully seen in the record.
    check expects `run.json` to list those passes under `carried_on` and the outcome to be
    Partial; and DR-1 also accepts a key point that `carried_on` names.)
 
+   (Added by ADR 0023: a run that fixed its last paragraph gets one more check after these,
+   `fixed-paragraph`, and the PL-6 cap on the opening is not applied to an outline with no
+   heading.)
+
 7. **Finding the most recent run.** With no folder, the newest folder under
    `.shannon/runs/` of the project in the current folder is checked (`Project.runs_dir`, ADR
    0003). Folder names are `<date>_<time>` with `-2`, `-3` ... for runs started in the same
