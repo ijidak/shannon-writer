@@ -8,6 +8,16 @@ All notable changes to Shannon Writer are listed here, newest first. The format 
 
 ### Added
 
+- A user guide for the persuasive writing type. The README now takes a reader from a project
+  (`shannon project init`, `shannon project check`) through an unattended run
+  (`shannon run --type persuasive`) to the article, the report and the record, and its "What
+  leaves your machine" section covers both models. New pages: `docs/persuasive-writing.md` (what
+  the Writer and the Reader do, how to write a soul document, a truth and a benefit, the seven
+  rulings, gaps, a failed negotiation, the pause, every option, and what a run costs, as estimates)
+  and `docs/persuasive-walkthrough.md` (one run from project to report, from a scripted run that
+  follows the specification's worked example: illustrative, not a real model run, and checked by
+  `tests/test_docs_persuasive.py`). `architecture/Architecture.md` describes the persuasive flow as
+  one section with a diagram. `docs/projects.md` now shows the full output of an incomplete project.
 - A persuasive run in the harness is attended. With `/type persuasive` (or a project whose
   `project.toml` says so), `/run` first says what is fixed for the run and what the Writer will
   choose, shows each negotiation round, each of the Reader's questions with the Writer's ruling and

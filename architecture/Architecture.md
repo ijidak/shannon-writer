@@ -32,10 +32,10 @@ Outside the specification's components:
 | `shannon_writer.config` | Settings and credentials: defaults, the TOML files, environment overrides, key lookup, `shannon config` |
 | `shannon_writer.tui` | The interactive terminal screen (prompt_toolkit and rich) |
 | `shannon_writer.projects` | Projects: the corpus of truths, benefits and personas a persuasive run writes from, and `shannon project` |
-| `shannon_writer.persuasive` | The persuasive flow: its parameters, the messages between the Writer, the Reader and the Controller, the append-only run record, the state of a run with its rules, the pieces of a run (negotiation, writing loop, ending, hand-over), the whole run and the writing type `persuasive`, and its report |
+| `shannon_writer.persuasive` | The persuasive flow, described in [The persuasive flow](#the-persuasive-flow): its parameters, the messages between the Writer, the Reader and the Controller, the append-only run record, the state of a run with its rules, the pieces of a run (negotiation, writing loop, ending, hand-over), the whole run and the writing type `persuasive`, and its report |
 | `shannon_writer.setup` | First run: the `shannon setup` wizard and `shannon doctor` |
 | `shannon_writer.check` | `shannon check`: finds a run's record folder and prints the conformance checks |
-| `shannon_writer.cli` | The `shannon` entry point and its commands: (none), `setup`, `doctor`, `config`, `run`, `check` |
+| `shannon_writer.cli` | The `shannon` entry point and its commands: (none), `setup`, `doctor`, `config`, `run`, `types`, `check`, `project` and `record` |
 
 ## The components and the flow of a run
 
@@ -340,7 +340,92 @@ plain text ─► interview (modes.interview) ─► brief.toml
 /run   ─► whatever is left of the above; from an approved outline it is one Controller.run
 ```
 
-## Projects (`shannon_writer.projects`)
+## The persuasive flow
+
+The companion specification (`system-design/persuasive-writing/persuasive-writing-flow-design-spec.pdf`)
+adds a second way of writing, the `persuasive` writing type, and the **project** it writes from.
+This section is the one place that says how the pieces fit. For how to use it, see the
+[README](../README.md#persuasive-writing) and [`docs/persuasive-writing.md`](../docs/persuasive-writing.md).
+
+### The roles of the specification (its Table 4)
+
+As in the base specification, these are roles, not modules. The Writer and the Reader are language
+models, and the Controller validates what each says before anything changes (RL-5).
+
+| Role | Nature | Where it lives |
+|---|---|---|
+| Writer | Generating and judging | `persuasive.writer_role.WriterRole`, the one doorway to the model named by `roles.persuasive_writer`; the requests are made by `persuasive.negotiation`, `persuasive.loop`, `persuasive.ending` and `persuasive.handover`, with their prompts in `persuasive/prompts/` |
+| Reader | Judging | `persuasive.reader.Reader`, over the model named by `roles.reader`. It is shown only what a real reader would be (RL-1) and keeps nothing between requests (RL-2) |
+| Controller | Deterministic | `persuasive.run.run_persuasive` runs the phases. `persuasive.state.RunState` holds the outline, the article, the question log, the gaps and the counters, and refuses a change the specification does not allow. The edit loop and final draft are the `core.controller` Controller of the base specification, as a `PersuasiveController` |
+| Recorder | Deterministic | `persuasive.record.RecordWriter`, which appends every turn to `record.jsonl` |
+| Human | Outside the system | Prepares the project; answers the pause when the run is attended (`persuasive.run.pause_asker`, `session_pause_asker`) |
+
+### How a run flows through the modules
+
+```mermaid
+flowchart TB
+    human([You: prepare the project, start the run, answer the pause])
+    files[("Project files: project.toml, truths.md, benefits.md, personas/")]
+    choose{{"writing_types.choice: choose_type"}}
+    outlined["writing_types.outlined: the outlined flow (Planner, Drafter)"]
+    subgraph persuasive["shannon_writer.persuasive"]
+        run["run: run_persuasive, the Controller of the flow"]
+        neg["negotiation: setup, thesis and truths"]
+        loop["loop: title, then question, ruling, segment"]
+        ending["ending: conclusion, draft verdict, revisions"]
+        handover["handover: the draft and its editing brief"]
+        final["ending: final_verdict"]
+        report["report: report.md, persuasive-report.json"]
+        state["state: RunState, the rules and replay"]
+        reader["reader: Reader"]
+        writerrole["writer_role: WriterRole"]
+        rec["record: RecordWriter"]
+    end
+    loader["projects: load_project once, check_complete"]
+    edit["core: the edit loop and final draft"]
+    models[("Writer and Reader models you configured")]
+    out[("final.md, articles/RUN.md, report.md, .shannon/runs/RUN/record.jsonl")]
+    check["persuasive.conformance, persuasive.show: shannon check, shannon record"]
+
+    human --> choose
+    files --> loader
+    choose -- outlined --> outlined
+    choose -- persuasive --> run
+    run --> loader
+    run --> neg --> loop --> ending --> handover --> edit --> final --> report --> out
+    outlined --> edit
+    neg -.-> state
+    loop -.-> state
+    ending -.-> state
+    neg --> reader
+    loop --> reader
+    ending --> reader
+    neg --> writerrole
+    loop --> writerrole
+    ending --> writerrole
+    reader --> models
+    writerrole --> models
+    reader --> rec
+    writerrole --> rec
+    run --> rec
+    rec --> out
+    out --> check
+```
+
+Read it from the top. The type is chosen before any model is asked (see Writing types below). `run_persuasive`
+loads the project once (PJ-6) and checks it is complete (PJ-3), then calls one phase after another.
+Each phase asks the Reader and the Writer through their two doorways and applies each reply to the
+`RunState` as it is read, so a reply the rules refuse is asked for again. Every request and answer is
+appended to the record. The hand-over gives the draft to the edit loop and final draft, which the
+outlined flow also ends in. Then the Reader judges the final text, the report is written, and
+`shannon check` and `shannon record` read the record afterwards, with no model.
+
+The harness runs the same flow. `tui.session` runs the flow in the background and asks the
+pause through `Session.ask_and_wait`; `persuasive.stages` turns the run's state into the stage shown on the
+status line; `runner.assemble` builds the Writer and Reader models. These are described with the packages they
+belong to, above and below.
+
+### Projects (`shannon_writer.projects`)
 
 The persuasive flow reads a **Project** (the specification's Definition 1): truths, benefits and
 personas prepared in advance. It is the project folder of ADR 0003, with the corpus in a few files
@@ -357,7 +442,7 @@ at the top (ADR 0020). The package calls no model.
 A run loads the project once and keeps that snapshot (PJ-6); `final.md`, `report.md` and
 `.shannon/` are outputs, not corpus, so writing them is not a change to the project (PJ-7).
 
-## Writing types (`shannon_writer.writing_types`)
+### Writing types (`shannon_writer.writing_types`)
 
 The companion specification (`system-design/persuasive-writing/`) gives every run a writing
 type, which decides how its draft comes to exist (WT-1 to WT-7). ADR 0021 records the choices.
@@ -381,7 +466,7 @@ project.toml  type = "NAME"           ├─► choose_type ─► WritingType.r
 The type is fixed before any model is asked, and an `outlined` run records it as `type` in
 `run.json`, through the Controller's `writing_type` attribute.
 
-## The persuasive flow's messages, record and state (`shannon_writer.persuasive`)
+### The modules of `shannon_writer.persuasive`
 
 The persuasive flow is built in `shannon_writer.persuasive`. The messages and the record are the
 foundations the rest of it is written against (ADR 0022), and the state is where the rules of
@@ -419,6 +504,26 @@ request and the `reader_answer` after it; both write a `retry` entry for each fa
 is tried again and one `fault` entry when a request fails for good, and leave what to do about it
 to the caller (Table 11). The entry of a Writer's result (a `proposal`, a `ruling`, a `segment`)
 is written by the caller, which knows its refs. ADR 0024 records the choices.
+
+### The decisions
+
+The ADRs this flow added, in the order the work was done (they are a history; read them for why, not for the current layout):
+
+| ADR | Records |
+|---|---|
+| [0020](adrs/0020-project-corpus.md) | The project corpus: the files, how they are loaded and versioned, what makes a project complete |
+| [0021](adrs/0021-writing-types.md) | Writing types: how a run's type is chosen and what its run function is given |
+| [0022](adrs/0022-persuasive-messages-and-run-record.md) | The messages and the run record |
+| [0023](adrs/0023-fixed-last-paragraph-and-no-headings.md) | A paragraph fixed in last place, and a work with no heading |
+| [0024](adrs/0024-reader-and-writer-roles.md) | The Reader and the Writer: what the Reader is shown, and how a failed request is repeated |
+| [0025](adrs/0025-persuasive-run-state.md) | The state of a run: its rules and replay |
+| [0026](adrs/0026-setup-and-negotiation.md) | Setup and negotiation |
+| [0027](adrs/0027-persuasive-writing-loop.md) | The writing loop |
+| [0028](adrs/0028-ending-and-verdicts.md) | The ending and the verdicts |
+| [0029](adrs/0029-handover-to-editing.md) | The hand-over to editing and the final draft |
+| [0030](adrs/0030-persuasive-run.md) | The whole run and its outcome |
+| [0031](adrs/0031-persuasive-conformance.md) | The checks of the persuasive specification's Table 12 |
+| [0032](adrs/0032-persuasive-in-the-harness.md) | The persuasive run in the harness, the pause asked on screen, and `shannon record` |
 
 ## Settings and credentials (`shannon_writer.config`)
 
@@ -561,13 +666,13 @@ run record, the brief interview, the Planner, the measure stage (both scorers an
 the Drafter, the Stitcher, the Humanizer and finalization in `modes`, the `runner` that wires
 them from the settings and writes the report, `shannon check` with the conformance checks, review
 by a second writer at the outline, the first draft and the final text, tests and CI. A whole
-piece runs end to end, from a description to `final.md` and `report.md`. A stranger can install it
+piece runs end to end, from a description to `final.md` and `report.md`. The persuasive writing type is built too: projects, writing types, the Writer and the Reader, the record, the checks of its specification, the harness and `shannon record`. No real run of it has been made yet. A stranger can install it
 from GitHub with uv, pipx or `install.sh`, set it up with `shannon setup` and read the README
 alone; CI installs it each of those ways.
 
 ## Decisions
 
-See `architecture/adrs/`. 0001 records the Python stack. 0002 records the two brief fields and
+See `architecture/adrs/`. The ADRs of the persuasive flow, 0020 to 0032, are listed as a table under [The persuasive flow](#the-persuasive-flow). 0001 records the Python stack. 0002 records the two brief fields and
 the "known" reason that the specification does not have. 0003 records how the harness screen is
 split from the Session and where a project keeps its files. 0004 records settings and
 credentials. 0005 records the writing-model clients. 0006 records the scoring-model client. 0007

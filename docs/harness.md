@@ -105,6 +105,10 @@ A name that is not a type, a `project.toml` that is not valid TOML, or a `type` 
 article from the project in the folder, with nobody present. The code is
 `shannon_writer/persuasive/run.py`; ADR 0030 records the choices this page describes.
 
+This section is the reference for the command. What a run does in plain words, what the rulings
+and gaps mean, and what a run costs are in [`persuasive-writing.md`](persuasive-writing.md); one
+run is followed from start to report in [`persuasive-walkthrough.md`](persuasive-walkthrough.md).
+
 ```bash
 shannon run --type persuasive --project ~/cast-iron [--persona ID] [--benefit ID] [--truth ID] [--length N] [--attended]
 ```
