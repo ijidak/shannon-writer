@@ -37,6 +37,7 @@ This module calls no model, and reads no file except when ``replay`` is given a 
 
 from __future__ import annotations
 
+import copy as _copy
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -684,6 +685,21 @@ class RunState:
     def revising(self) -> bool:
         """True between ``begin_revision`` and the next ``draft_verdict``."""
         return self._revising
+
+    def copy(self) -> RunState:
+        """A copy of this state that changes independently of it: an operation applied to the
+        copy never changes this state, and one applied to this state never changes the copy.
+
+        Used to try an operation before it is applied, so that what the rules refuse is found
+        out first (the ending tries each Writer reply on a copy). The project, the parameters,
+        the messages, the parts and the segments cannot change, so they are shared; every list,
+        dictionary and set the operations change is copied.
+        """
+        clone = _copy.copy(self)
+        for name, value in vars(self).items():
+            if isinstance(value, (list, dict, set)):
+                setattr(clone, name, _copy.copy(value))
+        return clone
 
     def to_dict(self) -> dict[str, Any]:
         """The whole state as plain JSON values. Two states that give the same data behave

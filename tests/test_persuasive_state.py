@@ -1765,3 +1765,33 @@ def test_replay_calls_no_model_and_changes_no_file(tmp_path):
     replay(folder / "record.jsonl")
     assert (folder / "record.jsonl").read_bytes() == before
     assert sorted(p.name for p in folder.iterdir()) == ["record.jsonl"]
+
+
+# ====================================================================== copy
+
+
+def test_a_copy_changes_independently_of_the_state_it_was_made_from():
+    state = writing()
+    no_question(state)
+    write_next(state)
+    original = state.to_dict()
+
+    # Changing the copy never changes the original...
+    trial = state.copy()
+    assert trial.to_dict() == original
+    ask(trial, "Will it rust?", RulingKind.GAP)
+    write_next(trial)
+    write_all(trial)
+    trial.add_conclusion(Segment(CONCLUSION, "In short, buy it.", (trial.used_truths[0],)))
+    assert trial.to_dict() != original
+    assert state.to_dict() == original
+    assert state.questions == () and state.gaps == () and state.conclusion is None
+
+    # ... and changing the original never changes a copy made before.
+    before = state.copy()
+    copied = before.to_dict()
+    ask(state, "Is it heavy?", RulingKind.REJECT)
+    write_next(state)
+    assert state.to_dict() != copied
+    assert before.to_dict() == copied
+    assert len(before.body) == 1 and before.questions == ()

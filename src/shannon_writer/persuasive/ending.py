@@ -49,7 +49,6 @@ trace in the state that ``replay`` cannot reproduce.
 
 from __future__ import annotations
 
-import copy
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -315,7 +314,7 @@ def _check_ready(state: RunState) -> None:
     used = state.used_truths
     if not used:
         raise StateError("HO-1", "there is no draft to end: no body segment has been written")
-    _trial(state).add_conclusion(Segment(CONCLUSION, "Probe.", (used[0],)))
+    state.copy().add_conclusion(Segment(CONCLUSION, "Probe.", (used[0],)))
 
 
 def _write_conclusion(state: RunState, writer: WriterRole, record: RecordWriter) -> None:
@@ -334,7 +333,7 @@ def _write_conclusion(state: RunState, writer: WriterRole, record: RecordWriter)
             raise BadReply("the reply must be a JSON object with text and truths")
         segment = Segment(CONCLUSION, _text(value.get("text")), _ids(value.get("truths"), "truths"))
         try:
-            _trial(state).add_conclusion(segment)
+            state.copy().add_conclusion(segment)
         except StateError as error:
             raise BadReply(str(error)) from None
         return segment
@@ -434,7 +433,7 @@ def _read_plan(state: RunState, verdict: ReaderVerdict, value: Any) -> _Plan:
             "unanswerable; the reply has neither"
         )
     if rewrites:
-        trial = _trial(state)
+        trial = state.copy()
         trial.begin_revision()
         for rewrite in rewrites:
             try:
@@ -525,17 +524,6 @@ def _result(
         conclusion=state.conclusion,
         fault=fault,
     )
-
-
-def _trial(state: RunState) -> RunState:
-    """A copy of ``state`` to try an operation on, so that what the state refuses is found out
-    before anything is applied. The project and the parameters, the messages and the segments
-    are immutable and shared; the lists and dictionaries the state changes are copied."""
-    clone = copy.copy(state)
-    for name, value in vars(state).items():
-        if isinstance(value, (list, dict, set)):
-            setattr(clone, name, copy.copy(value))
-    return clone
 
 
 def _thesis(state: RunState) -> str:
