@@ -77,6 +77,9 @@ most needs to answer. The Writer sees everything the run holds.
 ## Preparing a project that works
 
 The format of the files is in [`projects.md`](projects.md). This section is about what to put in them.
+To have an agent build the project from your notes, give it
+[`preparing-a-project.md`](preparing-a-project.md): the questions a project answers and the rules
+for working from notes.
 The examples are from [`examples/persuasive-cast-iron`](../examples/persuasive-cast-iron/README.md),
 a made-up seller of cast-iron pans.
 

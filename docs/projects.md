@@ -11,7 +11,8 @@ the one `shannon run --project DIR` names. The corpus is a few files at the top 
 
 This page covers the files, the three commands that check and show them, and the rules a run
 follows. What to put in them (a good soul document, truth and benefit) is in
-[`persuasive-writing.md`](persuasive-writing.md#preparing-a-project-that-works). Nothing on this page calls a model. To write an article from a project, run
+[`persuasive-writing.md`](persuasive-writing.md#preparing-a-project-that-works). To have an agent
+build a project from your notes, give it [`preparing-a-project.md`](preparing-a-project.md). Nothing on this page calls a model. To write an article from a project, run
 `shannon run --type persuasive --project DIR` ([`harness.md`](harness.md#a-persuasive-run)).
 
 ## The files
