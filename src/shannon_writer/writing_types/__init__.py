@@ -34,7 +34,9 @@ from shannon_writer.writing_types.base import (
 )
 from shannon_writer.writing_types.choice import (
     DEFAULT_TYPE,
+    NOT_VALID_TOML,
     PROJECT_FILE,
+    TYPE_NOT_A_STRING,
     TypeChoice,
     TypeSource,
     choose_type,
@@ -44,11 +46,13 @@ from shannon_writer.writing_types.choice import (
 __all__ = [
     "BUILTIN_TYPES",
     "DEFAULT_TYPE",
+    "NOT_VALID_TOML",
     "PROJECT_FILE",
     "REGISTRY",
     "OptionAdder",
     "RunContext",
     "RunFunction",
+    "TYPE_NOT_A_STRING",
     "TypeChoice",
     "TypeChoiceError",
     "TypeRegistry",
@@ -60,7 +64,10 @@ __all__ = [
     "register",
 ]
 
-BUILTIN_TYPES: tuple[str, ...] = ("shannon_writer.writing_types.outlined",)
+BUILTIN_TYPES: tuple[str, ...] = (
+    "shannon_writer.writing_types.outlined",
+    "shannon_writer.writing_types.persuasive_pending",
+)
 """The modules that define the built-in types, in the order ``shannon types`` lists them."""
 
 REGISTRY = TypeRegistry(BUILTIN_TYPES)

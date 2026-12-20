@@ -24,6 +24,11 @@ from shannon_writer.writing_types.base import TypeChoiceError, TypeRegistry, Wri
 PROJECT_FILE = "project.toml"
 DEFAULT_TYPE = "outlined"
 
+NOT_VALID_TOML = "is not valid TOML"
+"""What is said of a project.toml that does not parse, here and by ``projects.loader``."""
+TYPE_NOT_A_STRING = "type must be a non-empty string"
+"""What is said of a ``type`` key that is not a name, here and by ``projects.loader``."""
+
 
 class TypeSource(StrEnum):
     """Where a run's type came from."""
@@ -72,18 +77,23 @@ def project_default_type(root: str | Path) -> str | None:
         return None
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as problem:
+    except tomllib.TOMLDecodeError as problem:
         raise TypeChoiceError(
-            f"{path} does not load ({problem}), so the writing type it names cannot be read. "
-            "Fix it, or give the type with --type."
+            f"{path}: {NOT_VALID_TOML}: {problem}. The writing type cannot be read from it: fix "
+            "it, or give the type with --type."
+        ) from None
+    except (OSError, UnicodeDecodeError) as problem:
+        raise TypeChoiceError(
+            f"{path}: cannot be read ({problem}). The writing type cannot be read from it: fix "
+            "it, or give the type with --type."
         ) from None
     if "type" not in data:
         return None
     value = data["type"]
     if not isinstance(value, str) or not value.strip():
         raise TypeChoiceError(
-            f"The type key of {path} must be the name of a writing type, such as "
-            f'type = "{DEFAULT_TYPE}". `shannon types` lists them.'
+            f'{path}: {TYPE_NOT_A_STRING}, such as type = "{DEFAULT_TYPE}". '
+            "`shannon types` lists the types."
         )
     return value.strip()
 

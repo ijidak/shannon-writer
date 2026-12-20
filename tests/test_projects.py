@@ -295,7 +295,7 @@ def test_the_outlined_type_needs_no_project(tmp_path):
 
 
 def test_an_unknown_type_is_refused(tmp_path):
-    with pytest.raises(ValueError, match="no completeness check for the type 'poem'"):
+    with pytest.raises(ValueError, match="no writing type called 'poem'"):
         problems_of(tmp_path, "poem")
 
 

@@ -24,7 +24,9 @@ from shannon_writer.tui.writing import APPROVE_QUESTION
 from shannon_writer.writing_types import (
     BUILTIN_TYPES,
     DEFAULT_TYPE,
+    NOT_VALID_TOML,
     REGISTRY,
+    TYPE_NOT_A_STRING,
     RunContext,
     TypeChoiceError,
     TypeRegistry,
@@ -120,7 +122,7 @@ def test_register_adds_a_type_and_refuses_a_name_twice(echo):
 def test_built_in_types_come_first_even_when_another_was_added_before_they_loaded():
     registry = TypeRegistry(BUILTIN_TYPES)
     registry.add(Echo().writing_type())
-    assert registry.names() == ["outlined", "echo"]
+    assert registry.names() == ["outlined", "persuasive", "echo"]
     assert registry.remove("echo") is not None and registry.remove("echo") is None
 
 
@@ -129,7 +131,7 @@ def test_an_unknown_type_is_an_error_that_lists_the_types(echo):
         REGISTRY.get("sonnet")
     message = str(error.value)
     assert "no writing type called 'sonnet'" in message
-    assert "The types are: outlined, echo." in message
+    assert "The types are: outlined, persuasive, echo." in message
     assert "shannon types" in message
 
 
@@ -164,8 +166,8 @@ def test_only_the_type_key_of_project_toml_is_read(tmp_path):
     ("text", "expected"),
     [
         ('type = "sonnet"\n', "project.toml names the writing type 'sonnet', which does not"),
-        ("type = 3\n", "must be the name of a writing type"),
-        ("type = \n", "does not load"),
+        ("type = 3\n", "project.toml: type must be a non-empty string"),
+        ("type = \n", "project.toml: is not valid TOML"),
     ],
 )
 def test_a_bad_project_toml_type_is_an_error(tmp_path, text, expected):
@@ -182,9 +184,10 @@ def test_a_bad_project_toml_type_is_an_error(tmp_path, text, expected):
 def test_shannon_types_lists_each_type_with_what_it_needs(capsys, echo):
     assert main(["types"]) == 0
     out = capsys.readouterr().out
-    assert f"outlined  {OUTLINED.description}." in out
+    assert f"outlined    {OUTLINED.description}." in out
     assert f"Needs {OUTLINED.requires}." in out
-    assert "echo      Echo the project back, for the tests." in out
+    assert "echo        Echo the project back, for the tests." in out
+    assert "persuasive  A Writer and a simulated Reader" in out
     assert "Needs nothing at all." in out
     assert "--type NAME" in out and "/type NAME" in out and "project.toml" in out
 
@@ -240,7 +243,10 @@ def test_shannon_run_takes_the_type_from_project_toml(tmp_path, capsys, echo):
 def test_shannon_run_refuses_an_unknown_type_before_anything_else(tmp_path, capsys, echo):
     assert main(["run", "--project", str(tmp_path), "--type", "sonnet"]) == 2
     out = capsys.readouterr().out
-    assert "There is no writing type called 'sonnet'. The types are: outlined, echo." in out
+    assert (
+        "There is no writing type called 'sonnet'. The types are: outlined, persuasive, echo."
+        in out
+    )
     assert "There is no brief" not in out
     assert not (tmp_path / ".shannon").exists()
     assert echo.contexts == []
@@ -288,7 +294,7 @@ def test_type_shows_the_type_and_the_choices(tmp_path, echo):
     lines = writes(session)
     assert lines[0] == f"Writing type: outlined (the default). {OUTLINED.description}."
     assert lines[1] == f"It needs {OUTLINED.requires}."
-    assert lines[2] == "The types are: outlined, echo. /type NAME chooses one."
+    assert lines[2] == "The types are: outlined, persuasive, echo. /type NAME chooses one."
 
     project_toml(tmp_path, 'type = "echo"\n')
     session.handle("/type")
@@ -367,3 +373,47 @@ def test_a_record_without_a_type_reads_as_outlined():
     assert "type" not in record.journal
     assert record.writing_type == "outlined"
     assert main(["check", str(FIXTURES / "reorder-margin-run")]) == 0
+
+
+# ====================================================================== one list of types
+
+
+def test_persuasive_is_registered_and_says_it_is_not_built_yet(tmp_path, capsys):
+    writer = fakes.piece_writer()
+    session = make_session(tmp_path, writer)
+    session.handle("/type persuasive")
+    session.handle("/run")
+    assert (
+        writes(session)[-1] == "The persuasive writing type is not built yet, so nothing was run."
+    )
+    assert session.writing.exit_code == 2
+    assert writer.calls == []
+    assert main(["run", "--project", str(tmp_path), "--type", "persuasive"]) == 2
+    assert "not built yet" in capsys.readouterr().out
+
+
+def test_project_toml_problems_are_worded_as_the_project_loader_words_them(tmp_path):
+    from shannon_writer.projects.loader import load_project
+
+    for text, words in (("type = \n", NOT_VALID_TOML), ("type = 3\n", TYPE_NOT_A_STRING)):
+        project_toml(tmp_path, text)
+        with pytest.raises(TypeChoiceError) as error:
+            choose_type(REGISTRY, tmp_path)
+        assert f"project.toml: {words}" in str(error.value)
+        assert any(
+            str(p).startswith(f"project.toml: {words}") for p in load_project(tmp_path).problems
+        )
+
+
+def test_project_check_takes_its_type_names_from_the_registry(tmp_path, capsys, echo):
+    from shannon_writer.projects.check import check_complete
+    from shannon_writer.projects.loader import load_project
+
+    content = load_project(tmp_path)
+    assert check_complete(content, "echo") == []  # registered, with no completeness check
+    with pytest.raises(UnknownTypeError, match="The types are: outlined, persuasive, echo."):
+        check_complete(content, "poem")
+    assert main(["project", "check", "--project", str(tmp_path), "--type", "poem"]) == 2
+    out = capsys.readouterr().out
+    assert "Error: There is no writing type called 'poem'. The types are: outlined" in out
+    assert main(["project", "check", "--project", str(tmp_path), "--type", "echo"]) == 0

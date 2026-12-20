@@ -27,7 +27,7 @@ NAME_PATTERN = re.compile(r"^[a-z][a-z0-9-]*$")
 """A type's name: lower case letters, digits and hyphens, starting with a letter."""
 
 
-class TypeChoiceError(Exception):
+class TypeChoiceError(ValueError):
     """The writing type could not be chosen. The message is a sentence for the user."""
 
 

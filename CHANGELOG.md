@@ -28,6 +28,8 @@ All notable changes to Shannon Writer are listed here, newest first. The format 
   `shannon run --type NAME` and `/type NAME` in the harness choose one, and a `type` key in a
   `project.toml` in the project folder sets the folder's default. An outlined run's `run.json`
   now records `"type": "outlined"`; older records read as outlined and still pass `shannon check`.
+  `persuasive` is listed but not built yet: running it says so. `shannon project check --type`
+  takes the same type names.
 - A second theory paper, "An Adversarial Workflow for Persuasive Writing", in
   `theory/persuasive-writing/`. It argues that questions from a simulated reader are a better way than an outline of topics to
   guide a language model toward logical, cohesive writing, and is the theory for a persuasive

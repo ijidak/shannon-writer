@@ -53,8 +53,8 @@ In this order:
 3. otherwise `outlined`.
 
 Only the `type` key of `project.toml` is read here; the rest of the file belongs to the project
-corpus. A `project.toml` that does not parse, or whose `type` is not a string, is an error rather
-than a silent `outlined`, because the person meant to choose a type. A name that is not a
+corpus. A `project.toml` that does not parse, or whose `type` is not a non-empty string, is an
+error rather than a silent `outlined`, because the person meant to choose a type. A name that is not a
 registered type is an error that lists the types. Names are matched without regard to case.
 
 The type is fixed when `shannon run` starts, before the session is built, and when `/run` is
@@ -85,11 +85,32 @@ reads as `outlined`. The record format number is unchanged: the field is an addi
 record still loads, and `shannon check` still passes on it. The conformance checks do not look
 at the field.
 
+### One list of type names
+
+The registry is the only list of writing type names. `shannon project check --type NAME`
+(`projects.check.check_complete`) looks the name up in it, so an unknown name there is the same
+error, listing the same types; `projects.check.CHECKS` holds only the completeness check of each
+type that has one, and a registered type with no entry needs nothing from a project.
+
+So that `persuasive` is on that list before its flow exists, it is registered now by
+`writing_types/persuasive_pending.py`. `shannon types` lists it as not built yet, and running it
+says so and makes no run (exit code 2), before any request to a model, as a command listed
+before its code exists does. The module that builds the flow takes its place in `BUILTIN_TYPES`.
+
+### The same words for a bad project.toml
+
+`project_default_type` reads only the `type` key; `projects.loader` reads the whole file. Both
+refuse rather than fall back when the file is not valid TOML or `type` is not a non-empty
+string, and both use the same words for it (`NOT_VALID_TOML` and `TYPE_NOT_A_STRING` in
+`writing_types.choice`): "project.toml: is not valid TOML: ..." and "project.toml: type must be a
+non-empty string".
+
 ## Consequences
 
 - An `outlined` run behaves, writes its files and keeps its record as before, apart from the one
   field. The existing tests pass, apart from two that list the commands, which gained `types`
-  and `/type`.
+  and `/type`, and one in `tests/test_projects.py` whose unknown-type message now comes from the
+  registry.
 - A second type is added by writing its module, giving it a `WRITING_TYPE`, and listing it in
   `BUILTIN_TYPES` (or calling `register`). Nothing in `outlined` changes.
 - `/plan`, `/draft`, `/edit`, `/final`, `/brief` and plain text at the prompt are still the

@@ -13,7 +13,7 @@ import argparse
 from collections.abc import Callable
 from pathlib import Path
 
-from shannon_writer.projects.check import DEFAULT_MIN_TRUTHS, TYPES, check_complete
+from shannon_writer.projects.check import DEFAULT_MIN_TRUTHS, check_complete
 from shannon_writer.projects.loader import load_project
 from shannon_writer.projects.model import ProjectContent
 from shannon_writer.projects.starter import write_starter
@@ -54,10 +54,10 @@ def configure_parser(parser: argparse.ArgumentParser) -> None:
     check.add_argument(
         "--type",
         dest="type_name",
-        choices=TYPES,
+        metavar="NAME",
         help=(
             "the writing type to check for (default: the type in project.toml, or "
-            f"{FALLBACK_TYPE})"
+            f"{FALLBACK_TYPE}). `shannon types` lists them"
         ),
     )
     check.add_argument(
@@ -120,8 +120,8 @@ def _check(
     chosen = type_name or content.type or FALLBACK_TYPE
     try:
         problems = check_complete(content, chosen, min_truths)
-    except ValueError as error:
-        out(f"Error: {error}. Name one with --type.")
+    except ValueError as error:  # not a writing type; the message lists the types
+        out(f"Error: {error}")
         return INCOMPLETE_EXIT_CODE
     if not problems:
         out(f"The project '{content.name}' (version {content.version}) is complete for the "

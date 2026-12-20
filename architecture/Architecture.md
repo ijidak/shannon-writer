@@ -345,6 +345,7 @@ type, which decides how its draft comes to exist (WT-1 to WT-7). ADR 0021 record
 | `writing_types.base` | `WritingType`: a name, a one-line description, what it needs from a project, a run function, and optional hooks for `shannon run` (`add_options` through an `OptionAdder`, `check_inputs`, `input_lines`). `RunContext`: what a run function gets (the Session, with the project's paths, the output and the cancel event; `settings()` on demand; the type's options; `start_work` and `finish` for the outcome). `TypeRegistry`, and `UnknownTypeError`, which lists the types |
 | `writing_types` (package) | `REGISTRY`, `register()`, and `BUILTIN_TYPES`, the modules that define the built-in types, imported the first time the registry is used |
 | `writing_types.choice` | `choose_type`: the type given (`--type`, `/type`), else the `type` key of `project.toml`, else `outlined`; `project_default_type` reads only that key; `TypeChoice` says where the type came from |
+| `writing_types.persuasive_pending` | `persuasive`, registered before its flow is built, so that the registry is the one list of type names (`shannon project check --type` uses it too); running it says it is not built yet |
 | `writing_types.outlined` | `outlined`, the default: its run function is `Writing.run`, unchanged, and its `shannon run` hooks are the brief check and the "Brief:" line the command always had |
 | `writing_types.commands` | `shannon types` (WT-7) |
 

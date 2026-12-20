@@ -80,8 +80,10 @@ A writing type decides how a run's draft comes to exist. A run has exactly one, 
 ```
 $ shannon types
 Writing types:
-  outlined  Plan an outline from a brief, draft it in one request, then edit and finalize it (the default).
-            Needs no project corpus: a brief (brief.toml, or the interview in the harness).
+  outlined    Plan an outline from a brief, draft it in one request, then edit and finalize it (the default).
+              Needs no project corpus: a brief (brief.toml, or the interview in the harness).
+  persuasive  A Writer and a simulated Reader agree on a thesis, then the Writer answers the Reader's questions one segment at a time (not built yet).
+              Needs a project: truths.md (at least 3 truths), benefits.md (at least 1 benefit) and personas/<id>.md (at least 1 persona with a soul document).
 
 Choose one with `shannon run --type NAME`, `/type NAME` in the harness, or type = "NAME" in project.toml. Without one, a run is outlined.
 ```
@@ -92,6 +94,6 @@ The type is chosen in this order:
 2. otherwise the `type` key of `project.toml` at the top of the project folder, if the file exists and has the key (only that key is read here);
 3. otherwise `outlined`.
 
-A name that is not a type, a `project.toml` that does not load, or a `type` that is not a name is an error, and nothing is run; the message lists the types. A type may have options of its own for `shannon run`; `shannon run --help` lists them under "options for --type NAME", and giving one to a run of another type is an error.
+`persuasive` is listed but its flow is not built yet: a run of it says so and exits 2, before any model is asked. A name that is not a type, a `project.toml` that is not valid TOML, or a `type` that is not a non-empty string is an error, and nothing is run; the message lists the types, and is worded as `shannon project check` words the same problem. A type may have options of its own for `shannon run`; `shannon run --help` lists them under "options for --type NAME", and giving one to a run of another type is an error.
 
 `outlined` is the run the rest of this page describes. When a type is given or comes from `project.toml`, `shannon run` first prints a line such as `Writing type: outlined (chosen with --type)`; with neither, its output is as it always was. An outlined run's `run.json` records `"type": "outlined"`; a record written before types existed has no `type` and reads as outlined. ADR 0021 records these choices.

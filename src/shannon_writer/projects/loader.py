@@ -28,6 +28,7 @@ from shannon_writer.projects.model import (
     freeze,
     is_identifier,
 )
+from shannon_writer.writing_types.choice import NOT_VALID_TOML, TYPE_NOT_A_STRING
 
 PROJECT_FILE = "project.toml"
 TRUTHS_FILE = "truths.md"
@@ -114,7 +115,7 @@ def _parse_project_toml(
     try:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as error:
-        problems.append(Problem(PROJECT_FILE, f"is not valid TOML: {error}"))
+        problems.append(Problem(PROJECT_FILE, f"{NOT_VALID_TOML}: {error}"))
         return default_name, None, Defaults(), {}
 
     name = default_name
@@ -131,7 +132,7 @@ def _parse_project_toml(
         if isinstance(value, str) and value.strip():
             type_name = value.strip()
         else:
-            problems.append(Problem(PROJECT_FILE, "type must be a non-empty string"))
+            problems.append(Problem(PROJECT_FILE, TYPE_NOT_A_STRING))
 
     defaults = _parse_defaults(data.get("defaults"), problems)
 
