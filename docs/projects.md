@@ -30,6 +30,11 @@ my-project/
 
 `shannon project init` writes starter versions of these with one commented example of each kind.
 
+A complete project to read or copy is
+[`examples/persuasive-cast-iron`](../examples/persuasive-cast-iron/README.md): a made-up seller of
+cast-iron pans, with 25 truths, 3 benefits (one of which the truths cannot support, on purpose)
+and 2 personas. The specification's worked example (its Section 9.2) can be followed in it.
+
 ### `project.toml`
 
 ```toml

@@ -1,0 +1,5 @@
+# A made-up seller of cast-iron cookware, for the persuasive writing flow. See README.md.
+# No [defaults]: a run chooses the persona, benefit, starting truth and length itself.
+
+name = "Brindlecast Ironware (made up)"
+type = "persuasive"

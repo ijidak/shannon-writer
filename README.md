@@ -292,7 +292,7 @@ shannon project check    # one line per problem; exit 0 if complete, 2 if not
 shannon project show     # the name, version, counts and every item (the same as /project)
 ```
 
-Each takes `--project DIR` to name another folder, and `check` takes `--type` (`persuasive` or `outlined`). A truth looks like `- T1: The kettle boils a litre in under three minutes.`, with an indented `Source:` line if you have one. The format, an example and what makes a project complete are in [`docs/projects.md`](docs/projects.md).
+Each takes `--project DIR` to name another folder, and `check` takes `--type` (`persuasive` or `outlined`). A truth looks like `- T1: The kettle boils a litre in under three minutes.`, with an indented `Source:` line if you have one. The format, an example and what makes a project complete are in [`docs/projects.md`](docs/projects.md). A complete, made-up project to look at or copy is [`examples/persuasive-cast-iron`](examples/persuasive-cast-iron/README.md): a seller of cast-iron pans, with 25 truths, 3 benefits and 2 personas.
 
 ## Settings
 
