@@ -5,7 +5,7 @@ The flow is not built yet; this paper is the first step toward it.
 
 ## The paper
 
-**A Question-Driven Theory of Persuasive Writing** by Ayo Ijidakinro (December 20, 2026). 18 pages.
+**An Adversarial Workflow for Persuasive Writing** by Ayo Ijidakinro (December 20, 2026). 18 pages.
 
 A persuasive article is written against a simulated reader. A human supplies statements they
 vouch for (the truths), benefits a reader might want, and a description of the reader. A writer
@@ -27,8 +27,8 @@ whose measure-and-edit loop runs on this flow's output.
 
 | File | What it is |
 |---|---|
-| `question-driven-persuasion.pdf` | The paper. Read this. |
-| `question-driven-persuasion.tex` | Its LaTeX source. |
+| `adversarial-persuasive-writing.pdf` | The paper. Read this. |
+| `adversarial-persuasive-writing.tex` | Its LaTeX source. |
 | `worked-example.py` | Recomputes every number in the paper, and checks the length formula by simulation. |
 
 ## Check the numbers
@@ -48,12 +48,12 @@ The paper was written with the `hal:write-technical-paper` skill (Analytical sty
 the `.tex`, rebuild with that skill's build script:
 
 ```
-~/git/hal/hal-plugin/skills/write-technical-paper/scripts/build-paper --open question-driven-persuasion.tex
-~/git/hal/hal-plugin/skills/write-technical-paper/scripts/build-paper --clean question-driven-persuasion.tex
+~/git/hal/hal-plugin/skills/write-technical-paper/scripts/build-paper --open adversarial-persuasive-writing.tex
+~/git/hal/hal-plugin/skills/write-technical-paper/scripts/build-paper --clean adversarial-persuasive-writing.tex
 ```
 
 `--clean` deletes the build leftovers and keeps the PDF. Plain
-`latexmk -pdf question-driven-persuasion.tex` also works.
+`latexmk -pdf adversarial-persuasive-writing.tex` also works.
 
 ## License
 
@@ -62,7 +62,7 @@ The paper (the `.tex` source and the `.pdf`) is © 2026 Ayo Ijidakinro and is li
 (CC BY 4.0). The full text is in [`../LICENSE`](../LICENSE), which covers this folder. A suitable
 credit:
 
-> Ayo Ijidakinro, "A Question-Driven Theory of Persuasive Writing", 2026.
+> Ayo Ijidakinro, "An Adversarial Workflow for Persuasive Writing", 2026.
 > https://github.com/ijidak/shannon-writer. Licensed under CC BY 4.0.
 
 `worked-example.py` is code and is under the MIT License in the repo's root

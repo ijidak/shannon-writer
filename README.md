@@ -48,7 +48,7 @@ To accomplish this, I do the following:
 ## What Is In This Repo
 
 - [`theory/`](theory/README.md): the paper version of the pleasantness theory, ["An Information-Theoretic Theory of Pleasantness in Art"](theory/information-theoretic-pleasantness.pdf), with its LaTeX source and a script that recomputes its numbers.
-- [`theory/persuasive-writing/`](theory/persuasive-writing/README.md): a second theory paper, ["A Question-Driven Theory of Persuasive Writing"](theory/persuasive-writing/question-driven-persuasion.pdf). It is the theory for a persuasive writing flow that is planned and not built yet: a simulated reader's first question after each paragraph decides what is written next.
+- [`theory/persuasive-writing/`](theory/persuasive-writing/README.md): a second theory paper, ["An Adversarial Workflow for Persuasive Writing"](theory/persuasive-writing/adversarial-persuasive-writing.pdf). It is the theory for a persuasive writing flow that is planned and not built yet: a simulated reader's first question after each paragraph decides what is written next.
 - [`system-design/`](system-design/README.md): the design of the Shannon Ghostwriter as an implementation-independent specification, ["A Harness for LLM-Based Writing"](system-design/shannon-ghostwriter-design-spec.pdf). It applies the theory to a writing harness with a planning mode, an initial draft mode and an editing loop, followed by a final draft.
 
 ## What the program does

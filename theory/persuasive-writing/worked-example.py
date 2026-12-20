@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Recompute every number in "A Question-Driven Theory of Persuasive Writing".
+"""Recompute every number in "An Adversarial Workflow for Persuasive Writing".
 
 Usage: python3 worked-example.py [--help]
 
