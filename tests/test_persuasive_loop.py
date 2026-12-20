@@ -40,12 +40,15 @@ from shannon_writer.persuasive import (
     TruthText,
     WriterRoleFault,
     check_invariants,
+    editing_plan,
     read_record,
     render_article,
     replay,
+    run_ending,
     write_draft,
 )
 from shannon_writer.persuasive._prompts import load_prompt
+from shannon_writer.persuasive.ending import CONCLUSION_PROMPT
 from shannon_writer.persuasive.fakes import BAD_REPLY, FakeReader, FakeWriterRole
 from shannon_writer.persuasive.loop import (
     REWRITE_SCHEMA,
@@ -160,8 +163,9 @@ def shown(call) -> dict:
 
 
 def request_of(call) -> str:
-    """Which of the loop's four requests to the Writer a call is, by its prompt file."""
-    for name in (TITLE_PROMPT, RULING_PROMPT, SEGMENT_PROMPT, STRENGTHEN_PROMPT):
+    """Which of the loop's four requests to the Writer a call is, by its prompt file, or the
+    ending's request for the conclusion."""
+    for name in (TITLE_PROMPT, RULING_PROMPT, SEGMENT_PROMPT, STRENGTHEN_PROMPT, CONCLUSION_PROMPT):
         if load_prompt(name).strip() in call.system:
             return name
     raise AssertionError("not a request of the writing loop")
@@ -181,6 +185,8 @@ class Obedient:
         blocks, request = shown(call), request_of(call)
         if request == TITLE_PROMPT:
             return {"title": HEADLINE}
+        if request == CONCLUSION_PROMPT:
+            return {"text": "Buy the pan once.", "truths": [blocks["truths_used"][0]["id"]]}
         if request == SEGMENT_PROMPT:
             return paragraph(blocks["part"]["id"], [truth["id"] for truth in blocks["truths"]])
         if request == STRENGTHEN_PROMPT:
@@ -1641,3 +1647,87 @@ def test_the_title_and_the_segment_prompts_state_the_rules_of_wl_1_and_wl_5():
     strengthen = " ".join(load_prompt(STRENGTHEN_PROMPT).split())
     assert "Every factual claim in it must rest on truths in <truths>." in strengthen
     assert "It stays where it is." in strengthen
+
+
+# ---------------------------------------------------------------------- what follows the loop
+
+
+def test_the_ending_follows_the_worked_example(tmp_path):
+    run = worked_example(tmp_path)
+    assert run.run().finished
+    run.writer.add({"text": "Buy the pan once.", "truths": ["t1", "t2", "t5"]})
+    run.reader.add(YES)
+    ending = run_ending(run.state, run.reader, run.writer, run.record)
+
+    assert ending.convincing and run.state.conclusion.truths == ("t1", "t2", "t5")
+    # Section 9.2: with the three negotiation requests and the final verdict, R = 12; with the
+    # selection and three negotiation requests, W = 19.
+    assert len(run.reader.model.calls) == 7 + 1 and len(run.writer.model.calls) == 14 + 1
+    run.same_after_replay()
+
+
+@pytest.mark.parametrize("case", ["no fault", "reader fault", "unruled question", "wrap up"])
+def test_the_ending_accepts_every_state_the_loop_leaves_finished(tmp_path, case):
+    run = Harness(tmp_path, SHORT, pause_every=1)
+    if case == "no fault":
+        run.ask(None, None, None, None)
+        run.obey()
+    elif case == "reader fault":
+        run.reader.add(ReaderQuestion(None), BAD_REPLY, BAD_REPLY, BAD_REPLY)
+        run.obey()
+    elif case == "unruled question":
+        run.ask("Does the handle get hot?")
+        run.writer.add({"title": HEADLINE}, BAD_REPLY, BAD_REPLY, BAD_REPLY)
+        run.obey()
+    else:
+        run.ask("Will it work on induction?")
+        run.obey(accept("t4"))
+    result = run.run()
+
+    assert result.finished and result.cut_short is (case in ("reader fault", "unruled question"))
+    assert (result.unruled is not None) is (case == "unruled question")
+    run.reader.add(YES)
+    ending = run_ending(run.state, run.reader, run.writer, run.record)
+    assert ending.convincing and run.state.phase is Phase.ENDING
+    run.same_after_replay()
+
+
+def test_after_a_writer_fault_the_run_goes_straight_to_the_hand_over(tmp_path):
+    # Parts are still planned.
+    run = Harness(tmp_path, SHORT, retries=0)
+    run.ask(None, None)
+    run.writer.add({"title": HEADLINE}, paragraph("p1", ["t1"]), BAD_REPLY)
+    assert run.run().end is LoopEnd.WRITER_FAILED
+    with pytest.raises(StateError) as caught:
+        run_ending(run.state, run.reader, run.writer, run.record)
+    assert caught.value.rule == "WL-9"
+    plan = editing_plan(run.state)  # the draft as it stands, with no conclusion to keep last
+    assert plan.editing_brief.fixed_last is None
+
+    # A rewrite is still owed.
+    owed = Harness(tmp_path / "owed", SHORT, retries=0)
+    owed.ask(None, "Is it a lot of work?", "Isn't it hard to keep up?")
+    owed.writer.add(
+        {"title": HEADLINE},
+        paragraph("p1", ["t1"]),
+        planned("p2"),
+        paragraph("p2", ["t2"]),
+        ruling("strengthen", same_as="q2", fundamental=False),
+        BAD_REPLY,
+    )
+    assert owed.run().end is LoopEnd.WRITER_FAILED
+    with pytest.raises(StateError):
+        run_ending(owed.state, owed.reader, owed.writer, owed.record)
+    assert editing_plan(owed.state).editing_brief.fixed_last is None
+
+    # No body segment: nothing to end and nothing to hand over.
+    none = Harness(tmp_path / "none", SHORT, retries=0)
+    none.writer.add(BAD_REPLY)
+    assert none.run().end is LoopEnd.WRITER_FAILED
+    for refused in (
+        lambda: run_ending(none.state, none.reader, none.writer, none.record),
+        none.state.hand_over,
+    ):
+        with pytest.raises(StateError) as caught:
+            refused()
+        assert caught.value.rule == "HO-1"

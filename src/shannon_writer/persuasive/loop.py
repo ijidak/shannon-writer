@@ -160,8 +160,10 @@ class LoopEnd(StrEnum):
     the outcome Partial and no further stage."""
     WRITER_FAILED = "writer_failed"
     """The Writer could not write the title, a segment or a strengthened answer, after its
-    retries (Table 11): writing stopped, and the draft is handed over as it stands. There is no
-    draft to hand over when no body segment was written."""
+    retries (Table 11): writing stopped, and the draft is handed over as it stands. The run goes
+    straight to the hand-over, with no conclusion and no verdict: parts are still planned, or a
+    rewrite is still owed, so ``run_ending`` refuses this state. When no body segment was
+    written there is no draft to hand over, and the run is Rejected."""
     CANCELLED = "cancelled"
     """``should_cancel`` said to stop. Nothing was written after it."""
 
@@ -183,7 +185,8 @@ class LoopResult:
 
     @property
     def finished(self) -> bool:
-        """Every planned part is written: the conclusion may be written next."""
+        """Every planned part is written: the ending comes next, and ``run_ending`` accepts the
+        state. This is so also when a fault ended consulting (``cut_short`` is then true)."""
         return self.end is LoopEnd.FINISHED
 
     @property
@@ -221,11 +224,13 @@ def write_draft(
     ``ask_pause`` makes the run attended: it is called with the number of accepted questions at
     each pause and returns a ``PauseChoice`` (or ``"continue"``, ``"wrap up"``, ``"stop"``), or
     ``None`` for no answer. ``should_cancel`` is asked between steps. ``agreement_seq`` is the
-    record's ``agreement`` entry, which the starting outline's entry refers to; when it is not
-    given it is looked up in the record.
+    record's ``agreement`` entry (``NegotiationResult.agreement_seq``), which the starting
+    outline's entry refers to; when it is not given it is looked up in the record.
 
-    Returns a ``LoopResult``. The state and the record are left ready for what comes next: the
-    conclusion after ``finished``, the hand-over of the draft as it stands otherwise.
+    Returns a ``LoopResult``. The state and the record are left ready for what comes next.
+    After ``finished`` that is the ending (``run_ending``), also when a fault ended consulting
+    on the way. After ``writer_failed`` it is the hand-over of the draft as it stands, if a body
+    segment was written. After ``stopped`` and ``cancelled`` no stage follows.
     """
     loop = _Loop(state, reader, writer, record, ask_pause, should_cancel, agreement_seq)
     return loop.run()

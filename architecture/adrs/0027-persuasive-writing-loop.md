@@ -97,10 +97,13 @@ choices are recorded here. None departs from the specification.
 - The worked example of Section 9.2 runs through the loop with scripted models and makes
   exactly the requests the specification counts for this phase: seven to the Reader and fourteen
   to the Writer (the title, six rulings, six segments and one rewrite).
-- `LoopResult` tells the run what to do next: `finished` means the conclusion may be written;
-  `stopped` means the draft is delivered as it stands with no further stage; `writer_failed`
-  means the draft is handed over as it stands, or the run is Rejected if no body segment was
-  written. `cut_short` is true when a fault, a stop or a cancellation shortened the drafting.
+- `LoopResult` tells the run what to do next. `finished` means the ending follows, and
+  `run_ending` accepts the state, also when a fault ended consulting on the way and left a
+  question unruled. `stopped` means the draft is delivered as it stands with no further stage.
+  `writer_failed` means the run goes straight to the hand-over with the draft as it stands, or
+  is Rejected if no body segment was written: parts are still planned or a rewrite is owed, so
+  `run_ending` refuses that state. `cut_short` is true when a fault, a stop or a cancellation
+  shortened the drafting.
 - The quality of a ruling rests on `loop-ruling.md`. No test can show that a model rules well;
   the tests show that the prompt holds the tests in order with the specification's wording, and
   that a reply which contradicts itself is refused.

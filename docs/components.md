@@ -495,7 +495,7 @@ result = write_draft(
     state, reader, writer, record,          # a RunState at agreement, the two roles, the record
     ask_pause=lambda accepted: PauseChoice.WRAP_UP,   # leave out for an unattended run
     should_cancel=event.is_set,
-    agreement_seq=agreement_seq,            # the record's agreement entry
+    agreement_seq=negotiated.agreement_seq, # the record's agreement entry
 )
 result.end           # LoopEnd.FINISHED, STOPPED, WRITER_FAILED or CANCELLED
 result.finished      # every planned part is written: the conclusion comes next
@@ -536,7 +536,11 @@ the state; every step is in the record ([`run-record.md`](run-record.md)). ADR
 - **Faults.** If the Reader fails at a consultation or the Writer fails to rule, the loop stops
   consulting and writes the planned parts that remain (`finished`, with `cut_short` true). If
   the Writer fails to write the title, a segment or a strengthened answer, the loop stops
-  (`writer_failed`): the draft is handed over as it stands, and no conclusion is written.
+  (`writer_failed`): the run goes straight to the hand-over with the draft as it stands, since
+  `run_ending` refuses a state with parts still planned. With no body segment written there is
+  nothing to hand over.
+- **What follows.** After `finished`, `run_ending`. After `writer_failed`, the hand-over. After
+  `stopped` (the person chose *stop* at the pause) and `cancelled`, nothing.
 
 ### The ending: the conclusion, the verdicts and the revision passes
 
