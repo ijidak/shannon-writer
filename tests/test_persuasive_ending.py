@@ -834,14 +834,12 @@ def test_the_final_verdict_is_refused_before_the_hand_over(make):
 
 def test_a_refused_try_leaves_the_state_as_it_was(make):
     """The ending tries a reply on a copy of the state: the copy changes, the state does not."""
-    from shannon_writer.persuasive.ending import _trial
-
     run = make()
     run_ending(
         run.state, run.reader([NO]), run.writer([CONCLUSION_REPLY, BAD_REPLY] * 2), run.record
     )
     before = run.state.to_dict()
-    trial = _trial(run.state)
+    trial = run.state.copy()
     trial.begin_revision()
     trial.revise_segment(Rewrite("p3", "A different paragraph.", ("t3",), RewriteCause.REVISION))
     assert trial.to_dict() != before and run.state.to_dict() == before

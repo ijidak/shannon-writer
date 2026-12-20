@@ -62,6 +62,7 @@ shannon run --help
 | `-y`, `--yes` | Approve the outline, and the answers the planner worked out, without asking |
 | `--review`, `--no-review` | Turn [review by the second writer](review.md) on or off for this run, whatever `review.enabled` says |
 | `--type NAME` | The writing type (default: the `type` key of `project.toml` in the project folder, else `outlined`). See [Writing types](#writing-types) |
+| `--persona ID`, `--benefit ID`, `--truth ID`, `--length N`, `--attended` | Options of `--type persuasive` only. See [A persuasive run](#a-persuasive-run) |
 
 Without `--yes` it shows the outline and reads the answer to "Approve this outline? (yes / edit / re-plan)" from standard input. If there is no answer (the input is empty), nothing is drafted.
 
@@ -82,7 +83,7 @@ $ shannon types
 Writing types:
   outlined    Plan an outline from a brief, draft it in one request, then edit and finalize it (the default).
               Needs no project corpus: a brief (brief.toml, or the interview in the harness).
-  persuasive  A Writer and a simulated Reader agree on a thesis, then the Writer answers the Reader's questions one segment at a time (not built yet).
+  persuasive  A Writer and a simulated Reader agree on a thesis, then the Writer answers the Reader's questions one segment at a time.
               Needs a project: truths.md (at least 3 truths), benefits.md (at least 1 benefit) and personas/<id>.md (at least 1 persona with a soul document).
 
 Choose one with `shannon run --type NAME`, `/type NAME` in the harness, or type = "NAME" in project.toml. Without one, a run is outlined.
@@ -94,6 +95,88 @@ The type is chosen in this order:
 2. otherwise the `type` key of `project.toml` at the top of the project folder, if the file exists and has the key (only that key is read here);
 3. otherwise `outlined`.
 
-`persuasive` is listed but its flow is not built yet: a run of it says so and exits 2, before any model is asked. A name that is not a type, a `project.toml` that is not valid TOML, or a `type` that is not a non-empty string is an error, and nothing is run; the message lists the types, and is worded as `shannon project check` words the same problem. A type may have options of its own for `shannon run`; `shannon run --help` lists them under "options for --type NAME", and giving one to a run of another type is an error.
+A name that is not a type, a `project.toml` that is not valid TOML, or a `type` that is not a non-empty string is an error, and nothing is run; the message lists the types, and is worded as `shannon project check` words the same problem. A type may have options of its own for `shannon run`; `shannon run --help` lists them under "options for --type NAME", and giving one to a run of another type is an error.
 
 `outlined` is the run the rest of this page describes. When a type is given or comes from `project.toml`, `shannon run` first prints a line such as `Writing type: outlined (chosen with --type)`; with neither, its output is as it always was. An outlined run's `run.json` records `"type": "outlined"`; a record written before types existed has no `type` and reads as outlined. ADR 0021 records these choices.
+
+## A persuasive run
+
+`shannon run --type persuasive` (or a `project.toml` that says `type = "persuasive"`) writes an
+article from the project in the folder, with nobody present. The code is
+`shannon_writer/persuasive/run.py`; ADR 0030 records the choices this page describes.
+
+```bash
+shannon run --type persuasive --project ~/cast-iron [--persona ID] [--benefit ID] [--truth ID] [--length N] [--attended]
+```
+
+| Option | Meaning |
+|---|---|
+| `--persona ID` | The persona the article is written for (default: the project's `[defaults]`, else the Writer chooses and says why) |
+| `--benefit ID` | The benefit it promises (default: the project's, else the Writer chooses) |
+| `--truth ID` | The starting truth of the first attempt at an agreement (default: the project's, else drawn at random) |
+| `--length N` | The requested length in body segments (default: the project's, else `persuasive.length`) |
+| `--attended` | Ask on standard input at each pause: `continue`, `wrap up` or `stop`. Without it nothing is asked and the run wraps up at the pause |
+
+A value given here wins over the project's, which wins over the settings (PJ-5). An identifier
+that is not in the project is an error before the run starts: nothing is run and the exit code
+is 2. `--brief` and `--yes` do not apply to this type; if they are given the run says so and goes
+on. In the harness, `/type persuasive` then `/run` runs it unattended, with the project's
+defaults.
+
+What it does, in order (Algorithm 1 of the specification):
+
+1. Loads the project once. That snapshot is what the run uses, whatever happens to the files
+   afterwards (PJ-6).
+2. Works out the limits, creates the run folder, builds the two models, and writes the
+   `run_start` entry of `record.jsonl`: the type, the whole snapshot with its version, the limits,
+   which model plays the Writer and the Reader, whether the run is attended, the choices fixed for
+   it and the seed of its random draws ([`run-record.md`](run-record.md)).
+3. Checks the project is complete for the type. If not, the run ends Rejected with one line per
+   problem, before any request to a model (PJ-3).
+4. Setup and negotiation, the writing loop, the ending, the hand-over to the edit loop and the
+   final draft, and the Reader's verdict on the final text ([`components.md`](components.md)).
+5. Writes the `run_end` entry, then the files.
+
+It prints one line per step: each attempt and round of the negotiation, each question with its
+ruling and the number asked and accepted so far, each segment written, the pause, the verdicts
+and each pass of the edit loop. It does not print the project's text or the article.
+
+What it writes, all inside the project folder and none of it to the corpus files (PJ-7):
+
+| File | What it is |
+|---|---|
+| `final.md` | The article, when one was delivered |
+| `articles/<run folder name>.md` | A copy of the same article, so that the next run does not replace it |
+| `report.md` | The report (below) |
+| `.shannon/runs/<run>/record.jsonl` | Every turn of the run ([`run-record.md`](run-record.md)) |
+| `.shannon/runs/<run>/persuasive-report.json` | The report's facts, for programs |
+| `.shannon/runs/<run>/run.json`, `passes/`, `final.json`, `report.json` | The edit loop's own record, when the draft went through it; `shannon check` reads it |
+
+**The report** adds to the edit loop's report (RC-6): the project and its version; the type; the
+persona, benefit, promise, thesis and starting truth; the negotiation exchange; every question
+with its ruling; the gaps; the number of accepted questions and whether the pause was reached;
+both verdicts with their reasons; the truths behind each paragraph; and every answer the edit
+moved away from its question. Three facts go at the top when they are true: the pause was
+reached, gaps were found, a verdict was *no*. A draft whose last verdict was *no* is delivered
+and never called convincing (EN-6). The same lines are the `run_end` entry's `notes`, with
+anything else to know, such as that one model played both roles.
+
+### The outcome of a persuasive run
+
+The outcome is one of the four every run has, and the exit code follows from it as for any run.
+The three facts above are reported beside the outcome and never change it.
+
+| How the run ended | Outcome | Reason in `run_end` | Exit | Article |
+|---|---|---|---|---|
+| The project is not complete for the type | Rejected | `incomplete project` | 2 | none |
+| Negotiation found no agreement after its attempts | Rejected | `no agreement` | 2 | none |
+| A request failed in setup or negotiation | Rejected | `fault` | 2 | none |
+| The Writer failed before any body segment was written | Rejected | `fault` | 2 | none |
+| Stopped (Ctrl-C, or *stop* at the pause) before any body segment | Rejected | `stopped` | 2 | none |
+| *Stop* at the pause, or Ctrl-C during the writing loop or the ending, after a body segment | Partial | `stopped` | 1 | the draft as it stood; no further stage |
+| A fault cut the drafting short (the Reader failed at a consultation, the Writer failed to rule, to write a segment or the conclusion, or at a revision), and the edit loop ran | Partial, or Rejected if the edit loop delivered nothing | `fault` | 1 or 2 | the edited text |
+| Ctrl-C during the edit loop | The edit loop's (Partial or Rejected) | `stopped` | 1 or 2 | what the edit loop had |
+| Otherwise (the Reader's verdict missing, or *no*, included) | The edit loop's: Converged, Bounded, Partial or Rejected | none, or `fault` for Partial and Rejected | 0, 0, 1 or 2 | the final text |
+
+`combine_outcome` in `persuasive/run.py` is this table; `tests/test_persuasive_run.py` checks it.
+

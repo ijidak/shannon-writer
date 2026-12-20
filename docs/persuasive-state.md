@@ -90,6 +90,7 @@ All of these are read-only properties. Lists come back as tuples.
 | `pause_due`, `strengthen_owed`, `reorderable` | What must or may happen next: a pause to answer; the parts one of which a strengthen must rewrite; the parts a reorder may rearrange |
 | `verdicts`, `revising` | The draft verdicts so far; whether a revision pass is in progress |
 | `to_dict()` | The whole state as JSON values. Two states with the same data behave the same from here on |
+| `copy()` | A copy that changes independently: an operation on the copy never changes the state, and the other way round. The ending tries each Writer reply on one before applying it |
 
 A `WrittenSegment` has `part`, `text`, `truths` (β, WL-5), `heading`, and its purpose (WL-6):
 `origin` (`proof` or `answer`, the origin of its part; `None` for the conclusion) and `answers`,

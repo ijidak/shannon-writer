@@ -173,6 +173,7 @@ def run(
         review=getattr(args, "review", None),
         type_choice=choice,
         type_options=options,
+        read_line=read_line,
     )
     try:
         settings = refresh_models(session)

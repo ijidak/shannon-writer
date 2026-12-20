@@ -96,6 +96,7 @@ So that `persuasive` is on that list before its flow exists, it is registered no
 `writing_types/persuasive_pending.py`. `shannon types` lists it as not built yet, and running it
 says so and makes no run (exit code 2), before any request to a model, as a command listed
 before its code exists does. The module that builds the flow takes its place in `BUILTIN_TYPES`.
+(It has since: `persuasive/run.py` registers the type and the placeholder is gone; ADR 0030.)
 
 ### The same words for a bad project.toml
 

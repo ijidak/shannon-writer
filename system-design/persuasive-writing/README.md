@@ -1,7 +1,8 @@
 # System design: projects, writing types and the persuasive flow
 
 A companion to the [Shannon Ghostwriter specification](../README.md). The flow it describes is
-not built yet; this document is what the build will follow.
+built as the writing type `persuasive`; ADRs 0020 to 0030 record where the code departs from it
+or fills in what it leaves open.
 
 ## The document
 

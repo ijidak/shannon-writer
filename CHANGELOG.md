@@ -8,35 +8,42 @@ All notable changes to Shannon Writer are listed here, newest first. The format 
 
 ### Added
 
+- The persuasive writing type runs. `shannon run --type persuasive --project DIR` (or a project
+  whose `project.toml` says `type = "persuasive"`) writes an article from the project with nobody
+  present: a Writer and a simulated Reader agree on a thesis, the Writer answers the Reader's
+  questions one paragraph at a time, then the usual edit loop and final draft. It writes `final.md`,
+  `report.md`, a copy of the article in `articles/<run>.md` and the record of every turn in
+  `.shannon/runs/<run>/record.jsonl`, and never changes the project's files. Options:
+  `--persona`, `--benefit`, `--truth`, `--length` and `--attended` (ask at the pause; without it
+  nothing is asked). The report starts with the pause, the gaps or a *no* from the Reader when
+  they happened. See "Persuasive writing" in the README and `docs/harness.md`.
 - An example project, `examples/persuasive-cast-iron`: a made-up seller of cast-iron pans with
   25 truths, 3 benefits (one, "cook without any fat", deliberately unsupported) and 2 personas, ready
   for the persuasive flow. `shannon project check --project examples/persuasive-cast-iron` checks it.
-- Settings for the persuasive writing type that is being built: `persuasive.max_starts`,
+- Settings for the persuasive writing type: `persuasive.max_starts`,
   `persuasive.max_rounds`, `persuasive.answers_per_question`, `persuasive.pause_every`,
   `persuasive.max_revisions`, `persuasive.length`, `persuasive.accept_rate` and
   `persuasive.min_truths` (the limits of the specification's Table 3), and `roles.persuasive_writer`
   and `roles.reader` (which model plays the Writer and which plays the simulated Reader). With no
   second writer the primary one plays the Reader, and a note says so. `shannon doctor` now says which
-  model plays each of the two roles and warns when it is the same one. Nothing runs the flow yet, and
-  runs of the existing type are unchanged. See `docs/settings.md`.
+  model plays each of the two roles and warns when it is the same one. Runs of the existing type
+  are unchanged. See `docs/settings.md`.
 - Projects: the corpus a persuasive run writes from, prepared in advance. A project is the folder
   you already have, with `project.toml`, `truths.md`, `benefits.md` and `personas/<id>.md` at the
   top. `shannon project check` lists what is missing or wrong, one line per problem, and exits 2
   if the project is not complete; `shannon project show` prints what it holds and its version;
   `shannon project init` writes starter files without overwriting any; `/project` shows the same
-  in the harness. See `docs/projects.md`. The persuasive flow that reads a project is not built
-  yet, and nothing here calls a model.
+  in the harness. See `docs/projects.md`. None of these commands calls a model.
 - Writing types. Every run has one, which decides how the draft is written; `outlined`, the
   default, is the run the program has always made, unchanged. `shannon types` lists the types,
   `shannon run --type NAME` and `/type NAME` in the harness choose one, and a `type` key in a
   `project.toml` in the project folder sets the folder's default. An outlined run's `run.json`
   now records `"type": "outlined"`; older records read as outlined and still pass `shannon check`.
-  `persuasive` is listed but not built yet: running it says so. `shannon project check --type`
-  takes the same type names.
+  `shannon project check --type` takes the same type names.
 - A second theory paper, "An Adversarial Workflow for Persuasive Writing", in
   `theory/persuasive-writing/`. It argues that questions from a simulated reader are a better way than an outline of topics to
-  guide a language model toward logical, cohesive writing, and is the theory for a persuasive
-  writing flow that is planned and not built yet.
+  guide a language model toward logical, cohesive writing, and is the theory for the persuasive
+  writing type.
 - A draft design specification, "The Persuasive Writing Flow: An Adversarial Workflow for the
   Shannon Ghostwriter", in `system-design/persuasive-writing/`. It specifies projects (a corpus
   of truths, benefits and reader personas prepared in advance, so that a run can go unattended),

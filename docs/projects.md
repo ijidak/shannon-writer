@@ -10,8 +10,8 @@ A project is the project folder the harness already has: the folder you start `s
 the one `shannon run --project DIR` names. The corpus is a few files at the top of it.
 
 This page covers the files, the three commands that check and show them, and the rules a run
-follows. The persuasive flow itself, which reads a project, is built separately; nothing on this
-page calls a model.
+follows. Nothing on this page calls a model. To write an article from a project, run
+`shannon run --type persuasive --project DIR` ([`harness.md`](harness.md#a-persuasive-run)).
 
 ## The files
 
@@ -25,6 +25,7 @@ my-project/
     shopper.md
   brief.toml          (the brief of the piece, as before)
   final.md  report.md (what a run writes: not part of the corpus)
+  articles/           (a copy of each persuasive run's article: not part of the corpus)
   .shannon/           (what a run writes: not part of the corpus)
 ```
 
@@ -48,7 +49,7 @@ starting_truth = "T2"           # the identifier of a truth
 length = 6                      # requested length in body segments; at least 1
 
 [persuasive]                    # optional: overrides the persuasive settings for this project
-starts = 2
+max_starts = 2                  # any persuasive.* setting, by its name (docs/settings.md)
 ```
 
 A choice you leave out of `[defaults]` is made by the Writer, who gives its reason. A value given
@@ -155,8 +156,14 @@ it.
 - **It never changes the corpus** (PJ-7). What a run learns about the project, such as a gap, goes
   in its report. Only `shannon project init` ever writes a corpus file, and it never overwrites
   one.
-- **The files a run writes are not the corpus.** `final.md`, `report.md` and `.shannon/` sit in the
-  same folder but are outputs, so writing them does not change the project or its version.
+- **The files a run writes are not the corpus.** `final.md`, `report.md`, `articles/` and
+  `.shannon/` sit in the same folder but are outputs, so writing them does not change the project
+  or its version. Each persuasive run keeps its own copy of its article as
+  `articles/<run folder name>.md`, so the next run does not replace it.
+- **The limits come from three places** (PJ-5): a value given when the run is started
+  (`--length`), then the project's (`[defaults] length`, then the `[persuasive]` table), then the
+  settings. A `[persuasive]` key that is not a persuasive setting, or a value out of range, stops
+  the run before it starts, with a message naming it.
 - **Any number of runs may use a project**, one after another or at the same time (PJ-8): they
   only read it.
 
