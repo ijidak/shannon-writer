@@ -61,6 +61,7 @@ class EntryKind(StrEnum):
     GAP = "gap"
     PAUSE = "pause"
     HANDOVER = "handover"
+    REDRAFT = "redraft"
     EDIT_PASS = "edit_pass"
     FAULT = "fault"
     RETRY = "retry"
@@ -95,6 +96,7 @@ ACTORS: Mapping[EntryKind, frozenset[Actor]] = {
     EntryKind.GAP: frozenset({_W, _C}),
     EntryKind.PAUSE: frozenset({_H, _C}),
     EntryKind.HANDOVER: frozenset({_C}),
+    EntryKind.REDRAFT: frozenset({_W}),
     EntryKind.EDIT_PASS: frozenset({_C}),
     EntryKind.FAULT: frozenset({_C}),
     EntryKind.RETRY: frozenset({_C}),

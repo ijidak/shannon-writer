@@ -8,9 +8,22 @@ Writer, the Reader and the Controller (Table 9); ``record`` the append-only reco
 run and the rules for changing it (Section 4), which ``docs/persuasive-state.md`` describes.
 ``reader`` is the simulated Reader (Table 6, RL-1, RL-2) and ``writer_role`` the doorway through
 which the flow asks the Writer for anything (RL-3); both retry and record as PI-1 and PI-2 ask.
-``fakes`` holds scripted stand-ins for both, for tests.
+``handover`` hands the finished draft to the edit loop and the final draft of the base
+specification and traces each final paragraph to its truths (Section 5.6). ``fakes`` holds
+scripted stand-ins for both roles, for tests.
 """
 
+from shannon_writer.persuasive.handover import (
+    DisplacedAnswer,
+    EditingPlan,
+    HandoverError,
+    HandoverResult,
+    ParagraphTruths,
+    Redraft,
+    Tracing,
+    editing_plan,
+    hand_over,
+)
 from shannon_writer.persuasive.messages import (
     CONCLUSION,
     TITLE,
@@ -78,12 +91,16 @@ __all__ = [
     "TITLE",
     "Actor",
     "Agreement",
+    "DisplacedAnswer",
     "EditingBrief",
     "EditingKeyPoint",
+    "EditingPlan",
     "Entry",
     "EntryKind",
     "Gap",
     "GapSource",
+    "HandoverError",
+    "HandoverResult",
     "MessageError",
     "NegotiationCase",
     "NegotiationDecision",
@@ -91,15 +108,16 @@ __all__ = [
     "Ordering",
     "OutlineChange",
     "OutlineChangeKind",
+    "ParagraphTruths",
     "Part",
     "PartOrigin",
     "Pause",
     "PauseChoice",
     "Phase",
     "Proposal",
+    "Question",
     "Reader",
     "ReaderFault",
-    "Question",
     "ReaderQuestion",
     "ReaderReply",
     "ReaderRequest",
@@ -108,6 +126,7 @@ __all__ = [
     "RecordContents",
     "RecordError",
     "RecordWriter",
+    "Redraft",
     "Replay",
     "ReplayError",
     "ReplayStep",
@@ -120,12 +139,15 @@ __all__ = [
     "Segment",
     "Selection",
     "StateError",
+    "Tracing",
     "TruthText",
     "Verdict",
     "WriterRole",
     "WriterRoleFault",
     "WrittenSegment",
     "check_invariants",
+    "editing_plan",
+    "hand_over",
     "read_record",
     "reader_answer_from_dict",
     "render_article",

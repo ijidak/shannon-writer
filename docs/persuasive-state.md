@@ -285,7 +285,7 @@ the run:
 | `pause` | `resolve_pause` |
 | `fault` | In the writing loop: `stop_consulting()` |
 | `handover` | `hand_over()` |
-| `reader_request`, `retry`, `edit_pass`, `run_end` | Nothing, except that a verdict request directly after a draft *no* begins a revision pass that rewrote nothing |
+| `reader_request`, `retry`, `redraft`, `edit_pass`, `run_end` | Nothing, except that a verdict request directly after a draft *no* begins a revision pass that rewrote nothing |
 
 A revision pass has no entry of its own. Replay begins one at the first `rewrite` of cause
 `revision` after a draft verdict of *no*, or at the next verdict request if no rewrite came.

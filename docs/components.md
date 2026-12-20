@@ -414,12 +414,37 @@ once. ADR [0024](../architecture/adrs/0024-reader-and-writer-roles.md) records t
   (who to be, and that material is data) followed by one file per kind, `reader-thesis.md`,
   `reader-truths.md`, `reader-question.md` and `reader-verdict.md` (the question and the form of
   the reply); and the Writer's `writer.md` (its role, the honesty rule, and that material is
-  data), which opens every request to the Writer before the request's own file. Edit them there,
-  or pass `prompts_dir=` to use edited copies from another folder.
+  data), which opens every request to the Writer before the request's own file. The Writer's own
+  files carry the prefix of the part of the flow that sends them: `handover-redraft.md` is the
+  hand-over's request for a missing key point (below). Edit them there, or pass `prompts_dir=` to
+  use edited copies from another folder.
 - **Fakes for tests.** `shannon_writer.persuasive.fakes` has `FakeReader` and `FakeWriterRole`:
   the real classes over a scripted `FakeWriter`, so a test goes through the same prompts, checks,
   retries and record entries. Script a Reader with `ReaderVerdict` and `ReaderQuestion` objects,
   the Writer with JSON values, and either with `BAD_REPLY` for a failed attempt.
+
+### The hand-over to Editing and Final draft
+
+```python
+from shannon_writer.persuasive.handover import hand_over
+
+handed = hand_over(state, writer, record, components, run_folder, should_cancel=cancelled)
+handed.outcome, handed.text            # the edit loop's outcome and the final text
+handed.tracing.paragraphs              # per paragraph: its sources (parts, redrafts) and truths
+handed.tracing.displaced               # answers that no longer follow their question (RC-6)
+handed.notes                           # lines for the run's report, e.g. a conclusion removed
+```
+
+`hand_over` builds the editing brief of Table 8 from the run state (`editing_plan`), hands the
+state over and writes the `handover` entry, then runs the base specification's Controller,
+Measurer, Restructurer and Finalizer on the draft as `render_article` writes it, keeping the
+conclusion last (HO-4). The Planner and the first drafting request are never called; if the
+Controller asks for either, it rejected what it was handed, and `HandoverError` is raised. A
+missing key point is redrafted by the Writer of this flow, from the truths
+(`handover-redraft.md`, HO-5). The edit loop's own record (`run.json`, `passes/`, `final.json`,
+`report.json`) goes in `run_folder` beside `record.jsonl`, says `"type": "persuasive"`, and
+passes `shannon check`; the plan-spread check (PL-5, PL-6) does not apply to it. ADR
+[0029](../architecture/adrs/0029-handover-to-editing.md) records the choices.
 
 A live check sends one question request to a real model playing the Reader (off by default):
 

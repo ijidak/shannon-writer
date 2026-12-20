@@ -904,7 +904,8 @@ class EditingBrief(JsonRecord):
     the soul document; ``sections`` are the draft's headings in order, empty when it has none
     (one section anchored by the title, HO-3); ``key_points`` are one per body segment, the
     statement of its purpose; ``fixed_last`` is the part whose paragraph Editing must keep last
-    (HO-4); ``truths`` are the source material, as data.
+    (HO-4), or ``None`` for a draft handed over with no conclusion because a fault cut it short
+    (Table 11); ``truths`` are the source material, as data.
     """
 
     overall_thought: str
@@ -915,12 +916,13 @@ class EditingBrief(JsonRecord):
     truths: tuple[TruthText, ...]
     sections: tuple[str, ...] = ()
     form: str = "Persuasive article"
-    fixed_last: str = CONCLUSION
+    fixed_last: str | None = CONCLUSION
 
     def __post_init__(self) -> None:
         what = "editing brief"
-        for name in ("overall_thought", "reader_goal", "reader", "title", "form", "fixed_last"):
+        for name in ("overall_thought", "reader_goal", "reader", "title", "form"):
             _need_text(what, name.replace("_", " "), getattr(self, name))
+        _optional_text(what, "fixed last", self.fixed_last)
         key_points = _freeze_list(self, what, "key_points")
         if not key_points:
             raise MessageError(f"{what}: key points is empty")

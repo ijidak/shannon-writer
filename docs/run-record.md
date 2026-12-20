@@ -112,6 +112,7 @@ its latest text is the last `segment` or `rewrite` entry for `p3`.
 | `gap` | controller after a Gap ruling; writer from a verdict | the gap | its source |
 | `pause` | human if answered; controller otherwise | `Pause` | the ruling that reached it |
 | `handover` | controller | `EditingBrief` | none |
+| `redraft` | writer | a missing key point redrafted (HO-5) | the hand-over |
 | `edit_pass` | controller | `PassRecord` of `core.record` | the hand-over |
 | `fault` | controller | the failed request | the request, for the Reader |
 | `retry` | controller | the failed attempt | the request, for the Reader |
@@ -373,14 +374,40 @@ Written once the editing brief is fixed, after the last draft verdict (HO-1). `d
 | `title` | text | The title |
 | `sections` | list of text | The draft's headings in order; `[]` for one section anchored by the title (HO-3) |
 | `key_points` | list of `{"part", "statement", "weight"}` | One per body segment: the statement of its purpose, weight 1 |
-| `fixed_last` | text | The part whose paragraph must stay last: `conclusion` (HO-4) |
+| `fixed_last` | text or null | The part whose paragraph must stay last: `conclusion` (HO-4); `null` for a draft handed over with no conclusion because a fault cut it short (Table 11) |
 | `truths` | list of `{"id", "statement", "source"}` | The truths, as source material |
+
+`persuasive.handover.hand_over` writes it, after `RunState.hand_over`, and then runs the edit
+loop and the final draft of the base specification on the draft (Algorithm 4, lines 8 and 9).
+The `Brief` and `Outline` the edit loop reads are built from the same values; they are in the
+run folder as the edit loop's own `brief.json` and `outline.json` (ADR 0029).
+
+### `redraft`
+
+The edit loop found a key point missing and asked for it to be redrafted, and the Writer wrote
+it (HO-5). Written by the hand-over's Drafter as the edit loop asks, so before the `edit_pass` of
+the pass that asked. `refs`: `[the handover]`. A redraft the Writer could not give after its
+retries has a `fault` entry (step `redraft`) instead, and the edit loop carries on without it.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `key_points` | list of text | The parts whose purpose the new text conveys: the key points of the editing brief that were missing |
+| `section` | integer | The section it goes in: 0 for the one under the title, then one per heading |
+| `heading` | text | That section's heading, or the title for section 0 |
+| `text` | text | The new text, with no heading |
+| `truths` | list of text | β, the truths the new text rests on: at least one (WL-5) |
+
+The edit loop's `run.json` lists the same redraft under `redrafts`, with the identifiers its
+sentences were given, so each sentence of the final text can be traced to the truths it rests on
+(HO-7).
 
 ### `edit_pass`
 
 One pass of the edit loop of the base specification, in order, between the hand-over and the
 final verdict. `data` is a `PassRecord` of `shannon_writer.core.record`, as its `to_dict` gives
-it. `refs`: `[the handover]`.
+it: the same as the pass's file `passes/pass-NNN.json` in the edit loop's own record, where `NNN`
+is its `number`. `refs`: `[the handover]`. It is written as the pass ends; a pass that a cancel
+cut short is written when the edit loop returns.
 
 ### `fault`
 
@@ -436,8 +463,8 @@ For the worked example of the specification (Section 9.2), the record reads:
    `segment`.
 4. `segment` (conclusion); `reader_request` (verdict), `reader_answer`; any `rewrite` entries of a
    revision pass and the verdict again.
-5. `handover`; one `edit_pass` per pass; `reader_request` (verdict) on the final text,
-   `reader_answer`; `run_end`.
+5. `handover`; one `edit_pass` per pass, each after any `redraft` its pass asked for;
+   `reader_request` (verdict) on the final text, `reader_answer`; `run_end`.
 
 Replaying these entries in order rebuilds the outline and the article at every step without a
 request to a model (RC-4). `replay` of `persuasive.state` does it: it applies each entry to a new

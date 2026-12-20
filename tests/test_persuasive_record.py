@@ -73,6 +73,7 @@ def test_entry_kinds_cover_table_10_and_every_kind_has_an_actor():
         "gap",
         "pause",
         "handover",
+        "redraft",
         "edit_pass",
         "fault",
         "retry",
