@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your first persuasive run · Shannon Writer</title>
+  <link rel="icon" href="art/feather.svg">
+  <link rel="stylesheet" href="guide.css">
+  <script src="guide.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <nav class="wrap" aria-label="Documentation">
+    <a class="brand" href="index.html"><img src="art/feather.svg" width="36" height="36" alt="">Shannon Writer</a>
+    <a class="home" href="index.html#guides"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z"/></svg>All guides</a>
+    <a class="source" href="first-persuasive-run.md"><span>View </span>Markdown <b aria-hidden="true">↗</b></a>
+  </nav>
+</header>
+<main id="main" class="wrap chapter">
+  <section class="intro">
+    <div>
+      <div class="eyebrow">Guide 14 &nbsp; / &nbsp; Using Shannon</div>
+      <h1>Your first persuasive run</h1>
+      <p>Check the example project and estimate model requests before you spend anything.</p>
+    </div>
+    <div class="plate sand"><img src="art/first-persuasive-run.svg" alt=""></div>
+  </section>
+  <figure>
+    <figcaption>Fig. 14 &nbsp; / &nbsp; Before a live run</figcaption>
+    <h2>Check the project without spending tokens</h2>
+    <div class="flow">
+      <div class="node mint"><small>01 · Files</small><strong>Check completeness</strong>The sample includes 25 truths, three benefits, and two personas.</div>
+      <div class="node"><small>02 · Models</small><strong>Check key sources</strong>Offline doctor checks that keys exist. Omit the offline flag to send small test requests.</div>
+      <div class="node sand"><small>03 · Estimate</small><strong>Count requests</strong>Review the expected and upper estimates for the Writer and Reader before running.</div>
+    </div>
+    <p>From the repository root, copy the example to a fresh folder so the run keeps its outputs separate.</p>
+    <pre>cp -R examples/persuasive-cast-iron ~/cast-iron-first-run
+cd ~/cast-iron-first-run
+shannon project check
+shannon doctor --offline
+shannon run --type persuasive --estimate</pre>
+  </figure>
+  <section>
+    <h2>Read the estimate</h2>
+    <p>Default settings on the sample give four starting truths and roughly 13 Reader and 21 Writer requests for a first-attempt agreement. The estimates exclude retries and the extra work of editing and polishing. Actual usage depends on the dialogue.</p>
+  </section>
+  <section>
+    <h2>Start a live run</h2>
+    <p>This command sends material to your configured providers and can incur charges. Add <code>--attended</code> to decide whether to continue, wrap up, or stop at a pause. Unattended runs wrap up after 20 accepted questions by default.</p>
+    <pre>shannon run --type persuasive --benefit B1 --persona induction-cook</pre>
+    <p>Read <code>final.md</code> alongside the gaps and verdicts in <code>report.md</code>. Each run keeps an article copy in <code>articles/</code>. Inspect the <a href="run-record.html">record</a> and run <code>shannon check</code> to verify the steps.</p>
+  </section>
+  <nav class="pager" aria-label="Read in order">
+    <a href="persuasive-writing.html"><small>← Previous</small>Persuasive writing</a>
+    <a href="persuasive-walkthrough.html"><small>Next →</small>A persuasive example</a>
+  </nav>
+</main>
+<footer class="wrap"><span>Shannon Writer &nbsp; / &nbsp; Documentation</span><a href="#main">Back to top ↑</a></footer>
+</body>
+</html>

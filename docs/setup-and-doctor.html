@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Setup &amp; doctor · Shannon Writer</title>
+  <link rel="icon" href="art/feather.svg">
+  <link rel="stylesheet" href="guide.css">
+  <script src="guide.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <nav class="wrap" aria-label="Documentation">
+    <a class="brand" href="index.html"><img src="art/feather.svg" width="36" height="36" alt="">Shannon Writer</a>
+    <a class="home" href="index.html#guides"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z"/></svg>All guides</a>
+    <a class="source" href="setup-and-doctor.md"><span>View </span>Markdown <b aria-hidden="true">↗</b></a>
+  </nav>
+</header>
+<main id="main" class="wrap chapter">
+  <section class="intro">
+    <div>
+      <div class="eyebrow">Guide 01 &nbsp; / &nbsp; Using Shannon</div>
+      <h1>Setup &amp; doctor</h1>
+      <p>Start with one API key. The setup wizard connects your writing and scoring models, then doctor tells you whether each one is ready.</p>
+    </div>
+    <div class="plate mint"><img src="art/setup-and-doctor.svg" alt=""></div>
+  </section>
+  <figure>
+    <figcaption>Fig. 01 &nbsp; / &nbsp; Model setup</figcaption>
+    <h2>Two routes to the same jobs</h2>
+    <div class="hub mono">shannon setup</div>
+    <div class="branches">
+      <div class="node mint"><small>Recommended</small><strong>OpenRouter</strong>One key gives you a choice of models. Type part of a name to narrow the list, or press Enter for the default.</div>
+      <div class="node blue"><small>Direct access</small><strong>Provider keys</strong>Use Anthropic, Google Gemini, or Cerebras directly. Supply a key for each provider you choose.</div>
+    </div>
+    <div class="hub">Choose models</div>
+    <span class="down" aria-hidden="true">↓</span>
+    <div class="flow">
+      <div class="node"><small>01 · Primary writer</small><strong>Write the piece</strong>Plans the outline, drafts the text, and finishes the prose by default.</div>
+      <div class="node sand"><small>02 · Optional writer</small><strong>Review the work</strong>Choose another provider or model family for a second opinion. You can skip this.</div>
+      <div class="node"><small>03 · Scorer</small><strong>Judge small changes</strong>Pick a fast model. Even a short piece can take hundreds of small requests.</div>
+    </div>
+    <p>Setup sends a small test request to each model unless you pass <code>--no-check</code>. Press Ctrl-C at a question to leave without saving.</p>
+  </figure>
+  <section>
+    <h2>Make the first connection</h2>
+    <div class="columns">
+      <div>
+        <pre><span>shannon</span> setup
+<span>shannon</span> doctor</pre>
+        <p>Run these in order after installation. Doctor reports the provider, model, key source, request result, and elapsed time for each slot. Any failed slot gives exit code 1.</p>
+      </div>
+      <div>
+        <h3>Where the key goes</h3>
+        <p>Enter a key at the hidden prompt to save it in your private <code>credentials.toml</code>. Or name an environment variable and leave the key there. Only its name belongs in <code>config.toml</code>.</p>
+      </div>
+    </div>
+  </section>
+  <section>
+    <h2>Read a failed check</h2>
+    <details open><summary>Doctor can’t find the key</summary><p>Run <code>shannon doctor --offline</code> to check key lookup without a request. Use <code>shannon config path</code> to find the credentials file. An offline pass only confirms that the key exists.</p></details>
+    <details><summary>The key was refused, the account is empty, or the model is unknown</summary><p>Setup stops for these failures. Check the account, run <code>shannon setup</code> to replace the key, or choose an available model. Keep key values out of shell commands.</p></details>
+    <details><summary>The provider is busy, unreachable, or rate limited</summary><p>Setup retries twice, then keeps the choice with a warning. Check your connection and run <code>shannon doctor</code> again later.</p></details>
+    <p class="note">Already have <code>OPENROUTER_API_KEY</code> set? Use <code>shannon setup --yes</code> to accept the remaining defaults. See <a href="settings.html">Settings &amp; models</a> to change just one value later.</p>
+  </section>
+  <nav class="pager" aria-label="Read in order">
+    <a href="index.html"><small>← Previous</small>All guides</a>
+    <a href="brief.html"><small>Next →</small>Writing a brief</a>
+  </nav>
+</main>
+<footer class="wrap"><span>Shannon Writer &nbsp; / &nbsp; Documentation</span><a href="#main">Back to top ↑</a></footer>
+</body>
+</html>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 146" stroke="#193b38" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" fill="#fffdf4">
+<defs>
+  <pattern id="h" width="4" height="6" patternTransform="rotate(40)" patternUnits="userSpaceOnUse"><path d="M1 0V6" stroke-width="1"/></pattern>
+  <style>.a{fill:#ad94db}.b{fill:#e0ccfa}.ink{fill:#193b38}.lines{fill:none}.shade{fill:url(#h)}</style>
+</defs>
+<ellipse cx="120" cy="125" rx="74" ry="5" class="shade" stroke="none"/>
+<path d="M33 60q7 0 7-11 0 11 7 11-7 0-7 11 0-11-7-11M189 39q10 0 10-15 0 15 10 15-10 0-10 15 0-15-10-15" class="a" stroke-width="1.5"/>
+<path d="M52 90h8m-4 -4v8m125 5h8m-4 -4v8M72 33l-6 -6m-1 14-10 -2m22 -14-2 -7" class="lines" stroke-width="1.8"/>
+<path class="lines" d="M118 30v66M79 95V73h82v20" fill="none"/>
+<path d="M93 28l26-13 26 13v28l-26 13-26-13Z" class="a"/>
+<path d="M93 28l26 13 26-13-26-13Z"/><path d="M119 41v28l26-13V28Z" class="shade"/>
+<path d="M55 86l24-12 24 12v25l-24 12-24-12Z" class="b"/><path d="M55 86l24 12 24-12-24-12Z"/><path d="M79 98v25l24-12V86Z" class="a"/>
+<path d="M135 86l24-12 24 12v25l-24 12-24-12Z" class="b"/><path d="M135 86l24 12 24-12-24-12Z"/><path d="M159 98v25l24-12V86Z" class="shade"/>
+</svg>

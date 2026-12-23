@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 146" stroke="#193b38" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" fill="#fffdf4">
+<defs>
+  <pattern id="h" width="4" height="6" patternTransform="rotate(40)" patternUnits="userSpaceOnUse"><path d="M1 0V6" stroke-width="1"/></pattern>
+  <style>.a{fill:#709edc}.b{fill:#c6ddfa}.ink{fill:#193b38}.lines{fill:none}.shade{fill:url(#h)}</style>
+</defs>
+<ellipse cx="120" cy="125" rx="74" ry="5" class="shade" stroke="none"/>
+<path d="M33 60q7 0 7-11 0 11 7 11-7 0-7 11 0-11-7-11M189 39q10 0 10-15 0 15 10 15-10 0-10 15 0-15-10-15" class="a" stroke-width="1.5"/>
+<path d="M52 90h8m-4 -4v8m125 5h8m-4 -4v8M72 33l-6 -6m-1 14-10 -2m22 -14-2 -7" class="lines" stroke-width="1.8"/>
+<g transform="rotate(-6 120 70)"><rect x="73" y="34" width="110" height="83" rx="6" class="a"/>
+<rect x="66" y="27" width="109" height="82" rx="6"/>
+<path d="M66 47h109" class="lines"/><path d="M76 37h1m7 0h1m7 0h1" stroke-width="4"/>
+<path d="M100 65L85 78l15 13m41-26 15 13-15 13m-15-31-12 36" class="lines" stroke-width="5"/></g>
+</svg>

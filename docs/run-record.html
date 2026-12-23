@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The run record · Shannon Writer</title>
+  <link rel="icon" href="art/feather.svg">
+  <link rel="stylesheet" href="guide.css">
+  <script src="guide.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <nav class="wrap" aria-label="Documentation">
+    <a class="brand" href="index.html"><img src="art/feather.svg" width="36" height="36" alt="">Shannon Writer</a>
+    <a class="home" href="index.html#guides"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z"/></svg>All guides</a>
+    <a class="source" href="run-record.md"><span>View </span>Markdown <b aria-hidden="true">↗</b></a>
+  </nav>
+</header>
+<main id="main" class="wrap chapter">
+  <section class="intro">
+    <div>
+      <div class="eyebrow">Guide 16 &nbsp; / &nbsp; Under the hood</div>
+      <h1>The run record</h1>
+      <p>Follow the links between requests, answers, and revisions in a persuasive run.</p>
+    </div>
+    <div class="plate blue"><img src="art/run-record.svg" alt=""></div>
+  </section>
+  <figure>
+    <figcaption>Fig. 16 &nbsp; / &nbsp; One line per event</figcaption>
+    <h2>How an answer points back to its request</h2>
+    <div class="flow">
+      <div class="node blue"><small>Entry 6</small><strong>Reader request</strong>The record captures what the simulated Reader was asked to judge.</div>
+      <div class="node"><small>Entry 7</small><strong>Reader answer</strong>The Reader says no and gives a reason. Its <code>refs</code> field contains <code>[6]</code>.</div>
+      <div class="node mint"><small>Later entries</small><strong>Follow the decision</strong>Read the next proposal or change of order to see what the Writer did with that objection.</div>
+    </div>
+    <p>Each line in <code>record.jsonl</code> has six fields. The sequence number and UTC time tell you when. The kind and actor tell you what happened and who acted. Data holds the details and references link earlier entries.</p>
+  </figure>
+  <section>
+    <h2>Inspect a persuasive run</h2>
+    <pre>shannon record
+shannon record --kind reader_answer --kind ruling
+shannon check</pre>
+    <p>The summary omits the project and article text. Treat the raw <code>--json</code> output as private because it includes both. The record survives rejection and faults.</p>
+    <p class="note">A rewrite adds a new line pointing to the earlier text. The original stays in place so <a href="persuasive-state.html">replay</a> can reconstruct the article at each turn.</p>
+  </section>
+  <nav class="pager" aria-label="Read in order">
+    <a href="persuasive-walkthrough.html"><small>← Previous</small>A persuasive example</a>
+    <a href="persuasive-state.html"><small>Next →</small>Persuasive run state</a>
+  </nav>
+</main>
+<footer class="wrap"><span>Shannon Writer &nbsp; / &nbsp; Documentation</span><a href="#main">Back to top ↑</a></footer>
+</body>
+</html>

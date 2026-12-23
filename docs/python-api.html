@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Python API · Shannon Writer</title>
+  <link rel="icon" href="art/feather.svg">
+  <link rel="stylesheet" href="guide.css">
+  <script src="guide.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <nav class="wrap" aria-label="Documentation">
+    <a class="brand" href="index.html"><img src="art/feather.svg" width="36" height="36" alt="">Shannon Writer</a>
+    <a class="home" href="index.html#guides"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z"/></svg>All guides</a>
+    <a class="source" href="python-api.md"><span>View </span>Markdown <b aria-hidden="true">↗</b></a>
+  </nav>
+</header>
+<main id="main" class="wrap chapter">
+  <section class="intro">
+    <div>
+      <div class="eyebrow">Guide 09 &nbsp; / &nbsp; Under the hood</div>
+      <h1>The Python API</h1>
+      <p>Use <code>shannon_writer</code> to examine a draft or move a paragraph from Python. The core data types work locally, so you can try a structural edit without configuring a provider.</p>
+    </div>
+    <div class="plate blue"><img src="art/python-api.svg" alt=""></div>
+  </section>
+  <figure>
+    <figcaption>Fig. 09 &nbsp; / &nbsp; A structural edit</figcaption>
+    <h2>Move the paragraph, keep its identity</h2>
+    <div class="compare">
+      <div>
+        <small>Original structure</small>
+        <div><b>p0</b> A pot of basil</div>
+        <div><b>p1</b> Planting</div>
+        <div class="peach"><b>p2</b> Fill it with soil.</div>
+        <div class="mint"><b>p3</b> Choose a pot.</div>
+      </div>
+      <svg aria-hidden="true" viewBox="0 0 100 96" fill="none" stroke-width="2.5">
+        <path d="M0 23C48 23 52 73 98 73l-9-7m9 7-9 5" stroke="#bc512a"/>
+        <path d="M0 73C48 73 52 23 98 23l-9-7m9 7-9 5" stroke="#0c6659"/>
+      </svg>
+      <div>
+        <small>New structure</small>
+        <div><b>p0</b> A pot of basil</div>
+        <div><b>p1</b> Planting</div>
+        <div class="mint"><b>p3</b> Choose a pot.</div>
+        <div class="peach"><b>p2</b> Fill it with soil.</div>
+      </div>
+    </div>
+    <p><code>move_paragraph("p3", 0)</code> puts p3 first among the body paragraphs in its section. The title and heading stay fixed. You still have the original structure for comparison.</p>
+  </figure>
+  <section>
+    <h2>Try the move locally</h2>
+    <pre><span>from</span> shannon_writer.core <span>import</span> Structure, MarkdownSegmenter
+
+work = Structure.from_texts([
+    (<i>"title"</i>, [<i>"A pot of basil"</i>]),
+    (<i>"heading"</i>, [<i>"Planting"</i>]),
+    (<i>"body"</i>, [<i>"Fill it with soil."</i>]),
+    (<i>"body"</i>, [<i>"Choose a pot."</i>]),
+])
+edited = work.move_paragraph(<i>"p3"</i>, 0)
+assert edited.check_invariants() == []
+assert not edited.same_as(work)
+print(MarkdownSegmenter().render(edited))</pre>
+    <p>With a draft and outline already in hand, use <code>MarkdownSegmenter().segment(draft, outline)</code>. A missing, changed, or misplaced heading raises <code>HeadingFault</code>. Load the reader’s instructions with <code>Brief.load_toml("brief.toml")</code>.</p>
+  </section>
+  <section>
+    <h2>Where models enter</h2>
+    <div class="columns">
+      <div>
+        <h3>Generating text</h3>
+        <p><code>build_writer</code> takes a provider, model name, and key. Use <code>write</code> for one reply, <code>stream</code> for chunks, or <code>write_json</code> for structured output. In tests, give <code>FakeWriter</code> a list of prepared replies.</p>
+      </div>
+      <div>
+        <h3>Collecting scores</h3>
+        <p><code>build_scoring_model</code> takes settings and a cache path. Ask for a rating, a choice, or a yes/no answer. <code>ask_many</code> runs requests concurrently and returns them in input order. Use <code>FakeScoringModel</code> in tests.</p>
+      </div>
+    </div>
+    <p class="note">The scoring client checks each reply and caches the first valid answer for the same model, instructions, context, and questions. Edit an earlier sentence and the context can change.</p>
+  </section>
+  <nav class="pager" aria-label="Read in order">
+    <a href="components.html"><small>← Previous</small>How the parts fit</a>
+    <a href="development.html"><small>Next →</small>Development</a>
+  </nav>
+</main>
+<footer class="wrap"><span>Shannon Writer &nbsp; / &nbsp; Documentation</span><a href="#main">Back to top ↑</a></footer>
+</body>
+</html>

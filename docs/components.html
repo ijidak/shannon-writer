@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How the parts fit · Shannon Writer</title>
+  <link rel="icon" href="art/feather.svg">
+  <link rel="stylesheet" href="guide.css">
+  <script src="guide.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <nav class="wrap" aria-label="Documentation">
+    <a class="brand" href="index.html"><img src="art/feather.svg" width="36" height="36" alt="">Shannon Writer</a>
+    <a class="home" href="index.html#guides"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z"/></svg>All guides</a>
+    <a class="source" href="components.md"><span>View </span>Markdown <b aria-hidden="true">↗</b></a>
+  </nav>
+</header>
+<main id="main" class="wrap chapter">
+  <section class="intro">
+    <div>
+      <div class="eyebrow">Guide 08 &nbsp; / &nbsp; Under the hood</div>
+      <h1>How the parts fit</h1>
+      <p>Writing models propose the prose. A scoring model judges how it reads. The Controller uses those judgments to decide what happens next and records each decision.</p>
+    </div>
+    <div class="plate lilac"><img src="art/components.svg" alt=""></div>
+  </section>
+  <figure>
+    <figcaption>Fig. 08 &nbsp; / &nbsp; Inside the Controller</figcaption>
+    <h2>The outlined path from brief to final text</h2>
+    <div class="flow">
+      <div class="node peach"><small>Writer</small><strong>Planner</strong>Fill gaps in the brief. Allocate words and weight to key points under each heading.</div>
+      <div class="node peach"><small>Writer</small><strong>Drafter</strong>Write the approved outline in Markdown with the title and headings intact.</div>
+      <div class="node"><small>Code</small><strong>Segmenter</strong>Check the headings. Assign identifiers to paragraphs and sentences.</div>
+    </div>
+    <span class="down" aria-hidden="true">↓</span>
+    <div class="loop">
+      <div class="hub">Measure the structure</div>
+      <div class="branches">
+        <div class="node lilac"><small>Scorer · Sentence</small><strong>Utility</strong>What does this add for this reader? Subtract one from the gain (0–4). A utility of zero or less counts as noise.</div>
+        <div class="node lilac"><small>Scorer · Paragraph pair</small><strong>Disjointedness</strong>How well did the first paragraph prepare you for the next? Zero means fully prepared. One means no preparation.</div>
+      </div>
+      <div class="hub">Check coverage and stability</div>
+      <span class="down" aria-hidden="true">↓</span>
+      <div class="columns">
+        <div class="node mint"><small>Continue ↺</small><strong>Restructurer</strong>Use the paragraph pair scores to choose an order. Prune, split, and merge. Measure a new structure again.</div>
+        <div class="node"><small>Finish ↓</small><strong>Controller</strong>Stop on stability, an unchanged result, a cycle, or a limit. If a cycle occurs, keep the best structure seen.</div>
+      </div>
+    </div>
+    <span class="down" aria-hidden="true">↓</span>
+    <div class="flow">
+      <div class="node peach"><small>Writer</small><strong>Stitcher</strong>Repair abrupt joins and references after edits.</div>
+      <div class="node peach"><small>Writer</small><strong>Humanizer</strong>Remove stock phrasing within each paragraph.</div>
+      <div class="node"><small>Code + measurement</small><strong>Finalizer</strong>Check the structure and scores before delivery.</div>
+    </div>
+  </figure>
+  <section>
+    <h2>What can change during editing?</h2>
+    <p>The Restructurer works within each section. It never rewrites a sentence. A targeted redraft for a missing key point is the only way new sentences enter the loop.</p>
+    <dl>
+      <div class="row"><dt>01 &nbsp; Reorder</dt><dd>Sum the costs of the links between paragraphs, including the heading boundaries. Switch only if the savings exceed <code>eps_r</code>. The default margin is 0.3.</dd></div>
+      <div class="row"><dt>02 &nbsp; Prune</dt><dd>Cut noise. Keep a repeat if reordering put it before the sentence it repeated.</dd></div>
+      <div class="row"><dt>03 &nbsp; Split</dt><dd>Divide an overloaded paragraph at the most balanced sentence boundary if both parts carry enough signal.</dd></div>
+      <div class="row"><dt>04 &nbsp; Merge</dt><dd>Join a thin paragraph with the eligible neighbor that gives the smoother link. The default signal band runs from half to twice the median.</dd></div>
+    </dl>
+  </section>
+  <section>
+    <h2>How a run ends</h2>
+    <details open><summary>Converged or Bounded</summary><p>Converged means stable measurements or no change after reshuffling. Bounded means a cycle or the reshuffle limit ended the loop. Walk through <a href="walkthrough.html">three real measurements</a> to see the stability test.</p></details>
+    <details><summary>Partial or Rejected</summary><p>Partial delivers text with a warning. For example, when a key point still lacks support after redrafts, editing continues and the report flags that gap. Rejected means no usable text could be delivered.</p></details>
+    <details><summary>What if polishing makes the scores worse?</summary><p>By default the final draft must retain at least 95% of the signal, raise mean disjointedness by at most 0.05, and have no noise. After unsuccessful retries Shannon falls back to the stitched text. If stitching fails, it can use the edited structure directly.</p></details>
+  </section>
+  <section>
+    <h2>A second path to the edit loop</h2>
+    <p>In a <a href="persuasive-writing.html">persuasive run</a> the Writer and simulated Reader agree on a case, then develop the article one segment at a time. The Writer hands over the draft and its outline together. The shared edit loop keeps the conclusion last, and the Reader judges the final text again.</p>
+  </section>
+  <nav class="pager" aria-label="Read in order">
+    <a href="walkthrough.html"><small>← Previous</small>A run, traced</a>
+    <a href="python-api.html"><small>Next →</small>The Python API</a>
+  </nav>
+</main>
+<footer class="wrap"><span>Shannon Writer &nbsp; / &nbsp; Documentation</span><a href="#main">Back to top ↑</a></footer>
+</body>
+</html>

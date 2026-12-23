@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Persuasive run state · Shannon Writer</title>
+  <link rel="icon" href="art/feather.svg">
+  <link rel="stylesheet" href="guide.css">
+  <script src="guide.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <nav class="wrap" aria-label="Documentation">
+    <a class="brand" href="index.html"><img src="art/feather.svg" width="36" height="36" alt="">Shannon Writer</a>
+    <a class="home" href="index.html#guides"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z"/></svg>All guides</a>
+    <a class="source" href="persuasive-state.md"><span>View </span>Markdown <b aria-hidden="true">↗</b></a>
+  </nav>
+</header>
+<main id="main" class="wrap chapter">
+  <section class="intro">
+    <div>
+      <div class="eyebrow">Guide 17 &nbsp; / &nbsp; Under the hood</div>
+      <h1>Persuasive run state</h1>
+      <p>Watch the boundary between written and planned paragraphs move as a run unfolds.</p>
+    </div>
+    <div class="plate mint"><img src="art/persuasive-state.svg" alt=""></div>
+  </section>
+  <figure>
+    <figcaption>Fig. 17 &nbsp; / &nbsp; Outline pointer</figcaption>
+    <h2>Where can a new answer go?</h2>
+    <p>The pointer counts written body parts. Here p1 is complete when the Reader raises a new question. An accepted answer, p4, goes immediately after that boundary.</p>
+    <div class="sequence"><small>Before · 1 written</small><span class="mint">p1</span><span>p2</span><span>p3</span></div>
+    <div class="sequence"><small>Accept · 1 written</small><span class="mint">p1</span><span class="peach">p4</span><span>p2</span><span>p3</span></div>
+    <div class="sequence"><small>Write · 2 written</small><span class="mint">p1</span><span class="mint">p4</span><span>p2</span><span>p3</span></div>
+    <p>Green marks written parts. The Writer can rearrange planned parts without moving the written ones. A rewrite can change earlier prose in place.</p>
+  </figure>
+  <section>
+    <h2>What the state protects</h2>
+    <details open><summary>Before drafting</summary><p><code>RunState</code> tracks choices, attempted starting truths, and negotiation rounds. The first outline follows the agreed truths in order.</p></details>
+    <details><summary>While writing</summary><p>The state tracks the open question and what the next operation must do. Writing a segment uses the next planned part and identifies the project truths it relies on.</p></details>
+    <details><summary>When finishing</summary><p>A conclusion can rely only on truths already used in the body. The state keeps verdicts and revisions through handover.</p></details>
+    <p class="note">Replay reads the <a href="run-record.html">saved events</a> and applies the same rules without a model. An illegal change or a mismatch with the recorded outline stops replay.</p>
+  </section>
+  <nav class="pager" aria-label="Read in order">
+    <a href="run-record.html"><small>← Previous</small>The run record</a>
+    <a href="index.html"><small>Next →</small>All guides</a>
+  </nav>
+</main>
+<footer class="wrap"><span>Shannon Writer &nbsp; / &nbsp; Documentation</span><a href="#main">Back to top ↑</a></footer>
+</body>
+</html>

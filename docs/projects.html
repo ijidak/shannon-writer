@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Persuasive projects · Shannon Writer</title>
+  <link rel="icon" href="art/feather.svg">
+  <link rel="stylesheet" href="guide.css">
+  <script src="guide.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <nav class="wrap" aria-label="Documentation">
+    <a class="brand" href="index.html"><img src="art/feather.svg" width="36" height="36" alt="">Shannon Writer</a>
+    <a class="home" href="index.html#guides"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z"/></svg>All guides</a>
+    <a class="source" href="projects.md"><span>View </span>Markdown <b aria-hidden="true">↗</b></a>
+  </nav>
+</header>
+<main id="main" class="wrap chapter">
+  <section class="intro">
+    <div>
+      <div class="eyebrow">Guide 11 &nbsp; / &nbsp; Using Shannon</div>
+      <h1>Persuasive projects</h1>
+      <p>Gather the facts, benefits, and reader profiles behind an article.</p>
+    </div>
+    <div class="plate mint"><img src="art/projects.svg" alt=""></div>
+  </section>
+  <figure>
+    <figcaption>Fig. 11 &nbsp; / &nbsp; The project folder</figcaption>
+    <h2>What can the Writer claim?</h2>
+    <div class="stats"><div><strong>3+</strong>truths by default</div><div><strong>1+</strong>benefits</div><div><strong>1+</strong>personas</div></div>
+    <div class="tree"><strong>kettle-shop/</strong>
+      <div>project.toml <span>Name, type, and optional defaults</span></div>
+      <div>truths.md <span>T1 · A litre boils in under three minutes.</span></div>
+      <div>benefits.md <span>B1 · A hot drink without the wait.</span></div>
+      <div>personas/<div>commuter.md <span>A reader rushing for the train</span></div></div>
+    </div>
+    <p>In this example T1 supports B1. The persona explains why time matters. Only the truths supply evidence for claims. This excerpt shows one of the three truths you need by default.</p>
+  </figure>
+  <section>
+    <h2>Start in a new folder</h2>
+    <pre>shannon project init</pre>
+    <p>Replace the commented examples with your own material. Give each list item a unique ID, as in <code>- T1: The cord is one metre long.</code> Indent a <code>Source:</code> line beneath it if you have one. The whole persona file describes the reader.</p>
+    <pre>shannon project check --type persuasive
+shannon project show</pre>
+    <p>These commands run locally. A check returns 0 for a complete project and 2 for problems. Check also flags defaults pointing to missing items. A later run writes its outputs separately and leaves your sources alone.</p>
+    <p class="note">Starting with loose notes? See <a href="preparing-a-project.html">how to prepare a project</a>.</p>
+  </section>
+  <nav class="pager" aria-label="Read in order">
+    <a href="development.html"><small>← Previous</small>Development</a>
+    <a href="preparing-a-project.html"><small>Next →</small>From notes to a project</a>
+  </nav>
+</main>
+<footer class="wrap"><span>Shannon Writer &nbsp; / &nbsp; Documentation</span><a href="#main">Back to top ↑</a></footer>
+</body>
+</html>

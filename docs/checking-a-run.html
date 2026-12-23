@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Checking a run · Shannon Writer</title>
+  <link rel="icon" href="art/feather.svg">
+  <link rel="stylesheet" href="guide.css">
+  <script src="guide.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <nav class="wrap" aria-label="Documentation">
+    <a class="brand" href="index.html"><img src="art/feather.svg" width="36" height="36" alt="">Shannon Writer</a>
+    <a class="home" href="index.html#guides"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z"/></svg>All guides</a>
+    <a class="source" href="checking-a-run.md"><span>View </span>Markdown <b aria-hidden="true">↗</b></a>
+  </nav>
+</header>
+<main id="main" class="wrap chapter">
+  <section class="intro">
+    <div>
+      <div class="eyebrow">Guide 06 &nbsp; / &nbsp; Using Shannon</div>
+      <h1>Checking a run</h1>
+      <p>Shannon can replay a run from its saved record. It checks the math and the sequence of edits locally, with no model requests or charges.</p>
+    </div>
+    <div class="plate rose"><img src="art/checking-a-run.svg" alt=""></div>
+  </section>
+  <figure>
+    <figcaption>Fig. 06 &nbsp; / &nbsp; Offline replay</figcaption>
+    <h2>Did the edits follow the rules?</h2>
+    <div class="flow">
+      <div class="node blue"><small>Input</small><strong>Saved record</strong>Load the brief, plan, parameters, scores, paragraph links, and operations.</div>
+      <div class="node"><small>Replay</small><strong>Rebuild each pass</strong>Apply the same rules to the same scores. Recalculate the next structure and stopping point.</div>
+      <div class="node mint"><small>Comparison</small><strong>Check the result</strong>Compare the reconstruction with what Shannon recorded and delivered.</div>
+    </div>
+    <div class="bracket">12 base checks for an outlined run</div>
+    <div class="results">
+      <p><b class="mint">PASS</b> The record agrees with the rule.</p>
+      <p><b class="rose">FAIL</b> The finding names the mismatch.</p>
+      <p><b class="sand">N/A</b> The run never reached this step.</p>
+    </div>
+    <p>For example, an outline rejected before drafting has no edit passes to replay. That gives N/A for replay and leaves the other checks in force.</p>
+  </figure>
+  <section>
+    <h2>Inspect the latest run</h2>
+    <pre><span>shannon check</span>
+<span>shannon check</span> --verbose
+<span>shannon check</span> --json &gt; conformance.json</pre>
+    <p>Run one of these in the project folder to inspect the newest record under <code>.shannon/runs/</code>. Pass a specific run folder to inspect an earlier one. Exit code <code>0</code> means no failures, <code>1</code> means a failed check, and <code>2</code> means no record to check.</p>
+    <p class="note"><strong>Reading a failure.</strong> Suppose the journal says there were two reshuffles but the pass records show only one. The stopping check reports “expected 1 … found 2”. Use <code>--verbose</code> to find the mismatch in <code>run.json</code>.</p>
+  </section>
+  <section>
+    <h2>Inside the twelve checks</h2>
+    <details open><summary>01–04 &nbsp; Sequence, replay, scores, and text</summary><p>Did planning precede drafting? Does each pass reproduce the next structure? Do the values and pair tables support the statistics? Can each sentence be traced back to its section in the draft or a redraft?</p></details>
+    <details><summary>05–06 &nbsp; Plan and reasons</summary><p>Do the length budgets match each section’s share of the planned weight? Does each noise sentence have a reason, with repeats pointing to earlier text?</p></details>
+    <details><summary>07–09 &nbsp; Reorder, prune, split, and merge</summary><p>Did a reorder save enough to clear the margin? Did pruning remove eligible noise? Were the thresholds, split points, and choices of neighboring paragraphs correct?</p></details>
+    <details><summary>10–12 &nbsp; Stopping, final text, and report</summary><p>Do the measurements justify the stopping point and outcome? Did the final text pass the checks or use a documented fallback? Does the report cover the passes and final structure?</p></details>
+    <p class="note">A passing record can still contain a bad editorial decision. See how <a href="walkthrough.html">one article passed all twelve checks</a> with two instructions in the wrong order.</p>
+  </section>
+  <section>
+    <h2>What changes for persuasive runs?</h2>
+    <p>Shannon recognizes <a href="run-record.html">the persuasive record</a> and checks the negotiation, Reader inputs, rulings, gaps, and verdicts. The edit checks skip the Planner’s spread test and check that the conclusion stays last. A run that stopped before handover has no edit passes to check.</p>
+  </section>
+  <nav class="pager" aria-label="Read in order">
+    <a href="review.html"><small>← Previous</small>Second-writer review</a>
+    <a href="walkthrough.html"><small>Next →</small>A run, traced</a>
+  </nav>
+</main>
+<footer class="wrap"><span>Shannon Writer &nbsp; / &nbsp; Documentation</span><a href="#main">Back to top ↑</a></footer>
+</body>
+</html>
