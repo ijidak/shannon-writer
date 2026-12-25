@@ -99,6 +99,9 @@ All notable changes to Shannon Writer are listed here, newest first. The format 
 
 ### Changed
 
+- `docs/preparing-a-project.md` and `docs/persuasive-writing.md` no longer ask for a reader's wrong
+  beliefs. Q2 now asks only what the reader already believes, and Q17 only about doubts. The question
+  numbers are unchanged, and so is the program.
 - The theory paper "An Adversarial Workflow for Persuasive Writing" now defines its two key words
   as a local and a global property of a sequence of segments (a segment is a stretch of text that
   carries one thought; in the method, one paragraph). Cohesive: each segment connects to the one

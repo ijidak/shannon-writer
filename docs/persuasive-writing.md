@@ -89,8 +89,7 @@ A persona's soul document is the whole file in `personas/<id>.md`. The Reader is
 person and to answer as they would. The program asks for no structure, but the good ones say:
 
 - **who the reader is**, as a person in a situation, in prose;
-- **what they already believe**, including what is wrong, since their doubts are what the Reader
-  will ask about;
+- **what they already believe**, since the Reader starts from it;
 - **what they want and will not accept**;
 - **when they doubt a claim**, in words they would notice ("lifetime", "effortless");
 - **what settles a doubt** for them.

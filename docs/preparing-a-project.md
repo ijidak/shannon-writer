@@ -58,8 +58,8 @@ Answer Q1 to Q7 once for every persona.
 
 - **Q1. Who is this reader?** One person in a situation: what they do, how they live, and when the
   subject comes up in their life.
-- **Q2. What do they already believe about the subject?** Include what they believe that is wrong.
-  The Reader asks about its doubts, so a wrong belief is the most useful thing in a soul document.
+- **Q2. What do they already believe about the subject?** The Reader starts from these
+  beliefs, so they shape what it asks.
 - **Q3. What have they tried before, and what happened?**
 - **Q4. What do they want?** The outcome they are after, in their own terms.
 - **Q5. What will they not accept?** A cost, an effort or a risk they refuse.
@@ -84,8 +84,8 @@ Answer Q1 to Q7 once for every persona.
 - **Q14. How does it compare with what the reader uses now?** Facts about the alternative.
 - **Q15. What does the author promise?** A guarantee, a return policy, a price, each with its terms.
 - **Q16. Who vouches for each truth?** Its source, where the notes give one.
-- **Q17. Which truth answers each doubt?** For every doubt and wrong belief in Q2, Q5 and Q6, the
-  truth that answers it. A doubt with no truth will probably become a gap in a run.
+- **Q17. Which truth answers each doubt?** For every doubt in Q2, Q5 and Q6, the truth
+  that answers it. A doubt with no truth will probably become a gap in a run.
 
 ### The project
 
